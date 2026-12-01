@@ -38,7 +38,7 @@ impl Engine {
     pub fn is_built_in(self) -> bool {
         match self {
             Engine::Whisper => true,
-            Engine::Parakeet => cfg!(feature = "parakeet-engine"),
+            Engine::Parakeet => cfg!(has_parakeet),
         }
     }
 }
@@ -234,10 +234,10 @@ mod tests {
     fn a_build_without_parakeet_does_not_offer_it() {
         let m = Manifest::bundled();
         let offered = selection::choices(&m, Profile::Desktop, Role::Asr).iter().any(|e| e.engine == Engine::Parakeet);
-        assert_eq!(offered, cfg!(feature = "parakeet-engine"));
+        assert_eq!(offered, cfg!(has_parakeet));
         // and a stored choice of it is ignored in such a build
         let r = selection::resolve(&m, Profile::Desktop, Role::Asr, |_| Some("parakeet-tdt-0.6b-v3-int8".into())).unwrap();
-        assert_eq!(r.id == "parakeet-tdt-0.6b-v3-int8", cfg!(feature = "parakeet-engine"));
+        assert_eq!(r.id == "parakeet-tdt-0.6b-v3-int8", cfg!(has_parakeet));
     }
 
     #[test]

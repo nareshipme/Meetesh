@@ -16,7 +16,7 @@ on:
       platforms:
         description: "Which systems to build (a manual run only builds; it makes no release)"
         type: choice
-        options: [all, macos, windows, linux]
+        options: [all, macos, macos-intel, windows, linux]
         default: all
 
 permissions:
@@ -33,7 +33,7 @@ jobs:
         env:
           ONLY: ${{ inputs.platforms || 'all' }}
         run: |
-          all='[{"os":"macos-latest","name":"macOS (Apple silicon)","key":"macos"},{"os":"windows-latest","name":"Windows","key":"windows"},{"os":"ubuntu-24.04","name":"Linux","key":"linux"}]'
+          all='[{"os":"macos-latest","name":"macOS (Apple silicon)","key":"macos","target":""},{"os":"macos-latest","name":"macOS (Intel)","key":"macos-intel","target":"x86_64-apple-darwin"},{"os":"windows-latest","name":"Windows","key":"windows","target":""},{"os":"ubuntu-24.04","name":"Linux","key":"linux","target":""}]'
           if [ "$ONLY" = all ]; then
             m="$all"
           else
@@ -81,9 +81,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          # The Intel Mac build is made on an Apple silicon runner.
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
-          key: release-portable-ggml
+          key: release-portable-ggml-${{ matrix.key }}
           workspaces: ". -> target"
       - name: Linux system libraries
         if: matrix.os == 'ubuntu-24.04'
@@ -132,6 +135,7 @@ jobs:
         with:
           # With a release id the installers are uploaded to the draft; without one (manual run) they are only built.
           releaseId: ${{ needs.draft.outputs.release_id }}
+          args: ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
       - name: Check the installers exist
         shell: bash
         env:
@@ -155,6 +159,7 @@ jobs:
           name: installers-${{ matrix.os }}
           path: |
             target/release/bundle/dmg/*.dmg
+            target/*/release/bundle/dmg/*.dmg
             target/release/bundle/msi/*.msi
             target/release/bundle/nsis/*.exe
             target/release/bundle/deb/*.deb

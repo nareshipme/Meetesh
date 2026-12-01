@@ -5,7 +5,7 @@
 //!
 //! (Builds with the `parakeet` feature link ONNX Runtime in; ORT_DYLIB_PATH is then not needed.)
 //! The speech is synthetic (espeak-ng); this checks the engine's contract, not accuracy on real voices.
-#![cfg(feature = "parakeet-engine")]
+#![cfg(has_parakeet)]
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
