@@ -33,7 +33,7 @@ jobs:
         env:
           ONLY: ${{ inputs.platforms || 'all' }}
         run: |
-          all='[{"os":"macos-latest","name":"macOS (Apple silicon)","key":"macos","target":""},{"os":"macos-latest","name":"macOS (Intel)","key":"macos-intel","target":"x86_64-apple-darwin"},{"os":"windows-latest","name":"Windows","key":"windows","target":""},{"os":"ubuntu-24.04","name":"Linux","key":"linux","target":""}]'
+          all='[{"os":"macos-14","name":"macOS (Apple silicon)","key":"macos"},{"os":"macos-15-intel","name":"macOS (Intel)","key":"macos-intel"},{"os":"windows-latest","name":"Windows","key":"windows"},{"os":"ubuntu-24.04","name":"Linux","key":"linux"}]'
           if [ "$ONLY" = all ]; then
             m="$all"
           else
@@ -81,9 +81,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          # The Intel Mac build is made on an Apple silicon runner.
-          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-portable-ggml-${{ matrix.key }}
@@ -98,7 +95,7 @@ jobs:
       # certificate and notarized, so it opens without any warning. Without them it is signed ad hoc (it runs, but
       # macOS asks the person to allow it once; see the README). Nothing here is needed for the other systems.
       - name: macOS signing
-        if: matrix.os == 'macos-latest'
+        if: startsWith(matrix.os, 'macos')
         shell: bash
         env:
           CERT: ${{ secrets.APPLE_CERTIFICATE }}
@@ -135,19 +132,18 @@ jobs:
         with:
           # With a release id the installers are uploaded to the draft; without one (manual run) they are only built.
           releaseId: ${{ needs.draft.outputs.release_id }}
-          args: ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
       - name: Check the installers exist
         shell: bash
         env:
           PATHS: ${{ steps.tauri.outputs.artifactPaths }}
-          OS_NAME: ${{ matrix.os }}
+          KEY: ${{ matrix.key }}
         run: |
           echo "$PATHS" | python3 -c "
           import json, os, sys
           paths = json.load(sys.stdin)
           for p in paths:
               print(p, os.path.getsize(p) if os.path.exists(p) else 'MISSING')
-          want = {'macos-latest': ['.dmg'], 'windows-latest': ['.msi', '.exe'], 'ubuntu-24.04': ['.AppImage', '.deb']}[os.environ['OS_NAME']]
+          want = {'macos': ['.dmg'], 'macos-intel': ['.dmg'], 'windows': ['.msi', '.exe'], 'linux': ['.AppImage', '.deb']}[os.environ['KEY']]
           missing = [w for w in want if not any(p.endswith(w) for p in paths)]
           if missing or any(not os.path.exists(p) or os.path.getsize(p) < 1_000_000 for p in paths):
               sys.exit('Expected installers are missing or too small: ' + ', '.join(missing))
@@ -159,7 +155,6 @@ jobs:
           name: installers-${{ matrix.os }}
           path: |
             target/release/bundle/dmg/*.dmg
-            target/*/release/bundle/dmg/*.dmg
             target/release/bundle/msi/*.msi
             target/release/bundle/nsis/*.exe
             target/release/bundle/deb/*.deb
