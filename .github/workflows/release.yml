@@ -33,10 +33,11 @@ jobs:
         env:
           ONLY: ${{ inputs.platforms || 'all' }}
         run: |
-          all='[{"os":"macos-14","name":"macOS (Apple silicon)","key":"macos"},{"os":"macos-15-intel","name":"macOS (Intel)","key":"macos-intel"},{"os":"macos-15-intel","name":"macOS (Apple silicon, built on an Intel runner)","key":"macos-cross","target":"aarch64-apple-darwin"},{"os":"windows-latest","name":"Windows","key":"windows"},{"os":"ubuntu-24.04","name":"Linux","key":"linux"}]'
+          all='[{"os":"macos-14","name":"macOS (Apple silicon)","key":"macos"},{"os":"macos-15-intel","name":"macOS (Intel)","key":"macos-intel"},{"os":"macos-15-intel","name":"macOS (Apple silicon)","key":"macos-cross","target":"aarch64-apple-darwin"},{"os":"windows-latest","name":"Windows","key":"windows"},{"os":"ubuntu-24.04","name":"Linux","key":"linux"}]'
           if [ "$ONLY" = all ]; then
-            # the cross build is an alternative to the native Apple silicon one, never both
-            m=$(echo "$all" | python3 -c "import json,sys; print(json.dumps([x for x in json.load(sys.stdin) if x['key']!='macos-cross']))")
+            # Apple silicon is cross-built on the Intel runner (GitHub's Apple silicon runners were refused for hours);
+            # the native one stays available by hand ("macos"). Never both: they would make the same file.
+            m=$(echo "$all" | python3 -c "import json,sys; print(json.dumps([x for x in json.load(sys.stdin) if x['key']!='macos']))")
           else
             m=$(echo "$all" | ONLY="$ONLY" python3 -c "import json,os,sys; print(json.dumps([x for x in json.load(sys.stdin) if x['key']==os.environ['ONLY']]))")
           fi
