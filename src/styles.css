@@ -321,3 +321,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .feature:first-of-type { border-top: 0; }
 .feature .block { display: block; }
 .feature[data-active="false"] strong { opacity: .75; }
+
+.logo { flex: none; vertical-align: -4px; color: var(--accent); }
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.about { display: flex; flex-direction: column; gap: 8px; }
+.about-head { display: flex; align-items: center; gap: 12px; color: var(--accent); }
+.about-name { font-size: 18px; color: var(--fg); }
+.setup { max-width: 640px; gap: 14px; text-align: left; align-items: stretch; }
+.setup-title { display: flex; align-items: center; gap: 12px; color: var(--accent); }
+.setup-title h2 { margin: 0; color: var(--fg); }
+.setup-step { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; }
+.setup-step h3 { margin: 0; font-size: 15px; }
+.setup-step[data-done="true"] { border-color: var(--ok, #12a150); }

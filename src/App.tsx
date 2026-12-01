@@ -3,6 +3,7 @@ import { api } from "./api";
 import MeetingView from "./components/MeetingView";
 import LoadingBanner from "./components/LoadingBanner";
 import SettingsDialog from "./components/SettingsDialog";
+import SetupCard from "./components/SetupCard";
 import Sidebar from "./components/Sidebar";
 import Toasts from "./components/Toasts";
 import { useMeetings } from "./hooks/useMeetings";
@@ -20,10 +21,28 @@ export default function App() {
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // The first-run setup stays until the person has gone past it once (or skipped it).
+  const [setupDone, setSetupDone] = useState(() => {
+    try {
+      return localStorage.getItem("meetesh.setupDone") === "yes";
+    } catch {
+      return false;
+    }
+  });
+  const finishSetup = useCallback(() => {
+    setSetupDone(true);
+    try {
+      localStorage.setItem("meetesh.setupDone", "yes");
+    } catch {
+      /* the card then shows again next time, which is harmless */
+    }
+  }, []);
   // A meeting just created by "New recording": its consent notice opens straight away.
   const [pendingConsent, setPendingConsent] = useState<{ id: number; title: string } | null>(null);
 
   const selected = meetings.find((m) => m.id === selectedId) ?? null;
+  // First run: the setup card has the whole window on a narrow screen too.
+  const showSetup = selected === null && meetings.length === 0 && !setupDone;
 
   /** `recording`: also open the consent notice, so one confirmation starts recording. */
   const createMeeting = useCallback(
@@ -97,9 +116,9 @@ export default function App() {
         onNewRecording={newRecording}
         onNewNotes={newNotes}
         onOpenSettings={openSettings}
-        hidden={selected !== null}
+        hidden={selected !== null || showSetup}
       />
-      <main className={selected ? "main" : "main hide-on-mobile"}>
+      <main className={selected || showSetup ? "main" : "main hide-on-mobile"}>
         <LoadingBanner ms={models} />
         {selected ? (
           <MeetingView
@@ -121,32 +140,34 @@ export default function App() {
             }}
           />
         ) : (
-          <div className="welcome">
-            <h2>Welcome to Meetesh</h2>
-            <p className="muted">Private meeting notes. Everything runs on this device.</p>
-            <ol>
-              {!models.speechInstalled && (
-                <li>
-                  Download a speech model (once) in{" "}
-                  <button className="link-btn inline" onClick={openSettings}>
-                    Settings
-                  </button>
-                  .
-                </li>
-              )}
-              <li>Press New recording and confirm.</li>
-              <li>Talk. Live text appears as you speak.</li>
-            </ol>
-            <div className="row">
-              <button className="btn btn-primary" onClick={newRecording}>
-                ● New recording
-              </button>
-              <button className="btn" onClick={newNotes}>
-                Notes only
-              </button>
+          showSetup ? (
+            <SetupCard
+              ms={models}
+              onRecord={() => {
+                finishSetup();
+                newRecording();
+              }}
+              onNotesOnly={() => {
+                finishSetup();
+                newNotes();
+              }}
+              onSkip={finishSetup}
+            />
+          ) : (
+            <div className="welcome">
+              <h2>Welcome back</h2>
+              <p className="muted">Private meeting notes. Everything runs on this device.</p>
+              <div className="row">
+                <button className="btn btn-primary" onClick={newRecording}>
+                  ● New recording
+                </button>
+                <button className="btn" onClick={newNotes}>
+                  Notes only
+                </button>
+              </div>
+              <small className="muted">Shortcut: Ctrl/Cmd+N</small>
             </div>
-            <small className="muted">Shortcut: Ctrl/Cmd+N</small>
-          </div>
+          )
         )}
       </main>
       {settingsOpen && <SettingsDialog ms={models} auto={autoHints} onClose={closeSettings} />}
