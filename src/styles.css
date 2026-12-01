@@ -314,3 +314,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .points-head h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0; }
 .points-now { font-weight: 600; line-height: 1.35; margin: 0; }
 .points-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.4; }
+
+.features { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+.feature-group-title { margin: 0 0 4px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.feature { padding: 6px 0; border-top: 1px solid var(--line); }
+.feature:first-of-type { border-top: 0; }
+.feature .block { display: block; }
+.feature[data-active="false"] strong { opacity: .75; }

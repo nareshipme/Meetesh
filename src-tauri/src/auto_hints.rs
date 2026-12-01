@@ -56,6 +56,10 @@ impl AutoHints {
             .spawn(move || {
                 while !stop.load(Ordering::Relaxed) {
                     std::thread::sleep(TICK);
+                    // Hints turned off in Settings > Features: nothing is offered, whatever the mode says.
+                    if !crate::commands::features::active(&tauri::Manager::state::<crate::state::AppState>(&app), "live_hints") {
+                        continue;
+                    }
                     let trigger = det.lock().unwrap().poll(this.now_ms());
                     if let Some(t) = trigger {
                         match start_hint(&app, meeting_id, Some(t)) {

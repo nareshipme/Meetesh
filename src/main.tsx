@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { FeaturesProvider } from "./hooks/useFeatures";
 import "./styles.css";
 
 async function boot() {
@@ -11,7 +12,9 @@ async function boot() {
   }
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
-      <App />
+      <FeaturesProvider>
+        <App />
+      </FeaturesProvider>
     </React.StrictMode>,
   );
 }

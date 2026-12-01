@@ -7,7 +7,11 @@ import type { Notify } from "./useToasts";
 export function useAutoHints(notify: Notify) {
   const [mode, setMode] = useState<AutoHintMode>("off");
   useEffect(() => {
-    api.getAutoHints().then(setMode).catch(() => {});
+    const read = () => api.getAutoHints().then(setMode).catch(() => {});
+    read();
+    // The Features list can switch automatic hints on or off from outside this hook.
+    window.addEventListener("meetesh:features-changed", read);
+    return () => window.removeEventListener("meetesh:features-changed", read);
   }, []);
   const choose = useCallback(
     async (next: AutoHintMode) => {

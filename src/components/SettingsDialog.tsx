@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import type { useAutoHints } from "../hooks/useAutoHints";
 import type { ModelsState } from "../hooks/useModels";
-import { useLivePoints } from "../hooks/useLivePoints";
 import ModelSettings from "./ModelSettings";
 import OnlineNotes from "./OnlineNotes";
 import PermissionsPanel from "./PermissionsPanel";
+import FeaturesPanel from "./FeaturesPanel";
 import type { AutoHintMode } from "../api";
 
 interface Props {
@@ -16,7 +16,6 @@ interface Props {
 /** Everything you set up once: which models to use, automatic hints, and where things are. */
 export default function SettingsDialog({ ms, auto, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const points = useLivePoints(0, () => {});
 
   // Focus the dialog, close on Escape, and give focus back to whatever opened it.
   useEffect(() => {
@@ -50,21 +49,17 @@ export default function SettingsDialog({ ms, auto, onClose }: Props) {
         </section>
 
         <section>
-          <h3 className="section-title">Hints</h3>
+          <h3 className="section-title">Features</h3>
+          <p className="muted small">Switch off what you do not want. A feature that is off does nothing at all.</p>
+          <FeaturesPanel />
           <label className="field">
-            <span>Automatic hints</span>
-            <select value={auto.mode} onChange={(e) => auto.choose(e.target.value as AutoHintMode)}>
-              <option value="off">Off</option>
-              <option value="questions">On questions from the other participants</option>
-              <option value="questions_and_pauses">On questions and after pauses</option>
+            <span>When automatic hints are on, offer one</span>
+            <select disabled={auto.mode === "off"} value={auto.mode === "off" ? "questions" : auto.mode} onChange={(e) => auto.choose(e.target.value as AutoHintMode)}>
+              <option value="questions">on questions from the other participants</option>
+              <option value="questions_and_pauses">on questions and after pauses</option>
             </select>
           </label>
           <p className="muted small">Questions need the other participants recorded (system audio). Pauses work with a microphone alone.</p>
-          <label className="check">
-            <input type="checkbox" checked={points.enabled} onChange={(e) => points.setEnabled(e.target.checked)} />
-            Live points: a short list of what is being discussed, updated about once a minute while recording
-          </label>
-          <p className="muted small">It uses the processor for part of each minute. Turn it off if live text lags on a slow machine.</p>
         </section>
 
         <section>

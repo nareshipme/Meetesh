@@ -2,6 +2,7 @@ import type { AutoHintMode, Meeting } from "../api";
 import type { useAutoHints } from "../hooks/useAutoHints";
 import type { useHint } from "../hooks/useHint";
 import type { useLivePoints } from "../hooks/useLivePoints";
+import { useFeatures } from "../hooks/useFeatures";
 import type { Notify } from "../hooks/useToasts";
 import AgendaField from "./AgendaField";
 import HintPanel from "./HintPanel";
@@ -23,6 +24,24 @@ interface Props {
 
 /** The side column of the live screen: hints, and the goals they follow. */
 export default function LiveAssist({ meeting, hint, auto, points, assistReady, hintBlockedReason, notify, onChange, onOpenSettings, onOpenMeeting }: Props) {
+  const { isActive } = useFeatures();
+  // Hints switched off in Settings > Features: no button, no automatic hints, no memory of earlier meetings.
+  if (!isActive("live_hints")) {
+    return (
+      <section className="assist" aria-label="Live assist">
+        <div className="assist-head">
+          <h2>Live assist</h2>
+        </div>
+        {isActive("live_points") && <LivePointsPanel points={points} assistReady={assistReady} />}
+        <p className="muted small assist-empty">
+          Hints are turned off.{" "}
+          <button className="link-btn inline" onClick={onOpenSettings}>
+            Turn them on in Settings
+          </button>
+        </p>
+      </section>
+    );
+  }
   return (
     <section className="assist" aria-label="Live assist">
       <div className="assist-head">

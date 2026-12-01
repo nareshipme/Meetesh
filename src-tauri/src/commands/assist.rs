@@ -21,6 +21,9 @@ static NEXT_HINT_ID: AtomicU64 = AtomicU64::new(1);
 /// notes if they match, else a transcript line). Best effort: a search problem means no memory, not
 /// no hint.
 fn earlier_meetings(st: &AppState, meeting_id: i64, recent: &[meetesh_core::TranscriptSegment]) -> Vec<(Related, i64)> {
+    if !crate::commands::features::active(st, "hint_memory") {
+        return vec![];
+    }
     let words = keywords(recent, 4);
     let db = st.db.lock().unwrap();
     let Ok(found) = db.related(meeting_id, &words, 3) else { return vec![] };
@@ -56,6 +59,9 @@ pub fn start_hint(app: &AppHandle, meeting_id: i64, trigger: Option<Trigger>) ->
     let trigger = trigger.map(Trigger::as_str);
     let app = app.clone();
     let st = app.state::<AppState>();
+    if !crate::commands::features::active(&st, "live_hints") {
+        return Err(Error::Other("Hints are turned off in Settings > Features.".into()));
+    }
     let entry = st.assist_model()?.clone();
     if !st.models.is_installed(&entry) {
         return Err(Error::Other("Download the live assist model first".into()));
