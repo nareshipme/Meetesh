@@ -82,5 +82,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os }}
-          path: ${{ fromJSON(steps.tauri.outputs.artifactPaths)[0] && join(fromJSON(steps.tauri.outputs.artifactPaths), '\n') || '' }}
+          path: ${{ join(fromJSON(steps.tauri.outputs.artifactPaths), '\n') }}
           if-no-files-found: error
