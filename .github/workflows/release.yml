@@ -70,6 +70,40 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev libdbus-1-dev pkg-config
       - run: npm ci
+      # macOS: with Apple Developer credentials in the repository secrets the app is signed with a Developer ID
+      # certificate and notarized, so it opens without any warning. Without them it is signed ad hoc (it runs, but
+      # macOS asks the person to allow it once; see the README). Nothing here is needed for the other systems.
+      - name: macOS signing
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE }}
+          CERT_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID_VALUE: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$CERT" ] && [ -n "$CERT_PASSWORD" ] && [ -n "$IDENTITY" ]; then
+            {
+              echo "APPLE_CERTIFICATE=$CERT"
+              echo "APPLE_CERTIFICATE_PASSWORD=$CERT_PASSWORD"
+              echo "APPLE_SIGNING_IDENTITY=$IDENTITY"
+            } >> "$GITHUB_ENV"
+            if [ -n "$APPLE_ID_VALUE" ] && [ -n "$APPLE_APP_PASSWORD" ] && [ -n "$TEAM" ]; then
+              {
+                echo "APPLE_ID=$APPLE_ID_VALUE"
+                echo "APPLE_PASSWORD=$APPLE_APP_PASSWORD"
+                echo "APPLE_TEAM_ID=$TEAM"
+              } >> "$GITHUB_ENV"
+              echo "Signing with a Developer ID certificate and notarizing."
+            else
+              echo "Signing with a Developer ID certificate; no notarization credentials, so macOS will still ask once."
+            fi
+          else
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+            echo "No Apple credentials: signing ad hoc."
+          fi
       - uses: tauri-apps/tauri-action@v0
         id: tauri
         env:
@@ -77,6 +111,22 @@ jobs:
         with:
           # With a release id the installers are uploaded to the draft; without one (manual run) they are only built.
           releaseId: ${{ needs.draft.outputs.release_id }}
+      - name: Check the installers exist
+        shell: bash
+        env:
+          PATHS: ${{ steps.tauri.outputs.artifactPaths }}
+          OS_NAME: ${{ matrix.os }}
+        run: |
+          echo "$PATHS" | python3 -c "
+          import json, os, sys
+          paths = json.load(sys.stdin)
+          for p in paths:
+              print(p, os.path.getsize(p) if os.path.exists(p) else 'MISSING')
+          want = {'macos-latest': ['.dmg'], 'windows-latest': ['.msi', '.exe'], 'ubuntu-24.04': ['.AppImage', '.deb']}[os.environ['OS_NAME']]
+          missing = [w for w in want if not any(p.endswith(w) for p in paths)]
+          if missing or any(not os.path.exists(p) or os.path.getsize(p) < 1_000_000 for p in paths):
+              sys.exit('Expected installers are missing or too small: ' + ', '.join(missing))
+          "
       - name: Keep the installers (manual runs)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
