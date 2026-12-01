@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", ".github/workflows/release.yml"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", ".github/workflows/release.yml"]
   workflow_dispatch: # also lets you run the heavy real-model job below by hand
 
 jobs:
