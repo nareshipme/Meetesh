@@ -141,6 +141,25 @@ export interface Permission {
   without: string;
 }
 
+export type FeatureGroup = "recording" | "hints" | "notes" | "privacy";
+
+/** A switchable feature: the switch, and whether it is actually working. */
+export interface Feature {
+  id: string;
+  name: string;
+  description: string;
+  group: FeatureGroup;
+  on: boolean;
+  /** On, and everything it needs is on too. */
+  active: boolean;
+  /** Name of the feature it needs that is not working. */
+  blocked_by: string | null;
+  can_turn_on: boolean;
+  /** Turning it on needs setup somewhere else. */
+  setup: string | null;
+  privacy: string | null;
+}
+
 export type LoadState = "idle" | "loading" | "warming" | "ready" | "failed";
 
 /** Where an installed model is on its way into memory. */
@@ -300,6 +319,8 @@ export const api = {
   cancelSummary: (id: number) => invoke<void>("cancel_summary", { id }),
   summaryStatus: (id: number) => invoke<SummaryStatus>("summary_status", { id }),
   clearSummary: (id: number) => invoke<Meeting>("clear_summary", { id }),
+  listFeatures: () => invoke<Feature[]>("list_features"),
+  setFeature: (id: string, on: boolean) => invoke<Feature[]>("set_feature", { id, on }),
   listPermissions: () => invoke<Permission[]>("list_permissions"),
   requestPermission: (id: string) => invoke<void>("request_permission", { id }),
   openSystemSettings: (id: string) => invoke<void>("open_system_settings", { id }),

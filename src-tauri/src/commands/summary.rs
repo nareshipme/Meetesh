@@ -93,6 +93,9 @@ fn emit(app: &AppHandle, meeting_id: i64, state: &'static str, position: usize, 
 /// installed and the meeting has enough in it. Quietly does nothing otherwise.
 pub fn maybe_auto_summarize(app: &AppHandle, meeting_id: i64) {
     let st = app.state::<AppState>();
+    if !crate::commands::features::active(&st, "auto_notes") {
+        return; // turned off in Settings > Features: notes are written when asked for
+    }
     let online = crate::commands::online::load_settings(&st);
     if online.enabled {
         // Meeting text only leaves the device when asked for: unless "write notes automatically" was
@@ -234,7 +237,7 @@ fn run_one(app: &AppHandle, meeting_id: i64, cancel: &Arc<AtomicBool>) {
         // A short title from the notes, unless the user has named the meeting themselves.
         // Best effort: the notes are already saved, so a failure here changes nothing else.
         let user_named = st.db.lock().unwrap().get_meeting(meeting_id)?.title_source == title_source::USER;
-        if !user_named {
+        if !user_named && crate::commands::features::active(&st, "auto_titles") {
             match generate_title(assistant, &md, &run) {
                 Ok(Some(t)) => match st.db.lock().unwrap().set_model_title(meeting_id, &t) {
                     Ok(Some(_)) => log::info!("title for meeting {meeting_id} written by the model ({} chars)", t.chars().count()),

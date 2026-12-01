@@ -1,6 +1,7 @@
 //! Tauri commands, grouped by area. Each is a thin wrapper over `meetesh-core`.
 
 pub mod assist;
+pub mod features;
 pub mod meetings;
 pub mod models;
 pub mod online;

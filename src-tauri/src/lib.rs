@@ -19,7 +19,7 @@ mod runtime;
 mod state;
 mod system_audio;
 
-use commands::{assist, meetings, models, online, permissions, recording, summary, transcription};
+use commands::{assist, features, meetings, models, online, permissions, recording, summary, transcription};
 use state::AppState;
 use tauri::Manager;
 
@@ -90,7 +90,9 @@ pub fn run() {
             permissions::list_permissions,
             permissions::request_permission,
             permissions::open_system_settings,
-            permissions::set_permission_switch
+            permissions::set_permission_switch,
+            features::list_features,
+            features::set_feature
         ])
         .run(tauri::generate_context!())
         .expect("error while running Meetesh");

@@ -43,6 +43,7 @@ Rule: when someone reports a manual result, update this table in the same change
 | **Online meeting notes** (OpenRouter, Sarvam, custom address; key in keychain) | TESTING.md: Online meeting notes | Core client against a local mock server (format, both key styles, retries, errors, cancel, model list); mock-backend UI checks | Not yet. Not tried against any real provider, nor with the real macOS or Windows keychain |
 | **Tiny hint model** (Qwen2.5 0.5B) | TESTING.md: Choosing models | Scripted comparison of five sub-1 GB models (README, "Tiny models for hints"); download checksum | Not yet. Needs a real call: is a plainer, faster hint better or worse for you than Gemma 3 1B? |
 | **Permissions screen**: states, Allow, Open system settings, internet and other-participants switches | TESTING.md: Permissions | Core rules unit-tested; mock-backend UI checks; Linux build; macOS code compiled in CI | Not yet. The macOS microphone and Screen & System Audio Recording checks and the Windows registry check have not run on a real machine |
+| **Features list** (switches that stop each feature where it is used) | TESTING.md: Features | Rules unit-tested; mock-backend UI checks (21) | Not yet |
 | Packaged macOS build (macOS 13+, Info.plist microphone text) | Build a bundle and run it | Config only | Not yet |
 
 ## Log

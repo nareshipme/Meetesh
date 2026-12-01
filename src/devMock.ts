@@ -109,6 +109,26 @@ export function installMock(variant: string) {
     { id: "sarvam", name: "Sarvam", base_url: "https://api.sarvam.ai/v1", model: "sarvam-105b", free_only: false, note: "Key from dashboard.sarvam.ai. Good for Indian languages." },
     { id: "custom", name: "Other (OpenAI-compatible)", base_url: "", model: "", free_only: false, note: "Any server that accepts the OpenAI chat completions format: OpenAI, Groq, Together, or Ollama on this computer (http://localhost:11434/v1)." },
   ];
+  // Features: a copy of the core's list, enough for the UI checks.
+  const FEATS: { id: string; name: string; description: string; group: string; def: boolean; needs: string[]; setup?: string; privacy?: string }[] = [
+    { id: "system_audio", name: "Hear the other participants", description: "Record what this computer plays (a call) as a second track, so the transcript can say You and Others.", group: "recording", def: true, needs: [], privacy: "Records everything this computer plays during a meeting. Tell the people on the call." },
+    { id: "live_hints", name: "Hints", description: "A Hint button (and shortcut) that writes a short suggestion from the last few minutes, using the on-device model.", group: "hints", def: true, needs: [] },
+    { id: "auto_hints", name: "Automatic hints", description: "Offers a hint by itself when the other side asks a question, and optionally after a pause.", group: "hints", def: false, needs: ["live_hints"] },
+    { id: "hint_memory", name: "Hints remember earlier meetings", description: "Lets a hint use short excerpts from your other meetings when they talk about the same thing.", group: "hints", def: true, needs: ["live_hints"] },
+    { id: "live_points", name: "Live points", description: "A short list of what is being discussed, updated about once a minute while recording. Uses the processor for part of each minute.", group: "hints", def: true, needs: [] },
+    { id: "auto_notes", name: "Write notes automatically", description: "After a meeting, write its summary, decisions and action items by itself. Off: only when you click \"Write meeting notes\".", group: "notes", def: true, needs: [] },
+    { id: "auto_titles", name: "Name meetings from their notes", description: "Give a meeting a short title from its notes, unless you named it yourself.", group: "notes", def: true, needs: [] },
+    { id: "online_notes", name: "Write notes with an online model", description: "Use a bigger online model (OpenRouter, Sarvam, ...) for meeting notes and titles.", group: "privacy", def: false, needs: [], setup: "Set up the provider, key and consent under Settings > Meeting notes written online.", privacy: "Sends the transcript text of a meeting to the provider you choose. Audio is never sent." },
+  ];
+  const featOn: Record<string, boolean> = {};
+  const isOn = (id: string): boolean => (id === "online_notes" ? online.enabled : id === "auto_hints" ? autoHints !== "off" : id === "live_points" ? livePointsOn : id === "system_audio" ? perm.systemAudioOn : featOn[id] ?? FEATS.find((f) => f.id === id)!.def);
+  const isAct = (id: string): boolean => isOn(id) && FEATS.find((f) => f.id === id)!.needs.every(isAct);
+  const featureList = () =>
+    FEATS.map((f) => {
+      const blocker = f.needs.find((n) => !isAct(n));
+      const on = isOn(f.id);
+      return { id: f.id, name: f.name, description: f.description, group: f.group, on, active: on && !blocker, blocked_by: on && blocker ? FEATS.find((x) => x.id === blocker)!.name : null, can_turn_on: !f.setup && !blocker, setup: f.setup ?? null, privacy: f.privacy ?? null };
+    });
   // Permissions, like a Mac: the microphone can be asked for, screen and system audio too.
   const perm = { mic: variant === "permdenied" ? "denied" : variant === "permask" ? "not_asked" : "granted", screen: "not_granted", systemAudioOn: true, networkOn: true };
   const permissionList = () => {
@@ -407,6 +427,20 @@ export function installMock(variant: string) {
           if (notesRunning === a.id) return { state: pausedFor() ? "paused" : "running", position: 0, paused_for: pausedFor() };
           if (notesLine.includes(a.id)) return { state: "queued", position: notesLine.indexOf(a.id) + (notesRunning !== null ? 1 : 0), paused_for: null };
           return { state: "idle", position: 0, paused_for: null };
+        case "list_features":
+          return featureList();
+        case "set_feature": {
+          const f = FEATS.find((x) => x.id === a.id);
+          if (!f) throw "Unknown feature " + a.id;
+          if (a.on && f.setup) throw f.setup;
+          if (a.on) { const n = f.needs.find((x) => !isAct(x)); if (n) throw `${f.name} needs "${FEATS.find((x) => x.id === n)!.name}" turned on first`; }
+          if (f.id === "online_notes") online.enabled = false;
+          else if (f.id === "auto_hints") autoHints = a.on ? (autoHints === "off" ? "questions" : autoHints) : "off";
+          else if (f.id === "live_points") { livePointsOn = !!a.on; emit("live-points", { meeting_id: recordingId ?? 0, enabled: livePointsOn, now: "", points: [], updating: false }); }
+          else if (f.id === "system_audio") perm.systemAudioOn = !!a.on;
+          else featOn[f.id] = !!a.on;
+          return featureList();
+        }
         case "list_permissions":
           return permissionList();
         case "request_permission":

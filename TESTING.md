@@ -211,6 +211,14 @@ Note your OS, CPU, whether the model was tiny or base, and the relevant log line
 ## Known limits right now
 No system audio on Linux, English models only, one recording per meeting, no summaries yet, hints only on request.
 
+## 6c. Features
+- [ ] Settings > Features lists eight features in four groups. Hints, live points, automatic notes, automatic titles, hint memory and hearing the other participants are on; automatic hints and online notes are off.
+- [ ] Turn **Hints** off: during a recording there is no Hint button (it says hints are off), no automatic hint appears, and **Automatic hints** and **Hints remember earlier meetings** say they are not working because they need Hints. Turn Hints on: they work again.
+- [ ] Turn **Write notes automatically** off, record and stop: no notes appear by themselves; the "Write meeting notes" button still works. Turn **Name meetings from their notes** off: notes are written but the title stays as it was.
+- [ ] Turn **Live points** off: the list is not shown and does not update during a recording.
+- [ ] **Hear the other participants** shares its switch with Settings > Permissions: change one, the other follows.
+- [ ] **Write notes with an online model** cannot be switched on from this list (it says where to set it up); once set up it can be switched off here and stays off.
+
 ## 6b. Permissions
 - [ ] Settings > Permissions lists Microphone and Files as Required, and Other participants' audio, Internet access and Keychain as Optional, each with what it is used for and what is lost without it.
 - [ ] **macOS, fresh install** (or after `tccutil reset Microphone app.meetesh.desktop` and `tccutil reset ScreenCapture app.meetesh.desktop`): Microphone says "Not allowed yet"; **Allow…** shows the macOS prompt; after answering, the row updates (also when you click back into the window). Deny it: the row says Blocked and offers only **Open system settings**, which opens Privacy & Security > Microphone.
