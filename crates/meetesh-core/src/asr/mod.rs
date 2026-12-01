@@ -7,7 +7,7 @@
 pub mod chunker;
 pub mod live;
 pub mod run;
-#[cfg(feature = "parakeet-engine")]
+#[cfg(has_parakeet)]
 pub mod parakeet;
 #[cfg(feature = "whisper")]
 pub mod whisper;
@@ -70,6 +70,20 @@ pub trait Transcriber: Send + Sync {
     /// Manifest id of the model, recorded with every transcript.
     fn model_id(&self) -> &str;
     fn transcribe(&self, samples: &[f32]) -> Result<Vec<TranscriptSegment>>;
+}
+
+/// Load a Parakeet model from its folder. Says plainly when this build does not have the engine (an
+/// Intel Mac, or a build made without it).
+pub fn load_parakeet(model_id: &str, dir: &std::path::Path) -> Result<std::sync::Arc<dyn Transcriber>> {
+    #[cfg(has_parakeet)]
+    {
+        Ok(std::sync::Arc::new(parakeet::ParakeetTranscriber::load(model_id, dir)?))
+    }
+    #[cfg(not(has_parakeet))]
+    {
+        let _ = (model_id, dir);
+        Err(crate::Error::Other("This build of Meetesh does not include the Parakeet speech engine (it is not available on Intel Macs). Choose a Whisper model in Settings.".into()))
+    }
 }
 
 /// Whisper emits markers like `[BLANK_AUDIO]` or `(music)` for non-speech; drop them.

@@ -248,10 +248,7 @@ pub fn get_transcriber(app: &AppHandle) -> Result<Arc<dyn Transcriber>> {
             let lang = if entry.language.is_empty() { None } else { Some(entry.language.as_str()) };
             Arc::new(WhisperTranscriber::load(&entry.id, &st.models.path(&entry), lang)?)
         }
-        #[cfg(feature = "parakeet-engine")]
-        Engine::Parakeet => Arc::new(meetesh_core::asr::parakeet::ParakeetTranscriber::load(&entry.id, &st.models.folder(&entry))?),
-        #[cfg(not(feature = "parakeet-engine"))]
-        Engine::Parakeet => return Err(Error::Other("This build of Meetesh does not include the Parakeet speech engine".into())),
+        Engine::Parakeet => meetesh_core::asr::load_parakeet(&entry.id, &st.models.folder(&entry))?,
     };
     *cached = Some(t.clone());
     Ok(t)

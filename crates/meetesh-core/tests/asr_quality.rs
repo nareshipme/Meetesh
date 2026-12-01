@@ -9,7 +9,7 @@
 //!
 //! IMPORTANT: the speech is synthetic (espeak-ng). It exercises volume handling, noise, pauses and
 //! chunking, but says nothing about Whisper's accuracy on real voices.
-#![cfg(any(feature = "whisper", feature = "parakeet-engine"))]
+#![cfg(any(feature = "whisper", has_parakeet))]
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -199,7 +199,7 @@ fn run_whole(t: &dyn Transcriber, cfg: ChunkerConfig, audio: &[f32], tag: &str) 
 
 /// The engine under test, chosen by which environment variable is set (None: skip).
 fn engine() -> Option<Box<dyn Transcriber>> {
-    #[cfg(feature = "parakeet-engine")]
+    #[cfg(has_parakeet)]
     if let Some(dir) = std::env::var_os("MEETESH_TEST_PARAKEET").map(PathBuf::from) {
         return Some(Box::new(meetesh_core::asr::parakeet::ParakeetTranscriber::load("quality", &dir).unwrap()));
     }

@@ -26,7 +26,8 @@ Download the latest installer from the [Releases page](https://github.com/naresh
 
 | System | File |
 |---|---|
-| **macOS** 13 or newer, Apple silicon | the `.dmg`: open it and drag Meetesh to Applications |
+| **macOS** 13 or newer, Apple silicon (M1 and later) | the `aarch64` `.dmg`: open it and drag Meetesh to Applications |
+| **macOS** 13 or newer, Intel | the `x64` `.dmg` (no Parakeet speech model on Intel Macs: it is not available there; Whisper works) |
 | **Windows** 10 / 11 | the `.msi` or `-setup.exe` |
 | **Linux** (Ubuntu 24.04 or newer) | the `.AppImage`, `.deb` or `.rpm` |
 
@@ -307,7 +308,7 @@ MEETESH_TEST_PARAKEET=/path/to/folder cargo test --release -p meetesh-core --fea
 MEETESH_TEST_PARAKEET=/path/to/folder cargo test --release -p meetesh-core --features parakeet --test parakeet_real -- --nocapture
 ```
 
-The Parakeet engine is a default feature of the app (`parakeet`): the build downloads a prebuilt ONNX Runtime from the `ort` project's CDN and links it in, so nothing extra has to be installed or shipped. On a machine that cannot download it (offline, or a locked-down network), use `--features parakeet-dynamic` instead and point `ORT_DYLIB_PATH` at an ONNX Runtime library (for example the one inside the `onnxruntime` Python wheel); **Linux needs a recent system for the default build:** the prebuilt ONNX Runtime was compiled against glibc 2.38 and a newer libstdc++, so linking it fails on Ubuntu 22.04 (CI hit exactly this and now builds on Ubuntu 24.04). On an older distribution build with `--no-default-features` (no Parakeet) or `parakeet-dynamic` with an ONNX Runtime library of your own. `cargo build -p meetesh --no-default-features` builds the app without Parakeet, and the model is then simply not offered.
+The Parakeet engine is a default feature of the app (`parakeet`): the build downloads a prebuilt ONNX Runtime from the `ort` project's CDN and links it in, so nothing extra has to be installed or shipped. **Intel Macs are the exception**: ONNX Runtime ships no prebuilt library for them, so there the Parakeet engine is simply left out of the build (the model is not offered; Whisper works as everywhere). On a machine that cannot download it (offline, or a locked-down network), use `--features parakeet-dynamic` instead and point `ORT_DYLIB_PATH` at an ONNX Runtime library (for example the one inside the `onnxruntime` Python wheel); **Linux needs a recent system for the default build:** the prebuilt ONNX Runtime was compiled against glibc 2.38 and a newer libstdc++, so linking it fails on Ubuntu 22.04 (CI hit exactly this and now builds on Ubuntu 24.04). On an older distribution build with `--no-default-features` (no Parakeet) or `parakeet-dynamic` with an ONNX Runtime library of your own. `cargo build -p meetesh --no-default-features` builds the app without Parakeet, and the model is then simply not offered.
 
 The speech is synthetic, so it checks the audio handling and says nothing about Whisper's accuracy on real voices. Numbers vary by a few words between runs of different settings, so compare more than one model before trusting a small difference.
 
