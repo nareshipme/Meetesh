@@ -16,7 +16,7 @@ on:
       platforms:
         description: "Which systems to build (a manual run only builds; it makes no release)"
         type: choice
-        options: [all, macos, macos-intel, windows, linux]
+        options: [all, macos, macos-cross, macos-intel, windows, linux]
         default: all
 
 permissions:
@@ -33,9 +33,10 @@ jobs:
         env:
           ONLY: ${{ inputs.platforms || 'all' }}
         run: |
-          all='[{"os":"macos-14","name":"macOS (Apple silicon)","key":"macos"},{"os":"macos-15-intel","name":"macOS (Intel)","key":"macos-intel"},{"os":"windows-latest","name":"Windows","key":"windows"},{"os":"ubuntu-24.04","name":"Linux","key":"linux"}]'
+          all='[{"os":"macos-14","name":"macOS (Apple silicon)","key":"macos"},{"os":"macos-15-intel","name":"macOS (Intel)","key":"macos-intel"},{"os":"macos-15-intel","name":"macOS (Apple silicon, built on an Intel runner)","key":"macos-cross","target":"aarch64-apple-darwin"},{"os":"windows-latest","name":"Windows","key":"windows"},{"os":"ubuntu-24.04","name":"Linux","key":"linux"}]'
           if [ "$ONLY" = all ]; then
-            m="$all"
+            # the cross build is an alternative to the native Apple silicon one, never both
+            m=$(echo "$all" | python3 -c "import json,sys; print(json.dumps([x for x in json.load(sys.stdin) if x['key']!='macos-cross']))")
           else
             m=$(echo "$all" | ONLY="$ONLY" python3 -c "import json,os,sys; print(json.dumps([x for x in json.load(sys.stdin) if x['key']==os.environ['ONLY']]))")
           fi
@@ -143,7 +144,7 @@ jobs:
           paths = json.load(sys.stdin)
           for p in paths:
               print(p, os.path.getsize(p) if os.path.exists(p) else 'MISSING')
-          want = {'macos': ['.dmg'], 'macos-intel': ['.dmg'], 'windows': ['.msi', '.exe'], 'linux': ['.AppImage', '.deb']}[os.environ['KEY']]
+          want = {'macos': ['.dmg'], 'macos-intel': ['.dmg'], 'macos-cross': ['.dmg'], 'windows': ['.msi', '.exe'], 'linux': ['.AppImage', '.deb']}[os.environ['KEY']]
           missing = [w for w in want if not any(p.endswith(w) for p in paths)]
           if missing or any(not os.path.exists(p) or os.path.getsize(p) < 1_000_000 for p in paths):
               sys.exit('Expected installers are missing or too small: ' + ', '.join(missing))
