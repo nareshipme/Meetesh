@@ -5,6 +5,7 @@ import ModelSettings from "./ModelSettings";
 import OnlineNotes from "./OnlineNotes";
 import PermissionsPanel from "./PermissionsPanel";
 import FeaturesPanel from "./FeaturesPanel";
+import AboutPanel from "./AboutPanel";
 import type { AutoHintMode } from "../api";
 
 interface Props {
@@ -70,10 +71,7 @@ export default function SettingsDialog({ ms, auto, onClose }: Props) {
 
         <section>
           <h3 className="section-title">About</h3>
-          <p className="muted small">
-            Meetesh runs on this device. Audio and transcripts are not sent anywhere, unless you turn on online meeting notes above.
-            {ms.logDir && <> Log folder: <code>{ms.logDir}</code></>}
-          </p>
+          <AboutPanel logDir={ms.logDir ?? null} />
         </section>
       </div>
     </div>

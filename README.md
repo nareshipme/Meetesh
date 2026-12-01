@@ -1,11 +1,41 @@
-# Meetesh
+<p align="center">
+  <img src="docs/brand/logo.png" alt="Meetesh" width="380">
+</p>
 
-**A private, local-first AI meeting assistant.** Record a meeting, get a live transcript, and ask for a quiet hint during the conversation. All on your own machine, with no account and no cloud.
+<p align="center"><b>A private, local-first AI meeting assistant.</b><br>
+Record a meeting, get a live transcript, and ask for a quiet hint during the conversation.<br>
+All on your own machine, with no account and no cloud.</p>
+
+<p align="center">
+  <a href="https://github.com/nareshipme/Meetesh/releases/latest"><b>Download</b></a> ·
+  <a href="#install">Install</a> ·
+  <a href="#what-works-today">What works</a> ·
+  <a href="#privacy-and-recording-consent">Privacy</a> ·
+  <a href="https://github.com/nareshipme/Meetesh/issues">Issues</a>
+</p>
 
 [![CI](https://github.com/nareshipme/Meetesh/actions/workflows/ci.yml/badge.svg)](https://github.com/nareshipme/Meetesh/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/nareshipme/Meetesh?include_prereleases)](https://github.com/nareshipme/Meetesh/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Status: early, pre-alpha.** Recording, live transcription and live assist work. The app has been opened and used by hand on macOS and Windows, and the maintainer found the generated hints good enough for a first version. CI builds and tests it on Linux, macOS and Windows. Expect rough edges (see [Known issues](#known-issues-and-planned-work)). Contributions and bug reports are very welcome.
+> **Status: early.** Recording, live transcription, live hints, notes, search and permissions are in and tested by machine. Only part of it has been used by hand on real macOS and Windows machines: [docs/VERIFICATION.md](docs/VERIFICATION.md) lists exactly which. Expect rough edges (see [Known issues](#known-issues-and-planned-work)). Bug reports are very welcome.
+
+## Install
+
+Download the latest installer from the [Releases page](https://github.com/nareshipme/Meetesh/releases/latest):
+
+| System | File |
+|---|---|
+| **macOS** 13 or newer, Apple silicon | the `.dmg`: open it and drag Meetesh to Applications |
+| **Windows** 10 / 11 | the `.msi` or `-setup.exe` |
+| **Linux** (Ubuntu 24.04 or newer) | the `.AppImage`, `.deb` or `.rpm` |
+
+**The installers are not code-signed yet**, so your system will warn the first time. That is expected for now; it does not mean anything is wrong with the file.
+
+- **macOS:** after dragging the app to Applications, open it. macOS says it cannot verify it. Open **System Settings > Privacy & Security**, scroll down to the message about Meetesh and choose **Open Anyway** (older macOS: right-click the app, then Open). You do this once. If macOS instead says the app is "damaged", run this once in Terminal and open it again: `xattr -dr com.apple.quarantine /Applications/Meetesh.app`
+- **Windows:** SmartScreen shows "Windows protected your PC": choose **More info**, then **Run anyway**.
+
+Then just open it. The first screen walks you through the two things it needs: a speech model (about 148 MB, downloaded once, only when you press the button) and microphone access. After that you can record. Everything else is optional and in **Settings**.
 
 The name comes from *ishara* (इशारा), Hindi/Urdu for a quiet hint or signal, like a glance across the table.
 
@@ -134,7 +164,7 @@ Other switches: `MEETESH_GPU=off` forces the CPU, and `MEETESH_LLAMA_LOGS=1` als
 
 **Where is my data?** The database, recordings and models live in the app data folder (see [TESTING.md](TESTING.md)). Deleting a meeting deletes its audio.
 
-## Quick start
+## Build from source
 
 You need Rust, Node 20+, a C/C++ toolchain with `cmake` and clang (Whisper compiles from source on the first build), and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS.
 

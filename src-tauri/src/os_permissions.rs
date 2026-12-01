@@ -151,3 +151,21 @@ pub fn open_settings(id: &str) -> Result<(), String> {
         _ => Err("There is no system settings page to open for this.".into()),
     }
 }
+
+/// Open a web address in the default browser. Only called with addresses fixed in the app (see
+/// `commands::about`), never with text from a meeting or from the window.
+pub fn open_url(url: &str) -> Result<(), String> {
+    let (program, args): (&str, Vec<&str>) = match platform() {
+        Platform::Mac => ("open", vec![url]),
+        Platform::Windows => ("explorer.exe", vec![url]),
+        Platform::Linux => ("xdg-open", vec![url]),
+    };
+    let mut c = std::process::Command::new(program);
+    c.args(args);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    c.spawn().map(|_| ()).map_err(|e| format!("Could not open the browser: {e}"))
+}

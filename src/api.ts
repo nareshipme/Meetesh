@@ -319,6 +319,7 @@ export const api = {
   cancelSummary: (id: number) => invoke<void>("cancel_summary", { id }),
   summaryStatus: (id: number) => invoke<SummaryStatus>("summary_status", { id }),
   clearSummary: (id: number) => invoke<Meeting>("clear_summary", { id }),
+  openLink: (id: string) => invoke<void>("open_link", { id }),
   listFeatures: () => invoke<Feature[]>("list_features"),
   setFeature: (id: string, on: boolean) => invoke<Feature[]>("set_feature", { id, on }),
   listPermissions: () => invoke<Permission[]>("list_permissions"),

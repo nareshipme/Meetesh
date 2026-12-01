@@ -1,3 +1,4 @@
+import Logo from "./Logo";
 import { useEffect, useRef, useState } from "react";
 import type { Meeting } from "../api";
 import { useSearch } from "../hooks/useSearch";
@@ -59,7 +60,9 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
     <aside className={hidden ? "sidebar hide-on-mobile" : "sidebar"}>
       <div className="sidebar-top">
         <div className="brand-row">
-          <h1 className="brand">Meetesh</h1>
+          <h1 className="brand">
+            <Logo size={20} /> Meetesh
+          </h1>
           <button className="icon-btn" onClick={onOpenSettings} aria-label="Settings" title="Settings (Ctrl/Cmd+,)">
             ⚙
           </button>

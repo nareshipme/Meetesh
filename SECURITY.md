@@ -1,0 +1,24 @@
+# Security
+
+## Reporting a problem
+
+Please report a security problem **privately**: use GitHub's "Report a vulnerability" (Security tab of this
+repository), not a public issue. Include what you did, what happened and what version you used. You will get
+an answer; this is a small project, so please allow a few days.
+
+## What matters most here
+
+Meetesh handles recordings of conversations, so the things that count are:
+
+- **Audio and transcripts must not leave the device** unless the user turned on online meeting notes (then only
+  transcript text goes to the provider they chose, never audio).
+- **The API key** for online notes lives in the operating system's keychain only and is sent only to the
+  configured provider over `https://` (plain `http://` is accepted for this computer only).
+- **Logs** must never contain audio, transcripts or notes.
+- **Downloads** (models) are checked against fixed checksums.
+
+If you find a way around any of these, that is a security problem.
+
+## Supported versions
+
+Only the latest release.

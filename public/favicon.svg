@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Meetesh">
+  <defs>
+    <linearGradient id="bg" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#4338ca"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bars" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#c7d2fe"/>
+    </linearGradient>
+  </defs>
+  <!-- the body follows the macOS icon grid: 824 px on a 1024 px canvas -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#sheen)"/>
+  <!-- a sound wave whose outline is an M: two peaks and a valley -->
+  <g fill="url(#bars)">
+    <rect x="260" y="412" width="76" height="300" rx="38"/>
+    <rect x="374" y="292" width="76" height="540" rx="38"/>
+    <rect x="488" y="452" width="76" height="260" rx="38"/>
+    <rect x="602" y="292" width="76" height="540" rx="38"/>
+    <rect x="716" y="412" width="76" height="300" rx="38"/>
+  </g>
+  <!-- listening -->
+  <circle cx="526" cy="352" r="34" fill="#22d3ee"/>
+</svg>

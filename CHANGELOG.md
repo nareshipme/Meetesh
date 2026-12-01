@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to Meetesh. Dates are when a version was released. What has been tried by hand on real
+machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+
+## 0.1.0 (first release)
+
+- Record a meeting with live transcription and a full pass afterwards; crash-safe audio.
+- Your microphone and the other participants (what the computer plays) as two tracks, You and Others, on Windows and macOS.
+- Speech models: Whisper Tiny, Base and Small, and NVIDIA Parakeet (European languages), chosen per job.
+- Live hints from an on-device language model, by request or by themselves, remembering earlier meetings; a live list of what is being discussed.
+- Meeting notes and titles written in the background; optionally by an online model (OpenRouter, Sarvam, any OpenAI-compatible address) with your own key, kept in the system keychain.
+- Search across meetings, Markdown export, readable default titles.
+- Settings: Features (a switch per feature), Permissions (what each needs, required or optional), Models, About.
+- A first-run setup card; app icon and logo.
+- Installers for macOS (Apple silicon), Windows and Linux. **Not code-signed**: see the README for the one-time steps.

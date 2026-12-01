@@ -57,8 +57,8 @@ const CATALOG = [
 export function installMock(variant: string) {
   let nextId = 3;
   let recordingId: number | null = null;
-  let modelInstalled = variant !== "nomodel";
-  let assistInstalled = !["nomodel", "noassist", "partial", "dlfail"].includes(variant);
+  let modelInstalled = !["nomodel", "fresh"].includes(variant);
+  let assistInstalled = !["nomodel", "noassist", "partial", "dlfail", "fresh"].includes(variant);
   let hintBusy = false;
   const extraInstalled = new Set<string>();
   const sel = { asr: "whisper-base.en", assist: "gemma-4-e2b-it", summary: "" };
@@ -92,7 +92,7 @@ export function installMock(variant: string) {
   });
 
   const meetings: Meeting[] =
-    variant === "empty"
+    variant === "empty" || variant === "fresh"
       ? []
       : [
           meeting(2, "Weekly product sync", 3600 * 3, { duration_ms: 52_000, title_source: "user", transcript_model: "whisper-base.en", audio_dir: "/tmp/2", has_system_audio: true, summary: SAMPLE_NOTES, summary_model: "gemma-4-e2b-it" }),
@@ -130,7 +130,7 @@ export function installMock(variant: string) {
       return { id: f.id, name: f.name, description: f.description, group: f.group, on, active: on && !blocker, blocked_by: on && blocker ? FEATS.find((x) => x.id === blocker)!.name : null, can_turn_on: !f.setup && !blocker, setup: f.setup ?? null, privacy: f.privacy ?? null };
     });
   // Permissions, like a Mac: the microphone can be asked for, screen and system audio too.
-  const perm = { mic: variant === "permdenied" ? "denied" : variant === "permask" ? "not_asked" : "granted", screen: "not_granted", systemAudioOn: true, networkOn: true };
+  const perm = { mic: variant === "permdenied" ? "denied" : variant === "permask" || variant === "fresh" ? "not_asked" : "granted", screen: "not_granted", systemAudioOn: true, networkOn: true };
   const permissionList = () => {
     const micOk = perm.mic === "granted";
     return [
@@ -427,6 +427,9 @@ export function installMock(variant: string) {
           if (notesRunning === a.id) return { state: pausedFor() ? "paused" : "running", position: 0, paused_for: pausedFor() };
           if (notesLine.includes(a.id)) return { state: "queued", position: notesLine.indexOf(a.id) + (notesRunning !== null ? 1 : 0), paused_for: null };
           return { state: "idle", position: 0, paused_for: null };
+        case "open_link":
+          (window as any).__openedLink = a.id;
+          return null;
         case "list_features":
           return featureList();
         case "set_feature": {

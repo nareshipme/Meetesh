@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" width="760" height="200" role="img" aria-label="Meetesh">
+  <defs>
+    <linearGradient id="bg" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#4338ca"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="bars" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#c7d2fe"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(10 10) scale(0.1796875)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+    <g fill="url(#bars)">
+      <rect x="260" y="412" width="76" height="300" rx="38"/>
+      <rect x="374" y="292" width="76" height="540" rx="38"/>
+      <rect x="488" y="452" width="76" height="260" rx="38"/>
+      <rect x="602" y="292" width="76" height="540" rx="38"/>
+      <rect x="716" y="412" width="76" height="300" rx="38"/>
+    </g>
+    <circle cx="526" cy="352" r="34" fill="#22d3ee"/>
+  </g>
+  <text x="228" y="128" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="108" font-weight="700" letter-spacing="-2" fill="#4338ca">Meetesh</text>
+</svg>
