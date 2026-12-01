@@ -1,0 +1,86 @@
+name: Release
+
+# Builds the installers and attaches them to a DRAFT release; a person reviews it and publishes it.
+#
+#   git tag v0.1.0 && git push origin v0.1.0     builds and creates the draft release
+#   Actions > Release > Run workflow               builds only (installers are kept as workflow artifacts,
+#                                                  no release is created); use it to check the build
+#
+# The installers are not code-signed or notarized, so macOS Gatekeeper and Windows SmartScreen warn on first
+# run (see docs/releases/). The notes come from docs/releases/<tag>.md.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    outputs:
+      release_id: ${{ steps.create.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag matches the app version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          for f in package.json; do grep -q "\"version\": \"$v\"" "$f" || { echo "$f is not version $v"; exit 1; }; done
+          grep -q "^version = \"$v\"" src-tauri/Cargo.toml || { echo "src-tauri/Cargo.toml is not version $v"; exit 1; }
+          grep -q "\"version\": \"$v\"" src-tauri/tauri.conf.json || { echo "tauri.conf.json is not version $v"; exit 1; }
+          test -f "docs/releases/${GITHUB_REF_NAME}.md" || { echo "docs/releases/${GITHUB_REF_NAME}.md (the release notes) is missing"; exit 1; }
+      - name: Create the draft release
+        id: create
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --title "Meetesh ${GITHUB_REF_NAME}" --notes-file "docs/releases/${GITHUB_REF_NAME}.md" --verify-tag
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .id)
+          echo "release_id=$id" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: [draft]
+    # The build also runs when the draft job was skipped (a manual run builds without a release).
+    if: ${{ always() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: macOS (Apple silicon) }
+          - { os: windows-latest, name: Windows }
+          - { os: ubuntu-24.04, name: Linux }
+    runs-on: ${{ matrix.os }}
+    env:
+      # A binary other people run must not use this build machine's CPU extensions (see ci.yml).
+      GGML_NATIVE: "OFF"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-portable-ggml
+          workspaces: ". -> target"
+      - name: Linux system libraries
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev libdbus-1-dev pkg-config
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        id: tauri
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # With a release id the installers are uploaded to the draft; without one (manual run) they are only built.
+          releaseId: ${{ needs.draft.outputs.release_id }}
+      - name: Keep the installers (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: ${{ fromJSON(steps.tauri.outputs.artifactPaths)[0] && join(fromJSON(steps.tauri.outputs.artifactPaths), '\n') || '' }}
+          if-no-files-found: error
