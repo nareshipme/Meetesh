@@ -33,6 +33,7 @@ Download the installer for your system (these are the v0.1.0 files; newer ones a
 
 **The installers are not code-signed yet**, so your system will warn the first time. That is expected for now; it does not mean anything is wrong with the file.
 
+- **macOS without administrator rights** (you cannot install into Applications, or "Open Anyway" asks for an admin password): open the `.dmg`, drag Meetesh to a folder in your own home (for example `~/Applications`, or the Desktop), then run this once in Terminal and open the app: `xattr -dr com.apple.quarantine ~/Applications/Meetesh.app`. Do not run it from inside the disk image (it is read-only, so the flag cannot be cleared there). If macOS then says the app is "damaged", run `codesign --force --deep --sign - ~/Applications/Meetesh.app` and open it again. A managed (work) Mac may block this by policy.
 - **macOS:** after dragging the app to Applications, open it. macOS says it cannot verify it. Open **System Settings > Privacy & Security**, scroll down to the message about Meetesh and choose **Open Anyway** (older macOS: right-click the app, then Open). You do this once. If macOS instead says the app is "damaged", run this once in Terminal and open it again: `xattr -dr com.apple.quarantine /Applications/Meetesh.app`
 - **Windows:** SmartScreen shows "Windows protected your PC": choose **More info**, then **Run anyway**.
 
