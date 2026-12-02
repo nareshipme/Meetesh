@@ -32,7 +32,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let secs = audio.len() as f64 / 16_000.0;
 
     let t = Instant::now();
-    #[cfg(feature = "parakeet-dynamic")]
     let config = ExecutionConfig::new().with_environment(parakeet_rs::ort::init().build()?);
     let mut d = Sortformer::with_config(model, Some(config), DiarizationConfig::default())?;
     d.set_profile(profile)?;
