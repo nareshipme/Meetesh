@@ -323,6 +323,7 @@ function ReviewView({ meeting, modelReady, assistReady, notify, onChange, onOpen
               following={transcript.transcribing}
               labelled={labelled}
               twoSided={twoSided}
+              onRename={transcript.renameSpeaker}
               empty={
                 !audioKept ? (
                   <>No transcript, and the audio is not kept, so it cannot be transcribed now.</>

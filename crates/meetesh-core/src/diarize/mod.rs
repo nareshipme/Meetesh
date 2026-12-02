@@ -173,11 +173,12 @@ pub fn label_lines(segments: &[TranscriptSegment], track: Source, turns: &[Turn]
     out
 }
 
-/// The name shown for a line: "You" for the microphone when the other participants are there too, "Speaker N"
-/// when a speaker is known, "Others" for the other track, nothing when there are no labels at all.
+/// The name shown for a line: "You" for the microphone when the other participants are there too, the name the
+/// person gave the speaker or else "Speaker N" when a speaker is known, "Others" for the other track, nothing
+/// when there are no labels at all.
 pub fn who(s: &TranscriptSegment, two_sided: bool) -> Option<String> {
     if let Some(n) = s.speaker {
-        return Some(format!("Speaker {}", n + 1));
+        return Some(s.speaker_name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| format!("Speaker {}", n + 1)));
     }
     match (two_sided, s.source) {
         (false, _) => None,

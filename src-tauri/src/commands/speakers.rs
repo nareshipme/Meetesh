@@ -68,6 +68,13 @@ pub fn label_speakers(app: AppHandle, id: i64) -> Result<()> {
     Ok(())
 }
 
+/// Give a speaker of this meeting a name ("Speaker 2" becomes "Priya"); an empty name goes back to "Speaker 2".
+/// The name belongs to this meeting only.
+#[tauri::command]
+pub fn rename_speaker(state: tauri::State<AppState>, id: i64, speaker: u8, name: String) -> Result<()> {
+    state.db.lock().unwrap().set_speaker_name(id, speaker, &name)
+}
+
 /// Work out and store the speakers of one meeting. Emits `speakers-progress`.
 fn label(app: &AppHandle, meeting_id: i64) -> Result<()> {
     let st = app.state::<AppState>();

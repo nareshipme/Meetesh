@@ -106,6 +106,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     ),
     // 12: who spoke (0-based speaker number, from speaker labels); null = not known.
     "ALTER TABLE transcript_segments ADD COLUMN speaker INTEGER;",
+    // 13: names the person gave to speakers of one meeting ("Speaker 2" is Priya). Only for that meeting.
+    "CREATE TABLE speaker_names (
+        meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+        speaker    INTEGER NOT NULL,
+        name       TEXT    NOT NULL,
+        PRIMARY KEY (meeting_id, speaker)
+     );",
 ];
 
 /// Values of `Meeting::title_source`.
@@ -122,6 +129,9 @@ pub mod status {
     pub const STOPPED: &str = "stopped";
     pub const RECOVERED: &str = "recovered";
 }
+
+/// Longest name given to a speaker.
+pub const MAX_SPEAKER_NAME_CHARS: usize = 60;
 
 const COLS: &str = "id, title, created_at, summary, status, duration_ms, audio_dir, transcript_model, agenda, has_system_audio, summary_model, title_source";
 
@@ -270,6 +280,7 @@ impl Db {
         self.get_meeting(id)?;
         let tx = self.conn.unchecked_transaction()?;
         tx.execute("DELETE FROM transcript_segments WHERE meeting_id = ?1", params![id])?;
+        tx.execute("DELETE FROM speaker_names WHERE meeting_id = ?1", params![id])?; // the lines they named are gone
         for s in segments {
             tx.execute(
                 "INSERT INTO transcript_segments (meeting_id, start_ms, end_ms, text, source, speaker) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -293,11 +304,15 @@ impl Db {
 
     pub fn get_transcript(&self, id: i64) -> Result<Vec<TranscriptSegment>> {
         let mut stmt = self.conn.prepare(
-            "SELECT start_ms, end_ms, text, source, speaker FROM transcript_segments WHERE meeting_id = ?1 ORDER BY start_ms, id",
+            "SELECT s.start_ms, s.end_ms, s.text, s.source, s.speaker, n.name
+               FROM transcript_segments s
+               LEFT JOIN speaker_names n ON n.meeting_id = s.meeting_id AND n.speaker = s.speaker
+              WHERE s.meeting_id = ?1 ORDER BY s.start_ms, s.id",
         )?;
         let rows = stmt.query_map(params![id], |r| {
             let mut s = TranscriptSegment::new(r.get(0)?, r.get(1)?, r.get::<_, String>(2)?).from_source(Source::parse(&r.get::<_, String>(3)?));
             s.speaker = r.get::<_, Option<i64>>(4)?.and_then(|n| u8::try_from(n).ok());
+            s.speaker_name = r.get(5)?;
             Ok(s)
         })?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
@@ -318,7 +333,35 @@ impl Db {
         for (row, label) in ids.iter().zip(labels) {
             tx.execute("UPDATE transcript_segments SET speaker = ?1 WHERE id = ?2", params![label, row])?;
         }
+        // Working the speakers out again may number them differently, so old names would land on the wrong people.
+        tx.execute("DELETE FROM speaker_names WHERE meeting_id = ?1", params![id])?;
         tx.commit()?;
+        Ok(())
+    }
+
+    /// Name a speaker of this meeting ("Speaker 2" becomes "Priya"). An empty name goes back to "Speaker 2".
+    /// Names belong to one meeting; nothing is remembered about the voice.
+    pub fn set_speaker_name(&self, id: i64, speaker: u8, name: &str) -> Result<()> {
+        self.get_meeting(id)?;
+        if usize::from(speaker) >= crate::diarize::MAX_SPEAKERS {
+            return Err(Error::Other("There is no such speaker".into()));
+        }
+        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        if name.chars().any(char::is_control) {
+            return Err(Error::Other("A name cannot contain control characters".into()));
+        }
+        if name.chars().count() > MAX_SPEAKER_NAME_CHARS {
+            return Err(Error::Other(format!("A name can be at most {MAX_SPEAKER_NAME_CHARS} characters")));
+        }
+        if name.is_empty() {
+            self.conn.execute("DELETE FROM speaker_names WHERE meeting_id = ?1 AND speaker = ?2", params![id, speaker])?;
+        } else {
+            self.conn.execute(
+                "INSERT INTO speaker_names (meeting_id, speaker, name) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(meeting_id, speaker) DO UPDATE SET name = excluded.name",
+                params![id, speaker, name],
+            )?;
+        }
         Ok(())
     }
 
@@ -506,6 +549,62 @@ mod tests {
         // transcribing again replaces the lines, so the labels go with them
         db.replace_transcript(m.id, "whisper-base.en", &segs[..2]).unwrap();
         assert!(db.get_transcript(m.id).unwrap().iter().all(|s| s.speaker.is_none()));
+    }
+
+    fn two_speakers(db: &Db) -> i64 {
+        let m = db.create_meeting(Some("Call")).unwrap();
+        let segs = [
+            TranscriptSegment::new(0, 1_000, "a").from_source(Source::System),
+            TranscriptSegment::new(1_000, 2_000, "b").from_source(Source::System),
+            TranscriptSegment::new(2_000, 3_000, "c").from_source(Source::System),
+        ];
+        db.replace_transcript(m.id, "m", &segs).unwrap();
+        db.set_speakers(m.id, &[Some(0), Some(1), Some(0)]).unwrap();
+        m.id
+    }
+
+    #[test]
+    fn a_named_speaker_has_the_name_on_all_their_lines_only_in_that_meeting() {
+        let db = Db::open_in_memory().unwrap();
+        let id = two_speakers(&db);
+        let other = two_speakers(&db);
+        db.set_speaker_name(id, 0, "  Priya   Nair ").unwrap();
+        let names: Vec<_> = db.get_transcript(id).unwrap().iter().map(|s| s.speaker_name.clone()).collect();
+        assert_eq!(names, [Some("Priya Nair".into()), None, Some("Priya Nair".into())]);
+        assert!(db.get_transcript(other).unwrap().iter().all(|s| s.speaker_name.is_none()), "another meeting is not named");
+        // renaming, then clearing with an empty name
+        db.set_speaker_name(id, 0, "Priya").unwrap();
+        assert_eq!(db.get_transcript(id).unwrap()[0].speaker_name.as_deref(), Some("Priya"));
+        db.set_speaker_name(id, 0, "   ").unwrap();
+        assert!(db.get_transcript(id).unwrap().iter().all(|s| s.speaker_name.is_none()));
+    }
+
+    #[test]
+    fn names_must_be_short_plain_text_for_a_real_speaker_of_a_real_meeting() {
+        let db = Db::open_in_memory().unwrap();
+        let id = two_speakers(&db);
+        assert!(db.set_speaker_name(id, 0, &"x".repeat(MAX_SPEAKER_NAME_CHARS + 1)).is_err());
+        assert!(db.set_speaker_name(id, 0, &"x".repeat(MAX_SPEAKER_NAME_CHARS)).is_ok());
+        assert!(db.set_speaker_name(id, 0, "bad\u{7}name").is_err());
+        assert!(db.set_speaker_name(id, 8, "Nobody").is_err());
+        assert!(db.set_speaker_name(9_999, 0, "Nobody").is_err());
+    }
+
+    #[test]
+    fn names_go_when_the_speakers_are_worked_out_again_or_the_transcript_is_replaced_or_the_meeting_is_deleted() {
+        let db = Db::open_in_memory().unwrap();
+        let id = two_speakers(&db);
+        db.set_speaker_name(id, 1, "Sam").unwrap();
+        db.set_speakers(id, &[Some(1), Some(0), Some(1)]).unwrap(); // numbered differently this time
+        assert!(db.get_transcript(id).unwrap().iter().all(|s| s.speaker_name.is_none()));
+        db.set_speaker_name(id, 1, "Sam").unwrap();
+        let again = db.get_transcript(id).unwrap();
+        db.replace_transcript(id, "m", &again).unwrap();
+        assert!(db.get_transcript(id).unwrap().iter().all(|s| s.speaker_name.is_none()));
+        db.set_speaker_name(id, 0, "Sam").unwrap();
+        db.delete_meeting(id).unwrap();
+        let left: i64 = db.conn.query_row("SELECT COUNT(*) FROM speaker_names", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0);
     }
 
     #[test]

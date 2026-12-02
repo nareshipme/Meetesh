@@ -49,6 +49,8 @@ export interface TranscriptSegment {
   source: "mic" | "system";
   /** Who spoke (0-based, shown as "Speaker N"), when speakers were told apart. */
   speaker?: number | null;
+  /** The name given to that speaker in this meeting, if any. */
+  speaker_name?: string | null;
 }
 
 /** Telling the speakers of a finished meeting apart. */
@@ -369,6 +371,7 @@ export const api = {
   modelsFolder: () => invoke<string>("models_folder"),
   openModelsFolder: () => invoke<void>("open_models_folder"),
   verifyModelFiles: (id: string) => invoke<string[]>("verify_model_files", { id }),
+  renameSpeaker: (id: number, speaker: number, name: string) => invoke<void>("rename_speaker", { id, speaker, name }),
   labelSpeakers: (id: number) => invoke<void>("label_speakers", { id }),
   onSpeakers: (cb: (e: SpeakersEvent) => void) => listen<SpeakersEvent>("speakers-progress", (e) => cb(e.payload)),
   getAudioRetention: () => invoke<string>("get_audio_retention"),
