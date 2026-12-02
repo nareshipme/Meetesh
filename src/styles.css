@@ -220,6 +220,7 @@ progress { flex: 1; min-width: 100px; max-width: 320px; height: 8px; accent-colo
 .listen-bar .dot { margin-top: 0; }
 .listen-recording { border-color: var(--danger); }
 .listen-actions { margin-left: auto; display: flex; gap: 8px; }
+.listen-notice { flex-basis: 100%; font-size: 12px; }
 .listen-off span:first-child { flex: 1 1 240px; }
 .btn-small { min-height: 28px; padding: 2px 10px; font-size: 12px; }
 .listen-pause { position: relative; }

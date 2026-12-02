@@ -181,6 +181,9 @@ pub struct ListenState {
     pub system: bool,
     /// Why listening is off or stopped when it was not the person's doing (no microphone, no permission).
     pub error: Option<String>,
+    /// Something to tell the person while listening carries on (for example, only the microphone is heard because
+    /// macOS did not allow the other participants).
+    pub notice: Option<String>,
     /// How many meetings were thrown away today for holding next to no speech (so it is visible, not silent).
     pub discarded: u32,
 }
