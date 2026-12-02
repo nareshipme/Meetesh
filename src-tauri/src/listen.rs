@@ -35,13 +35,8 @@ const AFTER_MANUAL_STOP: Duration = Duration::from_secs(30 * 60);
 /// After a start that failed (no microphone, no permission), wait before trying again.
 const AFTER_FAILURE: Duration = Duration::from_secs(5 * 60);
 
-/// Why the other participants could not be heard, once the system has refused (permission). Kept for the rest of
-/// the session so that pausing, resuming or a meeting ending does not make macOS ask again; turning listening
-/// on again clears it, and the person is asked once more.
-static REFUSED: Mutex<Option<String>> = Mutex::new(None);
-
 fn notice() -> Option<String> {
-    REFUSED.lock().unwrap().as_ref().map(|why| format!("Listening to your microphone only: the other participants cannot be heard. {why}"))
+    system_audio::refused().as_ref().map(|why| format!("Listening to your microphone only: the other participants cannot be heard. {why}"))
 }
 
 enum Cmd {
@@ -137,7 +132,7 @@ impl Listener {
         if slot.is_some() {
             return;
         }
-        *REFUSED.lock().unwrap() = None; // switching it on is a fresh start: try the other participants once more
+        system_audio::clear_refused(); // switching it on is a fresh start: try the other participants once more
         let (tx, rx) = channel();
         *slot = Some(tx);
         drop(slot);
@@ -190,13 +185,13 @@ fn run(me: &Arc<Listener>, app: &AppHandle, device: Option<String>, rx: std::syn
         *mic = Some(side);
         let st = app.state::<AppState>();
         // The other participants only when allowed and supported; failing to get them never stops listening.
-        let refused = REFUSED.lock().unwrap().is_some();
+        let refused = system_audio::refused().is_some();
         *sys = if !refused && crate::commands::permissions::system_audio_allowed(&st) && system_audio::support().available {
             match open_system(cfg.preroll_ms) {
                 Ok(s) => Some(s),
                 Err(e) => {
                     log::info!("listening without the other participants: {e}");
-                    *REFUSED.lock().unwrap() = Some(e);
+                    system_audio::set_refused(e);
                     None
                 }
             }

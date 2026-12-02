@@ -67,6 +67,8 @@ export interface SystemAudioSupport {
   available: boolean;
   /** Why not, in words for the user. Empty when available. */
   reason: string;
+  /** The system refused earlier in this session: new recordings do not ask again unless the person ticks the box. */
+  refused?: string | null;
 }
 
 export interface StartedRecording {
