@@ -156,7 +156,7 @@ fn dictionary(pairs: Vec<(&CStr, Retained<NSObject>)>) -> Retained<NSDictionary<
     let keys: Vec<Retained<NSString>> = pairs.iter().map(|(k, _)| NSString::from_str(k.to_str().unwrap_or_default())).collect();
     let key_refs: Vec<&NSString> = keys.iter().map(|k| &**k).collect();
     let values: Vec<Retained<NSObject>> = pairs.into_iter().map(|(_, v)| v).collect();
-    NSDictionary::from_retained_objects(&key_refs, values)
+    NSDictionary::from_retained_objects(&key_refs, &values)
 }
 
 /// Start capturing everything the computer plays.
