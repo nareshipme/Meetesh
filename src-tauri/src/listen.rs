@@ -109,10 +109,6 @@ impl Listener {
         self.view.lock().unwrap().clone()
     }
 
-    pub fn is_on(&self) -> bool {
-        self.tx.lock().unwrap().is_some()
-    }
-
     fn publish(&self, app: &AppHandle, f: impl FnOnce(&mut ListenState)) {
         let v = {
             let mut v = self.view.lock().unwrap();

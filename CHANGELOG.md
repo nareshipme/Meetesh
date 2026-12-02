@@ -3,6 +3,12 @@
 All notable changes to Meetesh. Dates are when a version was released. What has been tried by hand on real
 machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
+## Unreleased
+
+- Meetesh can listen for meetings by itself instead of you pressing Record each time (off until you turn it on, with a confirmation): it starts when people start talking, includes the seconds before, stops after five quiet minutes, and throws away "meetings" with almost no speech. Pause, resume and turn off from the bar at the top. Windows and macOS.
+- Audio is not kept by default: it is deleted once the transcript is ready (Settings > Audio: or keep it 7 days, 30 days or for good). Meetings recorded before the update keep their audio.
+- Settings > Features and Settings > Permissions list the new listening switch.
+
 ## 0.1.1 (2026-12-02)
 
 [Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.1)

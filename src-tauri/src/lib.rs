@@ -20,7 +20,7 @@ mod runtime;
 mod state;
 mod system_audio;
 
-use commands::{about, assist, downloads, features, listen as listen_commands, meetings, models, online, permissions, recording, summary, transcription};
+use commands::{about, assist, downloads, features, listen as listen_commands, meetings, retention, models, online, permissions, recording, summary, transcription};
 use state::AppState;
 use tauri::Manager;
 
@@ -37,6 +37,8 @@ pub fn run() {
         .setup(|app| {
             let state = AppState::open(&app.path().app_data_dir()?)?;
             app.manage(state);
+            // Delete audio kept past the number of days the person chose.
+            commands::retention::sweep(app.handle());
             // Load installed models in the background now, so nobody waits for them later.
             runtime::preload_all(app.handle());
             // Listening comes back by itself if it was on when the app was last closed.
@@ -101,6 +103,8 @@ pub fn run() {
             downloads::models_folder,
             downloads::open_models_folder,
             downloads::verify_model_files,
+            retention::get_audio_retention,
+            retention::set_audio_retention,
             listen_commands::get_listen_state,
             listen_commands::set_listening,
             listen_commands::pause_listening,

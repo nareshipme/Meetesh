@@ -219,8 +219,31 @@ No system audio on Linux, English models only, one recording per meeting, no sum
 - [ ] By hand: pick a model, copy each link, download the files elsewhere, put them in the models folder with exactly the shown names (Parakeet: inside its sub-folder), press **Check my files**: "All files are there and correct" and the model shows as installed. Rename one file or truncate it: the check names the file and says what is wrong.
 - [ ] An address that is not https (other than http://localhost) is refused when saving.
 
+## 6e. Listening for meetings by itself
+Needs the speech model installed. Use a real microphone; a second person (or a video call playing) helps.
+- [ ] A bar at the top says "Listening is off". **Listen for meetings** opens a confirmation (microphone stays on, nothing saved while quiet, what happens to audio, how to stop). **Not now** or Escape leaves it off.
+- [ ] **Turn on listening**: the bar says it is listening, with a pulsing dot. The OS microphone indicator is on (macOS orange dot, Windows microphone icon). Settings > Permissions shows "Listening for meetings: On".
+- [ ] Stay silent for two minutes: no meeting appears in the list; check the data folder (`recordings`): nothing new.
+- [ ] Say a few words and stop (under 20 s of talking): nothing, or a meeting appears and then goes away; the bar counts it as "skipped today".
+- [ ] Talk for a minute (or play a call): a new meeting appears by itself within a few seconds, the bar turns red and says "Recording a meeting by itself". Its transcript starts with your **first** words (the 15 s before are included), live text appears, and the live screen has the hint button and live points as in a normal recording.
+- [ ] Stay silent for five minutes: the meeting stops by itself; notes are written if automatic notes are on; the meeting is no longer recording. Under the default audio setting the audio is deleted after the transcript (see 6f).
+- [ ] During an automatic meeting press Stop yourself: it stops. Keep talking: no new meeting starts for 30 minutes.
+- [ ] **Pause > 30 minutes**: the bar says "paused until ...", the OS microphone indicator goes off. **Resume** brings it back. Quit and reopen the app while paused or on: it comes back listening (not paused) if it was on.
+- [ ] Press **Record** yourself while listening: your recording is used (nothing is started twice), and listening carries on afterwards.
+- [ ] Settings > Features > **Listen for meetings by itself** off: the bar goes to "Listening is off" and the microphone indicator goes off.
+- [ ] Block the microphone (system settings) and turn listening on: the bar says why it is off; no crash.
+- [ ] **Windows and macOS**: repeat the talk-for-a-minute check on each, with and without "other participants" on.
+
+## 6f. Audio is not kept
+- [ ] Settings > Audio says "Delete the audio once the transcript is ready" by default.
+- [ ] Record a short meeting with the default choice; once the transcript is done the meeting's audio folder (data folder, `recordings/<id>`) is gone, the transcript, notes and duration are still there, and **Export audio** and **Re-transcribe** are no longer in the ⋯ menu.
+- [ ] Interrupt a recording (kill the app while recording), reopen: the meeting is marked interrupted and its audio is **still there**.
+- [ ] Choose "Keep the audio until I delete the meeting", record again: the audio stays, Re-transcribe works. Choose "Keep for 7 days": audio stays; (to test the deletion, change the date of the meeting in the database or wait).
+- [ ] A meeting recorded with an older version keeps its audio after you update, whatever the choice.
+- [ ] The listening confirmation text matches the choice in Settings > Audio.
+
 ## 6c. Features
-- [ ] Settings > Features lists eight features in four groups. Hints, live points, automatic notes, automatic titles, hint memory and hearing the other participants are on; automatic hints and online notes are off.
+- [ ] Settings > Features lists nine features in four groups. Listening for meetings by itself is off, and cannot be switched on from this list (it says where). Hints, live points, automatic notes, automatic titles, hint memory and hearing the other participants are on; automatic hints and online notes are off.
 - [ ] Turn **Hints** off: during a recording there is no Hint button (it says hints are off), no automatic hint appears, and **Automatic hints** and **Hints remember earlier meetings** say they are not working because they need Hints. Turn Hints on: they work again.
 - [ ] Turn **Write notes automatically** off, record and stop: no notes appear by themselves; the "Write meeting notes" button still works. Turn **Name meetings from their notes** off: notes are written but the title stays as it was.
 - [ ] Turn **Live points** off: the list is not shown and does not update during a recording.

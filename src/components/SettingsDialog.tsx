@@ -6,6 +6,7 @@ import OnlineNotes from "./OnlineNotes";
 import DownloadHelp from "./DownloadHelp";
 import PermissionsPanel from "./PermissionsPanel";
 import FeaturesPanel from "./FeaturesPanel";
+import AudioRetention from "./AudioRetention";
 import AboutPanel from "./AboutPanel";
 import type { AutoHintMode } from "../api";
 
@@ -63,6 +64,12 @@ export default function SettingsDialog({ ms, auto, onClose }: Props) {
             </select>
           </label>
           <p className="muted small">Questions need the other participants recorded (system audio). Pauses work with a microphone alone.</p>
+        </section>
+
+        <section>
+          <h3 className="section-title">Audio</h3>
+          <p className="muted small">Meetesh writes what you say down and does not need to keep the recording.</p>
+          <AudioRetention />
         </section>
 
         <section>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ListenState } from "../api";
+import { api, ListenState } from "../api";
 
 interface Props {
   state: ListenState;
@@ -26,10 +26,20 @@ export default function ListeningBar({ state, onTurnOn, onTurnOff, onPause, onRe
   const [confirm, setConfirm] = useState(false);
   const [menu, setMenu] = useState(false);
   const okRef = useRef<HTMLButtonElement>(null);
+  // What the confirmation says about audio must be what Settings says.
+  const [retention, setRetention] = useState("none");
 
   useEffect(() => {
-    if (confirm) okRef.current?.focus();
+    if (!confirm) return;
+    okRef.current?.focus();
+    api.getAudioRetention().then(setRetention).catch(() => {});
   }, [confirm]);
+  const keep =
+    retention === "none"
+      ? "Your recordings are not kept: the audio is deleted once its transcript is ready (you can change that in Settings)."
+      : retention === "forever"
+        ? "Your recordings are kept until you delete the meeting (you can change that in Settings)."
+        : `Your recordings are kept for ${retention === "7d" ? "7" : "30"} days, then deleted (you can change that in Settings).`;
   useEffect(() => {
     if (!confirm) return;
     const key = (e: KeyboardEvent) => e.key === "Escape" && setConfirm(false);
@@ -47,7 +57,7 @@ export default function ListeningBar({ state, onTurnOn, onTurnOff, onPause, onRe
           <ul className="listen-points">
             <li>While Meetesh is open, the microphone stays on. Nothing is saved or written down while nobody talks: only the last few seconds are held in memory.</li>
             <li>When people start talking, Meetesh starts a meeting by itself. After five quiet minutes it stops.</li>
-            <li>Your recordings are not kept: the audio is deleted once its transcript is ready (you can change that in Settings).</li>
+            <li>{keep}</li>
             <li>It only listens while the app is open. Pause it from this bar, or turn it off in Settings &gt; Features.</li>
           </ul>
           <p className="muted">

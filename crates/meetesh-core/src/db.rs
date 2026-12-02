@@ -367,6 +367,12 @@ impl Db {
         self.get_meeting(id)
     }
 
+    /// The audio of this meeting has been deleted: forget where it was. Everything else stays.
+    pub fn clear_audio_dir(&self, id: i64) -> Result<()> {
+        self.conn.execute("UPDATE meetings SET audio_dir = '' WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
     /// Deletes the meeting and its audio files (NFR-02).
     pub fn delete_meeting(&self, id: i64) -> Result<()> {
         let m = self.get_meeting(id)?;

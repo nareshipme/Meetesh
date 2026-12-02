@@ -106,6 +106,8 @@ impl AppState {
         std::fs::create_dir_all(data_dir)?;
         let db = Db::open(data_dir.join("meetesh.db"))?;
         log::info!("database ready, schema v{}", db.schema_version()?);
+        // Meetings recorded before audio retention existed keep their audio; newer ones follow the rule.
+        meetesh_core::retention::init(&db)?;
         // A meeting still marked "recording" means the app died mid-recording: keep its audio.
         let recovered = db.recover_interrupted()?;
         if !recovered.is_empty() {

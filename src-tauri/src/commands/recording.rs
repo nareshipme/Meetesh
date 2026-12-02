@@ -258,7 +258,7 @@ pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
 pub fn export_audio(state: State<AppState>, id: i64) -> Result<String> {
     let m = state.db.lock().unwrap().get_meeting(id)?;
     if m.audio_dir.is_empty() {
-        return Err(Error::Other("This meeting has no recording".into()));
+        return Err(Error::Other("This meeting's audio is not kept (see Settings > Audio)".into()));
     }
     let dir = PathBuf::from(&m.audio_dir);
     let out = dir.join("meeting.wav");

@@ -201,6 +201,12 @@ progress { flex: 1; min-width: 100px; max-width: 320px; height: 8px; accent-colo
 .loading-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 40%); align-items: center; gap: 12px; font-size: 13px; }
 .loading-line progress { max-width: none; width: 100%; }
 
+/* Audio retention */
+.retention { display: flex; flex-direction: column; gap: 10px; }
+.retention-choice { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.retention-choice input { margin-top: 4px; }
+.retention-note { display: block; }
+
 /* Listening bar */
 .listen-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: -6px 0 14px; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); font-size: 13px; }
 .listen-bar .dot { margin-top: 0; }

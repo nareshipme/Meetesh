@@ -62,6 +62,7 @@ pub fn finish_live(app: &AppHandle, meeting_id: i64, report: LiveReport) {
     let full_pass_started = report.needs_full_pass() && start_transcription(app, meeting_id).is_ok();
     if !full_pass_started {
         maybe_auto_summarize(app, meeting_id); // the transcript is complete as it is
+        crate::commands::retention::transcript_complete(app, meeting_id);
     }
     let _ = app.emit(LIVE_DONE, LiveDoneEvent { meeting_id, full_pass_started });
 }

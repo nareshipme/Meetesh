@@ -95,7 +95,7 @@ export function installMock(variant: string) {
     variant === "empty" || variant === "fresh"
       ? []
       : [
-          meeting(2, "Weekly product sync", 3600 * 3, { duration_ms: 52_000, title_source: "user", transcript_model: "whisper-base.en", audio_dir: "/tmp/2", has_system_audio: true, summary: SAMPLE_NOTES, summary_model: "gemma-4-e2b-it" }),
+          meeting(2, "Weekly product sync", 3600 * 3, { duration_ms: 52_000, title_source: "user", transcript_model: "whisper-base.en", audio_dir: variant === "noaudio" ? "" : "/tmp/2", has_system_audio: true, summary: SAMPLE_NOTES, summary_model: "gemma-4-e2b-it" }),
           meeting(1, "Meeting on Fri 20 Nov, 4:40 PM", 3600 * 30, { duration_ms: 1_805_000, status: "recovered", audio_dir: "/tmp/1" }),
         ];
   transcripts.set(
@@ -125,6 +125,7 @@ export function installMock(variant: string) {
   const featOn: Record<string, boolean> = {};
   const isOn = (id: string): boolean => (id === "online_notes" ? online.enabled : id === "auto_hints" ? autoHints !== "off" : id === "live_points" ? livePointsOn : id === "system_audio" ? perm.systemAudioOn : id === "listen_mode" ? listenState.mode !== "off" : featOn[id] ?? FEATS.find((f) => f.id === id)!.def);
   const isAct = (id: string): boolean => isOn(id) && FEATS.find((f) => f.id === id)!.needs.every(isAct);
+  let retention = "none";
   // Listening: the bar's states, driven by the checks (`window.__listen(...)`).
   const listenState: any = { mode: "off", meeting_id: null, paused_until: null, system: false, error: variant === "listenerr" ? "Listening stopped: no microphone was found." : null, discarded: 0 };
   (window as any).__listen = (patch: any) => { Object.assign(listenState, patch); emit("listen-state", { ...listenState }); };
@@ -462,6 +463,12 @@ export function installMock(variant: string) {
           return null;
         case "verify_model_files":
           return new Promise((res) => setTimeout(() => res(variant === "blocked" ? [`${a.id}.bin is missing`] : []), 250));
+        case "get_audio_retention":
+          return retention;
+        case "set_audio_retention":
+          if (!["none", "7d", "30d", "forever"].includes(a.policy)) throw `Unknown choice "${a.policy}"`;
+          retention = a.policy;
+          return retention;
         case "get_listen_state":
           return { ...listenState };
         case "set_listening":

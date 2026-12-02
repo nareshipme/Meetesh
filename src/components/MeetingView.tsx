@@ -61,6 +61,8 @@ export default function MeetingView(props: Props) {
   }
 
   const hasAudio = meeting.duration_ms > 0;
+  // The audio itself may be gone: it is deleted once the transcript is ready, unless kept (Settings > Audio).
+  const audioKept = hasAudio && meeting.audio_dir !== "";
   const labelled = meeting.has_system_audio || transcript.segments.some((s) => s.source === "system");
 
   const copyText = useCallback(async (text: string, done: string) => {
@@ -96,7 +98,7 @@ export default function MeetingView(props: Props) {
     ...(transcript.segments.length > 0
       ? [{ label: "Copy transcript", onSelect: () => copyText(transcript.segments.map((s) => `${fmtDuration(s.start_ms)}  ${labelled ? (s.source === "system" ? "Others: " : "You: ") : ""}${s.text}`).join("\n"), "Transcript copied") }]
       : []),
-    ...(hasAudio
+    ...(audioKept
       ? [
           {
             label: "Export audio (WAV)",
@@ -175,7 +177,7 @@ export default function MeetingView(props: Props) {
         )}
       </header>
 
-      {recording ? <LiveView {...props} transcript={transcript} labelled={labelled} /> : <ReviewView {...props} transcript={transcript} labelled={labelled} hasAudio={hasAudio} />}
+      {recording ? <LiveView {...props} transcript={transcript} labelled={labelled} /> : <ReviewView {...props} transcript={transcript} labelled={labelled} hasAudio={hasAudio} audioKept={audioKept} />}
     </div>
   );
 }
@@ -232,7 +234,7 @@ function LiveView({ meeting, modelReady, assistReady, assistLoad, notify, onChan
 }
 
 /** After (or before) recording: tabs for the notes, the transcript and the goals. */
-function ReviewView({ meeting, modelReady, assistReady, notify, onChange, onOpenSettings, autoConsent, onConsentClosed, transcript, labelled, hasAudio }: Props & { transcript: TranscriptState; labelled: boolean; hasAudio: boolean }) {
+function ReviewView({ meeting, modelReady, assistReady, notify, onChange, onOpenSettings, autoConsent, onConsentClosed, transcript, labelled, hasAudio, audioKept }: Props & { transcript: TranscriptState; labelled: boolean; hasAudio: boolean; audioKept: boolean }) {
   const [tab, setTab] = useState<TabId>(meeting.summary ? "notes" : "transcript");
   const [writing, setWriting] = useState(false); // notes are being written
   const picked = useRef(false); // the user chose a tab themselves: stop switching for them
@@ -298,7 +300,9 @@ function ReviewView({ meeting, modelReady, assistReady, notify, onChange, onOpen
               following={transcript.transcribing}
               labelled={labelled}
               empty={
-                modelReady ? (
+                !audioKept ? (
+                  <>No transcript, and the audio is not kept, so it cannot be transcribed now.</>
+                ) : modelReady ? (
                   <>
                     No transcript yet.{" "}
                     <button className="link-btn inline" onClick={transcript.run} disabled={transcript.transcribing}>
