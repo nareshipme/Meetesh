@@ -3,7 +3,9 @@
 All notable changes to Meetesh. Dates are when a version was released. What has been tried by hand on real
 machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
-## 0.1.0 (first release)
+## 0.1.0 (2026-12-02, first release)
+
+[Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.0)
 
 - Record a meeting with live transcription and a full pass afterwards; crash-safe audio.
 - Your microphone and the other participants (what the computer plays) as two tracks, You and Others, on Windows and macOS.

@@ -22,14 +22,14 @@ All on your own machine, with no account and no cloud.</p>
 
 ## Install
 
-Download the latest installer from the [Releases page](https://github.com/nareshipme/Meetesh/releases/latest):
+Download the installer for your system (these are the v0.1.0 files; newer ones are on the [Releases page](https://github.com/nareshipme/Meetesh/releases/latest)):
 
 | System | File |
 |---|---|
-| **macOS** 13 or newer, Apple silicon (M1 and later) | the `aarch64` `.dmg`: open it and drag Meetesh to Applications |
-| **macOS** 13 or newer, Intel | the `x64` `.dmg` (no Parakeet speech model on Intel Macs: it is not available there; Whisper works) |
-| **Windows** 10 / 11 | the `.msi` or `-setup.exe` |
-| **Linux** (Ubuntu 24.04 or newer) | the `.AppImage`, `.deb` or `.rpm` |
+| **macOS** 13 or newer, Apple silicon (M1 and later) | [`Meetesh_0.1.0_aarch64.dmg`](https://github.com/nareshipme/Meetesh/releases/download/v0.1.0/Meetesh_0.1.0_aarch64.dmg): open it and drag Meetesh to Applications |
+| **macOS** 13 or newer, Intel | [`Meetesh_0.1.0_x64.dmg`](https://github.com/nareshipme/Meetesh/releases/download/v0.1.0/Meetesh_0.1.0_x64.dmg) (no Parakeet speech model on Intel Macs: it is not available there; Whisper works) |
+| **Windows** 10 / 11 | [`Meetesh_0.1.0_x64-setup.exe`](https://github.com/nareshipme/Meetesh/releases/download/v0.1.0/Meetesh_0.1.0_x64-setup.exe) or [`Meetesh_0.1.0_x64_en-US.msi`](https://github.com/nareshipme/Meetesh/releases/download/v0.1.0/Meetesh_0.1.0_x64_en-US.msi) |
+| **Linux** (Ubuntu 24.04 or newer) | [`.AppImage`](https://github.com/nareshipme/Meetesh/releases/download/v0.1.0/Meetesh_0.1.0_amd64.AppImage), [`.deb`](https://github.com/nareshipme/Meetesh/releases/download/v0.1.0/Meetesh_0.1.0_amd64.deb) or [`.rpm`](https://github.com/nareshipme/Meetesh/releases/download/v0.1.0/Meetesh-0.1.0-1.x86_64.rpm) |
 
 **The installers are not code-signed yet**, so your system will warn the first time. That is expected for now; it does not mean anything is wrong with the file.
 
