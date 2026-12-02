@@ -78,8 +78,10 @@ jobs:
           find_id() { gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name==\"$TAG\") | .id" | head -1; }
           id=$(find_id)
           if [ -z "$id" ]; then
-            gh release create "$TAG" --draft --title "Meetesh ${TAG}" --notes-file "docs/releases/${TAG}.md" --verify-tag
-            id=$(find_id)
+            # Create it through the API: that answers with the id at once. Looking it up in the list right
+            # after creating it can miss it for a few seconds (this failed the v0.1.1 run).
+            git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "tag $TAG does not exist"; exit 1; }
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f name="Meetesh ${TAG}" -F body=@"docs/releases/${TAG}.md" -F draft=true --jq .id)
           else
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -f name="Meetesh ${TAG}" -F body=@"docs/releases/${TAG}.md" >/dev/null
           fi
