@@ -93,11 +93,17 @@ pub fn remove_audio(db: &Db, id: i64) -> Result<()> {
     db.clear_audio_dir(id)
 }
 
-/// A meeting's transcript has just been completed: under the default policy its audio goes now. Returns
-/// whether audio was deleted.
+/// Does the meeting have any transcribed text? A recording that produced none (a blocked microphone, a model
+/// that failed) keeps its audio: it is then the only record, and the person can transcribe it again.
+fn has_text(db: &Db, id: i64) -> bool {
+    db.get_transcript(id).map_or(false, |t| t.iter().any(|s| !s.text.trim().is_empty()))
+}
+
+/// A meeting's transcript has just been completed: under the default policy its audio goes now (unless nothing
+/// was transcribed). Returns whether audio was deleted.
 pub fn on_transcript_complete(db: &Db, id: i64) -> Result<bool> {
     let m = db.get_meeting(id)?;
-    if policy(db) == Policy::Delete && deletable(&m, from_id(db)) {
+    if policy(db) == Policy::Delete && deletable(&m, from_id(db)) && has_text(db, id) {
         remove_audio(db, id)?;
         return Ok(true);
     }
@@ -113,7 +119,7 @@ pub fn sweep(db: &Db, now: i64, busy: &[i64]) -> Result<Vec<i64>> {
     for m in db.list_meetings()? {
         let old = now - m.created_at >= i64::from(n) * DAY;
         // a transcript exists: otherwise the audio is the only record of the meeting
-        if old && deletable(&m, from) && !busy.contains(&m.id) && !m.transcript_model.is_empty() {
+        if old && deletable(&m, from) && !busy.contains(&m.id) && !m.transcript_model.is_empty() && has_text(db, m.id) {
             remove_audio(db, m.id)?;
             cleared.push(m.id);
         }
@@ -139,7 +145,7 @@ mod tests {
         std::fs::write(Path::new(&m.audio_dir).join("system").join("seg-000001.wav"), b"x").unwrap();
         db.finish_recording(m.id, 60_000).unwrap();
         if transcribed {
-            db.replace_transcript(m.id, "whisper-base.en", &[]).unwrap();
+            db.replace_transcript(m.id, "whisper-base.en", &[crate::TranscriptSegment::new(0, 1_000, "hello")]).unwrap();
         }
         db.get_meeting(m.id).unwrap()
     }
@@ -152,6 +158,24 @@ mod tests {
         for junk in ["", "0d", "-3d", "xd", "yes", "7"] {
             assert_eq!(Policy::parse(junk), Policy::Delete, "{junk}");
         }
+    }
+
+    #[test]
+    fn a_recording_that_produced_no_text_keeps_its_audio() {
+        let r = root("empty");
+        let db = Db::open_in_memory().unwrap();
+        init(&db).unwrap();
+        let m = meeting(&db, &r, true);
+        db.replace_transcript(m.id, "whisper-base.en", &[crate::TranscriptSegment::new(0, 1_000, "   ")]).unwrap();
+        assert!(!on_transcript_complete(&db, m.id).unwrap(), "only blank text: the audio is the only record");
+        assert!(Path::new(&m.audio_dir).exists());
+        db.replace_transcript(m.id, "whisper-base.en", &[]).unwrap();
+        assert!(!on_transcript_complete(&db, m.id).unwrap());
+        // the days policy does not delete it either, however old
+        set_policy(&db, Policy::Days(7)).unwrap();
+        assert!(sweep(&db, i64::MAX / 2, &[]).unwrap().is_empty());
+        assert!(Path::new(&m.audio_dir).exists());
+        std::fs::remove_dir_all(r).ok();
     }
 
     #[test]

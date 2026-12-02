@@ -5,6 +5,9 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- A microphone that a profile on the computer restricts (a work or school Mac) is now shown as **Restricted by a profile**, with who to ask, instead of "Blocked" with a dead-end settings link.
+- Meetesh no longer starts recording (or listening) into a blocked or restricted microphone, which only ever captured silence; it says why instead.
+- Audio is never deleted when nothing was transcribed from it (a blocked microphone, a failed model): it stays so it can be transcribed again.
 - Speakers can be named per meeting: click "Speaker 2" in the transcript and type "Priya". The name is used for that meeting only.
 - Speaker labels: after a meeting is transcribed, the transcript says Speaker 1, Speaker 2 instead of Others (optional 384 MB download; not on Intel Macs). It runs on this device before the audio is deleted, and the notes, copied text and Markdown export carry the names.
 

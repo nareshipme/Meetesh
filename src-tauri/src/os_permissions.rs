@@ -44,7 +44,8 @@ mod mac {
         let status: isize = unsafe { msg_send![class!(AVCaptureDevice), authorizationStatusForMediaType: &*audio()] };
         match status {
             0 => OsState::NotAsked,
-            1 | 2 => OsState::Denied,
+            1 => OsState::Restricted,
+            2 => OsState::Denied,
             3 => OsState::Granted,
             _ => OsState::Unknown,
         }

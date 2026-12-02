@@ -66,6 +66,10 @@ impl Side {
 }
 
 fn open_mic(device: Option<String>, preroll_ms: u64) -> std::result::Result<Side, String> {
+    // Listening to a blocked microphone would hear only silence, forever, without any error.
+    if let Some(why) = meetesh_core::permissions::microphone_block(crate::os_permissions::platform(), crate::os_permissions::microphone()) {
+        return Err(why);
+    }
     let monitor = Monitor::new(preroll_ms);
     let (activity, pre_roll) = (monitor.activity(), monitor.pre_roll());
     let session = RecordingSession::start(vec![Box::new(monitor) as Box<dyn FrameSink>], 256);
