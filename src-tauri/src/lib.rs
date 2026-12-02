@@ -20,7 +20,7 @@ mod runtime;
 mod state;
 mod system_audio;
 
-use commands::{about, assist, downloads, features, listen as listen_commands, meetings, retention, models, online, permissions, recording, summary, transcription};
+use commands::{about, assist, downloads, features, listen as listen_commands, meetings, retention, speakers, models, online, permissions, recording, summary, transcription};
 use state::AppState;
 use tauri::Manager;
 
@@ -103,6 +103,7 @@ pub fn run() {
             downloads::models_folder,
             downloads::open_models_folder,
             downloads::verify_model_files,
+            speakers::label_speakers,
             retention::get_audio_retention,
             retention::set_audio_retention,
             listen_commands::get_listen_state,

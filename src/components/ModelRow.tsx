@@ -4,7 +4,7 @@ import type { ModelsState } from "../hooks/useModels";
 const size = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
 const pct = (frac: number) => `${Math.round(frac * 100)}%`;
 
-const KIND_LABEL: Record<ModelInfo["role"], string> = { asr: "Speech to text", assist: "Language model" };
+const KIND_LABEL: Record<ModelInfo["role"], string> = { asr: "Speech to text", assist: "Language model", diarize: "Speaker labels" };
 
 /** One model: its state (not installed, downloading, paused, failed, loading, ready) and the buttons for it. */
 export default function ModelRow({ m, ms }: { m: ModelInfo; ms: ModelsState }) {

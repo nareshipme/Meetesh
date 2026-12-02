@@ -56,6 +56,16 @@ pub const FEATURES: &[Feature] = &[
         privacy: Some("The microphone stays open whenever the app is open and listening is on, so anyone talking nearby can be recorded."),
     },
     Feature {
+        id: "speaker_labels",
+        name: "Tell the speakers apart",
+        description: "After a meeting, work out who spoke which line and show Speaker 1, Speaker 2 instead of just Others. Needs the speaker model (384 MB, in Settings > Models). The audio is looked at on this device, and is kept until this is done.",
+        group: Group::Notes,
+        default_on: true,
+        needs: &[],
+        setup: None,
+        privacy: None,
+    },
+    Feature {
         id: "live_hints",
         name: "Hints",
         description: "A Hint button (and shortcut) that writes a short suggestion from the last few minutes, using the on-device model.",
@@ -221,7 +231,7 @@ mod tests {
     #[test]
     fn defaults_match_how_the_app_behaved_before_the_list_existed() {
         let d = describe(&stored(&[]));
-        for (id, on) in [("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
+        for (id, on) in [("speaker_labels", true), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
             assert_eq!(state(&d, id).on, on, "{id}");
         }
         // everything that is on and has no dependency problem is working

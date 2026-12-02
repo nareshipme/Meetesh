@@ -19,6 +19,8 @@ pub enum Role {
     Asr,
     Assist,
     Summary,
+    /// Who spoke when (speaker labels). Not a choice: there is one model.
+    Diarize,
 }
 
 /// Which speech engine runs an ASR model. Language models are always llama.cpp.
@@ -30,6 +32,8 @@ pub enum Engine {
     Whisper,
     /// NVIDIA Parakeet on ONNX Runtime (a folder of files; `file_name` is the main one).
     Parakeet,
+    /// NVIDIA Sortformer speaker diarization on ONNX Runtime (a single file), for `Role::Diarize`.
+    Sortformer,
 }
 
 impl Engine {
@@ -38,7 +42,8 @@ impl Engine {
     pub fn is_built_in(self) -> bool {
         match self {
             Engine::Whisper => true,
-            Engine::Parakeet => cfg!(has_parakeet),
+            // Both run on ONNX Runtime, which is the part that is missing on Intel Macs.
+            Engine::Parakeet | Engine::Sortformer => cfg!(has_parakeet),
         }
     }
 }
@@ -147,6 +152,9 @@ impl Manifest {
             }
             if e.engine == Engine::Parakeet && e.role != Role::Asr {
                 return Err(Error::Other(format!("model {}: only speech models can use the Parakeet engine", e.id)));
+            }
+            if (e.engine == Engine::Sortformer) != (e.role == Role::Diarize) {
+                return Err(Error::Other(format!("model {}: the Sortformer engine is for speaker models, and only for them", e.id)));
             }
         }
         for (profile, roles) in &self.defaults {

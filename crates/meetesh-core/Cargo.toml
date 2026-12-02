@@ -40,7 +40,8 @@ parakeet = ["parakeet-engine", "parakeet-rs/ort-defaults"]
 # Parakeet backend with ONNX Runtime loaded at run time from the file named by ORT_DYLIB_PATH
 # (for build machines that cannot download it, and for tests).
 parakeet-dynamic = ["parakeet-engine", "parakeet-rs/load-dynamic"]
-parakeet-engine = ["dep:parakeet-rs", "parakeet-rs/cpu", "parakeet-rs/api-28"]
+# (`sortformer`: who spoke when, the speaker labels, runs on the same ONNX Runtime.)
+parakeet-engine = ["dep:parakeet-rs", "parakeet-rs/cpu", "parakeet-rs/api-28", "parakeet-rs/sortformer"]
 # On-device language model for live assist (llama.cpp backend).
 llm = ["dep:llama-cpp-2", "dep:minijinja", "dep:minijinja-contrib", "dep:tracing-core", "dep:log"]
 # Run the assist model on the GPU through Metal (macOS).
@@ -52,3 +53,7 @@ vulkan = ["llm", "llama-cpp-2/vulkan"]
 [[example]]
 name = "gpu_probe"
 required-features = ["llm"]
+
+[[example]]
+name = "diar_bench"
+required-features = ["parakeet-engine"]

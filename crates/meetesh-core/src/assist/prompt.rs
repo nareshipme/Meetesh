@@ -42,12 +42,18 @@ impl Default for Budget {
     }
 }
 
-/// Used when the other participants were recorded too: lines say who spoke.
+/// Used when lines say who spoke (the other participants were recorded too, or speaker labels were worked out).
 pub(crate) const SPEAKER_NOTE: &str = "Lines starting with \"You:\" are the user; lines starting with \"Others:\" are the other \
-participants on the call (not told apart) and the transcript may contain recognition mistakes.";
+participants on the call (not told apart); lines starting with \"Speaker 1:\", \"Speaker 2:\" and so on are individual \
+people told apart by their voice (the numbers are not names). The transcript may contain recognition mistakes.";
 
-/// True if the transcript has both sides of a call, so lines should be labelled.
+/// True if lines should be labelled: both sides of a call were recorded, or speakers were told apart.
 pub(crate) fn has_others(segments: &[TranscriptSegment]) -> bool {
+    segments.iter().any(|s| s.source == Source::System || s.speaker.is_some())
+}
+
+/// True if the microphone ("You") and the other participants were recorded as separate tracks.
+fn two_sided(segments: &[TranscriptSegment]) -> bool {
     segments.iter().any(|s| s.source == Source::System)
 }
 
@@ -65,19 +71,16 @@ pub fn recent_window(segments: &[TranscriptSegment], window_ms: i64) -> Vec<Tran
 /// Every non-empty segment as a `[m:ss] text` line (labelled like `transcript_tail`), oldest first.
 pub fn transcript_lines(segments: &[TranscriptSegment]) -> Vec<String> {
     let labelled = has_others(segments);
+    let sides = two_sided(segments);
     segments
         .iter()
         .filter(|s| !s.text.trim().is_empty())
-        .map(|s| line_for(s, labelled))
+        .map(|s| line_for(s, labelled, sides))
         .collect()
 }
 
-fn line_for(seg: &TranscriptSegment, labelled: bool) -> String {
-    let who = match (labelled, seg.source) {
-        (false, _) => "",
-        (true, Source::Mic) => "You: ",
-        (true, Source::System) => "Others: ",
-    };
+fn line_for(seg: &TranscriptSegment, labelled: bool, sides: bool) -> String {
+    let who = if labelled { crate::diarize::who(seg, sides).map(|w| format!("{w}: ")).unwrap_or_default() } else { String::new() };
     format!("[{}] {}{}", stamp(seg.start_ms), who, seg.text.trim())
 }
 
@@ -86,13 +89,14 @@ fn line_for(seg: &TranscriptSegment, labelled: bool) -> String {
 /// Whole segments only, so a sentence is never cut in half.
 pub fn transcript_tail(segments: &[TranscriptSegment], max_chars: usize) -> String {
     let labelled = has_others(segments);
+    let sides = two_sided(segments);
     let mut lines: Vec<String> = Vec::new();
     let mut used = 0usize;
     for seg in segments.iter().rev() {
         if seg.text.trim().is_empty() {
             continue;
         }
-        let line = line_for(seg, labelled);
+        let line = line_for(seg, labelled, sides);
         if used + line.len() + 1 > max_chars && !lines.is_empty() {
             break;
         }
