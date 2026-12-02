@@ -44,11 +44,15 @@ Rule: when someone reports a manual result, update this table in the same change
 | **Tiny hint model** (Qwen2.5 0.5B) | TESTING.md: Choosing models | Scripted comparison of five sub-1 GB models (README, "Tiny models for hints"); download checksum | Not yet. Needs a real call: is a plainer, faster hint better or worse for you than Gemma 3 1B? |
 | **Permissions screen**: states, Allow, Open system settings, internet and other-participants switches | TESTING.md: Permissions | Core rules unit-tested; mock-backend UI checks; Linux build; macOS code compiled in CI | Not yet. The macOS microphone and Screen & System Audio Recording checks and the Windows registry check have not run on a real machine |
 | **Features list** (switches that stop each feature where it is used) | TESTING.md: Features | Rules unit-tested; mock-backend UI checks (21) | Not yet |
+| **Installers** (macOS Apple silicon and Intel, Windows, Linux) | Install each and run it: README "Install" | CI builds all four from the v0.1.0 tag (Apple silicon is cross-built on an Intel runner, ad-hoc signed; Intel Mac builds without Parakeet); sizes and file types checked | **Not yet run on any real machine.** The Apple silicon app has never been started; the Intel build was proven to compile on a real Intel Mac runner |
 | Packaged macOS build (macOS 13+, Info.plist microphone text) | Build a bundle and run it | Config only | Not yet |
 
 ## Log
 
 Newest first. One line per report: date, who, what, result.
+
+- 2026-12-02: v0.1.0 tagged by the maintainer; installers built for macOS (Apple silicon, Intel), Windows and Linux and attached to the draft release. Not yet installed or run by anyone.
+- 2026-12-01: maintainer on an Intel Mac: `npm run tauri dev` failed (`no prebuilt binaries available for target x86_64-apple-darwin`, from the Parakeet engine's ONNX Runtime). Fixed in #33 (Parakeet is left out on Intel Macs); confirmed to build on an Intel Mac CI runner. Not yet re-run by the maintainer.
 
 - 2026-11-22: maintainer on Windows: a machine with a GPU showed "CPU" for live assist (cause: a normal build contains no GPU backend; label added, see PR #19); the transcript did not seem to follow new lines; the interface felt too bulky (redesign); asked for per-job model choice, speaker recognition, hints that use earlier meetings, readable default titles.
 - 2026-11-22: five features merged to `main` (#13 to #17). None of them has been run on real hardware yet.
