@@ -45,11 +45,14 @@ Rule: when someone reports a manual result, update this table in the same change
 | **Permissions screen**: states, Allow, Open system settings, internet and other-participants switches | TESTING.md: Permissions | Core rules unit-tested; mock-backend UI checks; Linux build; macOS code compiled in CI | Not yet. The macOS microphone and Screen & System Audio Recording checks and the Windows registry check have not run on a real machine |
 | **Features list** (switches that stop each feature where it is used) | TESTING.md: Features | Rules unit-tested; mock-backend UI checks (21) | Not yet |
 | **Installers** (macOS Apple silicon and Intel, Windows, Linux) | Install each and run it: README "Install" | CI builds all four from the v0.1.0 tag (Apple silicon is cross-built on an Intel runner, ad-hoc signed; Intel Mac builds without Parakeet); sizes and file types checked | **Not yet run on any real machine.** The Apple silicon app has never been started; the Intel build was proven to compile on a real Intel Mac runner |
+| **Downloads on a blocked network** (mirror address, proxy, system certificates, connection test, download by hand) | TESTING.md: Downloads on a blocked network | Unit tests with a local server (mirror, checksum still enforced, connection check, file check, wording of failures); mock-backend UI checks | Not yet. Not tried on a real blocked or TLS-inspecting network; the maintainer reported Hugging Face unreachable |
 | Packaged macOS build (macOS 13+, Info.plist microphone text) | Build a bundle and run it | Config only | Not yet |
 
 ## Log
 
 Newest first. One line per report: date, who, what, result.
+
+- 2026-12-02: maintainer: models could not be downloaded (Hugging Face blocked on their network). Added a download address (mirror), a proxy, system certificates, a connection test and a download-by-hand path with checksum check. Not yet tried on that network.
 
 - 2026-12-02: v0.1.0 tagged by the maintainer; installers built for macOS (Apple silicon, Intel), Windows and Linux and attached to the draft release. Not yet installed or run by anyone.
 - 2026-12-01: maintainer on an Intel Mac: `npm run tauri dev` failed (`no prebuilt binaries available for target x86_64-apple-darwin`, from the Parakeet engine's ONNX Runtime). Fixed in #33 (Parakeet is left out on Intel Macs); confirmed to build on an Intel Mac CI runner. Not yet re-run by the maintainer.

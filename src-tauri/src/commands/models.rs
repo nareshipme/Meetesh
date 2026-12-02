@@ -26,6 +26,8 @@ pub struct ModelInfo {
     is_default: bool,
     /// Which jobs use this model right now: "asr" (speech), "assist" (hints), "summary" (notes).
     selected_for: Vec<Role>,
+    /// The files, for downloading by hand: name inside the models folder, address, size, checksum.
+    files: Vec<meetesh_core::models::store::ManualFile>,
 }
 
 /// The model chosen for each job.
@@ -71,6 +73,7 @@ pub fn list_models(state: State<AppState>) -> Vec<ModelInfo> {
             partial_bytes: state.models.partial_bytes(m),
             is_default: state.manifest.default_for(PROFILE, m.role).is_some_and(|d| d.id == m.id),
             selected_for: used.iter().filter(|(_, id)| id == &m.id).map(|(slot, _)| *slot).collect(),
+            files: state.models.manual_files(m),
         })
         .collect()
 }

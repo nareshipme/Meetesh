@@ -333,3 +333,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .setup-step { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; }
 .setup-step h3 { margin: 0; font-size: 15px; }
 .setup-step[data-done="true"] { border-color: var(--ok, #12a150); }
+
+.download-help summary { cursor: pointer; }
+.download-help h4 { margin: 10px 0 2px; font-size: 13px; }
+.manual-model { border-top: 1px solid var(--line); padding: 6px 0; }
+.manual-model summary { cursor: pointer; }
+.manual-files { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.manual-files code { word-break: break-all; }
+.manual-files a { word-break: break-all; }

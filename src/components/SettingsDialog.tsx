@@ -3,6 +3,7 @@ import type { useAutoHints } from "../hooks/useAutoHints";
 import type { ModelsState } from "../hooks/useModels";
 import ModelSettings from "./ModelSettings";
 import OnlineNotes from "./OnlineNotes";
+import DownloadHelp from "./DownloadHelp";
 import PermissionsPanel from "./PermissionsPanel";
 import FeaturesPanel from "./FeaturesPanel";
 import AboutPanel from "./AboutPanel";
@@ -46,6 +47,7 @@ export default function SettingsDialog({ ms, auto, onClose }: Props) {
           <h3 className="section-title">Models</h3>
           <p className="muted small">Models run on this device. Each job can use a different one; downloads happen once.</p>
           <ModelSettings ms={ms} />
+          <DownloadHelp ms={ms} />
           <OnlineNotes />
         </section>
 

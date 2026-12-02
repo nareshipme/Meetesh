@@ -146,6 +146,15 @@ Tracked as GitHub issues:
 - One recording per meeting.
 - Whisper can mishear words, especially with noise or accents. The transcript is editable data, not ground truth.
 
+## Models will not download
+
+Models come from huggingface.co. If your network blocks it (a company or school network, some countries) or inspects encrypted traffic, a download fails with a plain explanation (for example "Could not find huggingface.co" or "the security certificate was refused"). Open **Settings > Models > Cannot download models?**:
+
+1. **Download from somewhere else:** pick another download address (a community mirror, your company's own, or one on this computer) and/or a proxy, press **Test** to see whether it works and why not, then **Save**. Every file is checked against a fixed checksum, so any address is safe: a wrong or tampered file is rejected.
+2. **Download the files yourself:** each model lists its files with the exact name to give them, a link to copy, the size and the checksum. Download them on a network that allows it (or another computer), put them in the models folder (**Open the models folder** shows and opens it), then press **Check my files** for that model.
+
+Meetesh trusts the operating system's own certificates, so a company certificate installed in macOS or Windows is accepted. Online meeting notes, if you use them, need their own provider's address to be reachable.
+
 ## Troubleshooting
 
 **The live-assist row says "CPU" or "CPU (GPU failed)", or a hint failed with "llama decode failed".** The GPU could not run the model (seen with Metal on macOS). Meetesh falls back to the CPU automatically, and llama.cpp's own error message is written to the log file, so nothing is lost. To find out which GPU setting works on your machine, run the probe. It tries the known workarounds, each in a fresh process, and prints which one works and the real error from the ones that fail:

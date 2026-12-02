@@ -211,6 +211,14 @@ Note your OS, CPU, whether the model was tiny or base, and the relevant log line
 ## Known limits right now
 No system audio on Linux, English models only, one recording per meeting, no summaries yet, hints only on request.
 
+## 6d. Downloads on a blocked network
+- [ ] On a network that blocks huggingface.co (or with the connection off), start a model download: it fails with a plain reason ("Could not find huggingface.co ...", or HTTP 403, or a certificate message), not a library error, and Settings > Models > "Cannot download models?" opens by itself.
+- [ ] **Test** with the default address shows the same reason; choose the hf-mirror.com address, **Test** says it can be reached (if your network allows it), **Save**, and the download now works. The file is still checked: it is rejected if its checksum differs.
+- [ ] A proxy: enter your proxy as http://host:port (with user:password@ if needed), **Test**, **Save**, download.
+- [ ] A company network that inspects traffic (a company certificate installed in macOS/Windows): downloads work without any setting; before this change they failed with a certificate error.
+- [ ] By hand: pick a model, copy each link, download the files elsewhere, put them in the models folder with exactly the shown names (Parakeet: inside its sub-folder), press **Check my files**: "All files are there and correct" and the model shows as installed. Rename one file or truncate it: the check names the file and says what is wrong.
+- [ ] An address that is not https (other than http://localhost) is refused when saving.
+
 ## 6c. Features
 - [ ] Settings > Features lists eight features in four groups. Hints, live points, automatic notes, automatic titles, hint memory and hearing the other participants are on; automatic hints and online notes are off.
 - [ ] Turn **Hints** off: during a recording there is no Hint button (it says hints are off), no automatic hint appears, and **Automatic hints** and **Hints remember earlier meetings** say they are not working because they need Hints. Turn Hints on: they work again.

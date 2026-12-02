@@ -19,7 +19,7 @@ mod runtime;
 mod state;
 mod system_audio;
 
-use commands::{about, assist, features, meetings, models, online, permissions, recording, summary, transcription};
+use commands::{about, assist, downloads, features, meetings, models, online, permissions, recording, summary, transcription};
 use state::AppState;
 use tauri::Manager;
 
@@ -92,6 +92,12 @@ pub fn run() {
             permissions::open_system_settings,
             permissions::set_permission_switch,
             about::open_link,
+            downloads::network_settings,
+            downloads::set_network_settings,
+            downloads::test_download_address,
+            downloads::models_folder,
+            downloads::open_models_folder,
+            downloads::verify_model_files,
             features::list_features,
             features::set_feature
         ])

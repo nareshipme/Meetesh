@@ -75,6 +75,23 @@ export interface ModelInfo {
   is_default: boolean;
   /** Which jobs currently use this model: speech ("asr"), hints ("assist"), notes ("summary"). */
   selected_for: Array<"asr" | "assist" | "summary">;
+  /** The files, for downloading by hand: where each goes in the models folder, where it comes from, size, checksum. */
+  files: ModelFile[];
+}
+
+export interface ModelFile {
+  name: string;
+  url: string;
+  size_bytes: number;
+  sha256: string;
+}
+
+/** How models are fetched when the normal way is blocked. */
+export interface NetworkSettings {
+  /** "" = the system's proxy, if any. */
+  proxy: string;
+  /** "" = Hugging Face. */
+  mirror: string;
 }
 
 export type ModelSlot = "asr" | "assist" | "summary";
@@ -320,6 +337,12 @@ export const api = {
   summaryStatus: (id: number) => invoke<SummaryStatus>("summary_status", { id }),
   clearSummary: (id: number) => invoke<Meeting>("clear_summary", { id }),
   openLink: (id: string) => invoke<void>("open_link", { id }),
+  networkSettings: () => invoke<NetworkSettings>("network_settings"),
+  setNetworkSettings: (settings: NetworkSettings) => invoke<NetworkSettings>("set_network_settings", { settings }),
+  testDownloadAddress: (settings: NetworkSettings) => invoke<string>("test_download_address", { settings }),
+  modelsFolder: () => invoke<string>("models_folder"),
+  openModelsFolder: () => invoke<void>("open_models_folder"),
+  verifyModelFiles: (id: string) => invoke<string[]>("verify_model_files", { id }),
   listFeatures: () => invoke<Feature[]>("list_features"),
   setFeature: (id: string, on: boolean) => invoke<Feature[]>("set_feature", { id, on }),
   listPermissions: () => invoke<Permission[]>("list_permissions"),
