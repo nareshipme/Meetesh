@@ -43,6 +43,7 @@ fn build(st: &AppState) -> Vec<Permission> {
         microphone: os_permissions::microphone(),
         screen_audio: os_permissions::screen_audio(),
         system_audio_on: system_audio_allowed(st),
+        listening_on: crate::listen::saved_enabled(st),
         network_on: network_allowed(st),
         has_key,
         data_dir: st.data_dir.to_string_lossy().into_owned(),

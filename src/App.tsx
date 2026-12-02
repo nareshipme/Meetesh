@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import MeetingView from "./components/MeetingView";
+import ListeningBar from "./components/ListeningBar";
 import LoadingBanner from "./components/LoadingBanner";
 import SettingsDialog from "./components/SettingsDialog";
 import SetupCard from "./components/SetupCard";
@@ -8,6 +9,7 @@ import Sidebar from "./components/Sidebar";
 import Toasts from "./components/Toasts";
 import { useMeetings } from "./hooks/useMeetings";
 import { useAutoHints } from "./hooks/useAutoHints";
+import { useListening } from "./hooks/useListening";
 import { useModels } from "./hooks/useModels";
 import { useToasts } from "./hooks/useToasts";
 import { errorText } from "./lib/format";
@@ -21,6 +23,17 @@ export default function App() {
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // A meeting started or ended by itself: read the list again, and show the new one if nothing is open.
+  const listening = useListening(
+    notify,
+    useCallback(
+      (id: number | null) => {
+        refresh();
+        if (id !== null) setSelectedId((cur) => cur ?? id);
+      },
+      [refresh],
+    ),
+  );
   // The first-run setup stays until the person has gone past it once (or skipped it).
   const [setupDone, setSetupDone] = useState(() => {
     try {
@@ -120,6 +133,14 @@ export default function App() {
       />
       <main className={selected || showSetup ? "main" : "main hide-on-mobile"}>
         <LoadingBanner ms={models} />
+        <ListeningBar
+          state={listening.state}
+          onTurnOn={() => listening.turnOn()}
+          onTurnOff={listening.turnOff}
+          onPause={listening.pause}
+          onResume={listening.resume}
+          onOpenMeeting={setSelectedId}
+        />
         {selected ? (
           <MeetingView
             meeting={selected}

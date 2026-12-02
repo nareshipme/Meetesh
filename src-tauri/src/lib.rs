@@ -12,6 +12,7 @@ mod auto_hints;
 mod capture;
 mod commands;
 mod events;
+mod listen;
 mod live;
 mod live_points;
 mod os_permissions;
@@ -19,7 +20,7 @@ mod runtime;
 mod state;
 mod system_audio;
 
-use commands::{about, assist, downloads, features, meetings, models, online, permissions, recording, summary, transcription};
+use commands::{about, assist, downloads, features, listen as listen_commands, meetings, models, online, permissions, recording, summary, transcription};
 use state::AppState;
 use tauri::Manager;
 
@@ -38,6 +39,8 @@ pub fn run() {
             app.manage(state);
             // Load installed models in the background now, so nobody waits for them later.
             runtime::preload_all(app.handle());
+            // Listening comes back by itself if it was on when the app was last closed.
+            listen::resume_at_startup(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -98,6 +101,10 @@ pub fn run() {
             downloads::models_folder,
             downloads::open_models_folder,
             downloads::verify_model_files,
+            listen_commands::get_listen_state,
+            listen_commands::set_listening,
+            listen_commands::pause_listening,
+            listen_commands::resume_listening,
             features::list_features,
             features::set_feature
         ])

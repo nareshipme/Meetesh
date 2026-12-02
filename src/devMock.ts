@@ -113,6 +113,7 @@ export function installMock(variant: string) {
   // Features: a copy of the core's list, enough for the UI checks.
   const FEATS: { id: string; name: string; description: string; group: string; def: boolean; needs: string[]; setup?: string; privacy?: string }[] = [
     { id: "system_audio", name: "Hear the other participants", description: "Record what this computer plays (a call) as a second track, so the transcript can say You and Others.", group: "recording", def: true, needs: [], privacy: "Records everything this computer plays during a meeting. Tell the people on the call." },
+    { id: "listen_mode", name: "Listen for meetings by itself", description: "While the app is open, notice when people start talking and record the meeting without you pressing anything; stop after a long silence. Nothing is saved while nobody talks.", group: "recording", def: false, needs: [], setup: "Turn it on from the bar at the top of the window: it asks you to confirm what listening does.", privacy: "The microphone stays open whenever the app is open and listening is on, so anyone talking nearby can be recorded." },
     { id: "live_hints", name: "Hints", description: "A Hint button (and shortcut) that writes a short suggestion from the last few minutes, using the on-device model.", group: "hints", def: true, needs: [] },
     { id: "auto_hints", name: "Automatic hints", description: "Offers a hint by itself when the other side asks a question, and optionally after a pause.", group: "hints", def: false, needs: ["live_hints"] },
     { id: "hint_memory", name: "Hints remember earlier meetings", description: "Lets a hint use short excerpts from your other meetings when they talk about the same thing.", group: "hints", def: true, needs: ["live_hints"] },
@@ -122,8 +123,11 @@ export function installMock(variant: string) {
     { id: "online_notes", name: "Write notes with an online model", description: "Use a bigger online model (OpenRouter, Sarvam, ...) for meeting notes and titles.", group: "privacy", def: false, needs: [], setup: "Set up the provider, key and consent under Settings > Meeting notes written online.", privacy: "Sends the transcript text of a meeting to the provider you choose. Audio is never sent." },
   ];
   const featOn: Record<string, boolean> = {};
-  const isOn = (id: string): boolean => (id === "online_notes" ? online.enabled : id === "auto_hints" ? autoHints !== "off" : id === "live_points" ? livePointsOn : id === "system_audio" ? perm.systemAudioOn : featOn[id] ?? FEATS.find((f) => f.id === id)!.def);
+  const isOn = (id: string): boolean => (id === "online_notes" ? online.enabled : id === "auto_hints" ? autoHints !== "off" : id === "live_points" ? livePointsOn : id === "system_audio" ? perm.systemAudioOn : id === "listen_mode" ? listenState.mode !== "off" : featOn[id] ?? FEATS.find((f) => f.id === id)!.def);
   const isAct = (id: string): boolean => isOn(id) && FEATS.find((f) => f.id === id)!.needs.every(isAct);
+  // Listening: the bar's states, driven by the checks (`window.__listen(...)`).
+  const listenState: any = { mode: "off", meeting_id: null, paused_until: null, system: false, error: variant === "listenerr" ? "Listening stopped: no microphone was found." : null, discarded: 0 };
+  (window as any).__listen = (patch: any) => { Object.assign(listenState, patch); emit("listen-state", { ...listenState }); };
   const featureList = () =>
     FEATS.map((f) => {
       const blocker = f.needs.find((n) => !isAct(n));
@@ -145,6 +149,10 @@ export function installMock(variant: string) {
         detail: !perm.systemAudioOn ? "Turned off in Meetesh: the other participants are never recorded." : "Not allowed yet. macOS calls this \"Screen & System Audio Recording\"; Meetesh keeps only the sound and throws the picture away.",
         can_request: perm.systemAudioOn && perm.screen !== "granted", opens_settings: true, switch: perm.systemAudioOn,
         without: "Only your microphone is recorded, so everything is labelled as you." },
+      { id: "listening", name: "Listening for meetings", feature: "Starting and stopping recordings by itself while the app is open", need: "optional",
+        status: listenState.mode !== "off" ? "granted" : "off",
+        detail: listenState.mode !== "off" ? "On. The microphone stays open while the app is open; nothing is kept while nobody talks. Turn it off under Settings > Features." : "Off. You press Record for each meeting. Turn it on from the bar at the top of the window.",
+        can_request: false, opens_settings: false, switch: null, without: "You start and stop each recording yourself." },
       { id: "network", name: "Internet access", feature: "Downloading speech and language models, and (only if you turn it on) writing notes with an online model", need: "optional",
         status: perm.networkOn ? "granted" : "off",
         detail: perm.networkOn ? "Allowed. Used only when you download a model or use online notes. Recording, transcripts and hints work without it." : "Offline mode: Meetesh makes no network requests at all.",
@@ -454,6 +462,22 @@ export function installMock(variant: string) {
           return null;
         case "verify_model_files":
           return new Promise((res) => setTimeout(() => res(variant === "blocked" ? [`${a.id}.bin is missing`] : []), 250));
+        case "get_listen_state":
+          return { ...listenState };
+        case "set_listening":
+          if (a.enabled && !a.consent) throw "Listening needs your confirmation first.";
+          listenState.mode = a.enabled ? "listening" : "off";
+          listenState.error = null;
+          listenState.meeting_id = null;
+          return null;
+        case "pause_listening":
+          listenState.mode = "paused";
+          listenState.paused_until = a.minutes ? Math.floor(Date.now() / 1000) + a.minutes * 60 : null;
+          return null;
+        case "resume_listening":
+          listenState.mode = "listening";
+          listenState.paused_until = null;
+          return null;
         case "list_features":
           return featureList();
         case "set_feature": {
@@ -465,6 +489,7 @@ export function installMock(variant: string) {
           else if (f.id === "auto_hints") autoHints = a.on ? (autoHints === "off" ? "questions" : autoHints) : "off";
           else if (f.id === "live_points") { livePointsOn = !!a.on; emit("live-points", { meeting_id: recordingId ?? 0, enabled: livePointsOn, now: "", points: [], updating: false }); }
           else if (f.id === "system_audio") perm.systemAudioOn = !!a.on;
+          else if (f.id === "listen_mode") { listenState.mode = "off"; listenState.meeting_id = null; emit("listen-state", { ...listenState }); }
           else featOn[f.id] = !!a.on;
           return featureList();
         }
