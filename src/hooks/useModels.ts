@@ -112,6 +112,8 @@ export function useModels(notify: Notify) {
     refresh,
     speechInstalled: speech?.installed ?? false,
     assistInstalled: assist?.installed ?? false,
+    /** The speaker model (speaker labels) is downloaded. */
+    speakersInstalled: models.some((m) => m.role === "diarize" && m.installed),
     assistLoad: assist ? runtime[assist.id] : undefined,
   };
 }

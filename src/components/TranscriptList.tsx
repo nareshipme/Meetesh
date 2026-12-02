@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { TranscriptSegment } from "../api";
 import { useFollowBottom } from "../hooks/useFollowBottom";
 import { fmtDuration } from "../lib/format";
+import { who, whoClass } from "../lib/speakers";
 
 interface Props {
   segments: TranscriptSegment[];
@@ -9,29 +10,32 @@ interface Props {
   following: boolean;
   /** Shown instead of the list when there are no lines. */
   empty: ReactNode;
-  /** Label lines You / Others (both sides of a call were recorded). */
+  /** Label the lines: You / Others when both sides of a call were recorded, Speaker N when speakers were told apart. */
   labelled: boolean;
+  /** Both the microphone and the other participants were recorded. */
+  twoSided: boolean;
 }
 
-const who = (s: TranscriptSegment) => (s.source === "system" ? "Others" : "You");
-
 /** The transcript lines in a scrolling box that stays on the newest line while it grows. */
-export default function TranscriptList({ segments, following, empty, labelled }: Props) {
+export default function TranscriptList({ segments, following, empty, labelled, twoSided }: Props) {
   const follow = useFollowBottom<HTMLDivElement>(following, [segments]);
   return (
     <div className="transcript-wrap">
       <div className="transcript-body" ref={follow.ref} onScroll={follow.onScroll}>
         {segments.length > 0 ? (
           <ol className="segments">
-            {segments.map((s, i) => (
-              <li key={`${s.start_ms}-${i}`}>
-                <time>{fmtDuration(s.start_ms)}</time>
-                <span>
-                  {labelled && <b className={`who ${s.source === "system" ? "who-others" : "who-you"}`}>{who(s)}</b>}
-                  {s.text}
-                </span>
-              </li>
-            ))}
+            {segments.map((s, i) => {
+              const name = labelled ? who(s, twoSided) : null;
+              return (
+                <li key={`${s.start_ms}-${i}`}>
+                  <time>{fmtDuration(s.start_ms)}</time>
+                  <span>
+                    {name && <b className={`who ${whoClass(s)}`}>{name}</b>}
+                    {s.text}
+                  </span>
+                </li>
+              );
+            })}
           </ol>
         ) : (
           <p className="muted empty">{empty}</p>
@@ -46,4 +50,3 @@ export default function TranscriptList({ segments, following, empty, labelled }:
   );
 }
 
-export { who };

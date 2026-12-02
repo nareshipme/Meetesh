@@ -2,9 +2,9 @@
 //! says spoke when. Prints one JSON object. Scoring against a known conversation is done by the caller.
 //!
 //!   ORT_DYLIB_PATH=/path/libonnxruntime.so cargo run --release -p meetesh-core \
-//!     --features diarization,parakeet-dynamic --example diar_bench -- audio.wav model.onnx [offline|low|very-low|ultra] [stream]
+//!     --features parakeet-dynamic --example diar_bench -- audio.wav model.onnx [offline|low|very-low|ultra] [stream]
 
-#[cfg(feature = "diarization")]
+#[cfg(feature = "parakeet-engine")]
 fn peak_rss_mb() -> f64 {
     std::fs::read_to_string("/proc/self/status")
         .ok()
@@ -13,7 +13,7 @@ fn peak_rss_mb() -> f64 {
         .map_or(0.0, |kb| kb / 1024.0)
 }
 
-#[cfg(feature = "diarization")]
+#[cfg(feature = "parakeet-engine")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use parakeet_rs::sortformer::{DiarizationConfig, Sortformer, StreamingProfile};
     use parakeet_rs::ExecutionConfig;
@@ -63,5 +63,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-#[cfg(not(feature = "diarization"))]
+#[cfg(not(feature = "parakeet-engine"))]
 fn main() {}

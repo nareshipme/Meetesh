@@ -52,6 +52,7 @@ const CATALOG = [
   { id: "gemma-3-1b-it", role: "assist", name: "Gemma 3 1B (fast)", description: "About 1.5 times faster and under 1 GB of memory, but hints are more generic.", size: 806_058_272, license: "Gemma terms" },
   { id: "gemma-4-e2b-it", role: "assist", name: "Gemma 4 E2B", description: "The default: good hints, needs about 4 GB of memory.", size: 3_106_738_272, license: "Apache-2.0" },
   { id: "gemma-3-4b-it", role: "assist", name: "Gemma 3 4B", description: "Larger and about 2 times slower than Gemma 4 E2B; offered as an alternative.", size: 2_489_894_016, license: "Gemma terms" },
+  { id: "sortformer-v3", role: "diarize", name: "Speaker labels (NVIDIA Sortformer v3, up to 8 speakers)", description: "Tells the speakers of a finished meeting apart. Measured on synthetic voices only; not yet tried on real meetings. 384 MB.", size: 402_167_515, license: "OpenMDW-1.1" },
 ] as const;
 
 export function installMock(variant: string) {
@@ -60,7 +61,7 @@ export function installMock(variant: string) {
   let modelInstalled = !["nomodel", "fresh"].includes(variant);
   let assistInstalled = !["nomodel", "noassist", "partial", "dlfail", "fresh"].includes(variant);
   let hintBusy = false;
-  const extraInstalled = new Set<string>();
+  const extraInstalled = new Set<string>(variant === "speakersready" ? ["sortformer-v3"] : []);
   const sel = { asr: "whisper-base.en", assist: "gemma-4-e2b-it", summary: "" };
   const isInstalled = (id: string) => (id === "whisper-base.en" ? modelInstalled : id === "gemma-4-e2b-it" ? assistInstalled : extraInstalled.has(id));
   const selectedId = (slot: "asr" | "assist" | "summary") => (slot === "summary" ? sel.summary || sel.assist : sel[slot]);
@@ -114,6 +115,7 @@ export function installMock(variant: string) {
   const FEATS: { id: string; name: string; description: string; group: string; def: boolean; needs: string[]; setup?: string; privacy?: string }[] = [
     { id: "system_audio", name: "Hear the other participants", description: "Record what this computer plays (a call) as a second track, so the transcript can say You and Others.", group: "recording", def: true, needs: [], privacy: "Records everything this computer plays during a meeting. Tell the people on the call." },
     { id: "listen_mode", name: "Listen for meetings by itself", description: "While the app is open, notice when people start talking and record the meeting without you pressing anything; stop after a long silence. Nothing is saved while nobody talks.", group: "recording", def: false, needs: [], setup: "Turn it on from the bar at the top of the window: it asks you to confirm what listening does.", privacy: "The microphone stays open whenever the app is open and listening is on, so anyone talking nearby can be recorded." },
+    { id: "speaker_labels", name: "Tell the speakers apart", description: "After a meeting, work out who spoke which line and show Speaker 1, Speaker 2 instead of just Others. Needs the speaker model (384 MB, in Settings > Models). The audio is looked at on this device, and is kept until this is done.", group: "notes", def: true, needs: [] },
     { id: "live_hints", name: "Hints", description: "A Hint button (and shortcut) that writes a short suggestion from the last few minutes, using the on-device model.", group: "hints", def: true, needs: [] },
     { id: "auto_hints", name: "Automatic hints", description: "Offers a hint by itself when the other side asks a question, and optionally after a pause.", group: "hints", def: false, needs: ["live_hints"] },
     { id: "hint_memory", name: "Hints remember earlier meetings", description: "Lets a hint use short excerpts from your other meetings when they talk about the same thing.", group: "hints", def: true, needs: ["live_hints"] },
@@ -646,6 +648,22 @@ export function installMock(variant: string) {
         case "retry_model_load":
           startLoad(a.id);
           return null;
+        case "label_speakers": {
+          if (!isInstalled("sortformer-v3")) throw "Download the speaker model first (Settings > Models)";
+          const segs = transcripts.get(a.id) ?? [];
+          let p = 0;
+          const t = window.setInterval(() => {
+            p += 0.25;
+            if (p >= 1) {
+              clearInterval(t);
+              // other participants alternate between three people; you stay "You"
+              let n = 0;
+              transcripts.set(a.id, segs.map((s) => (s.source === "system" ? { ...s, speaker: [0, 1, 2, 0, 1][n++ % 5] } : s)));
+              emit("speakers-progress", { meeting_id: a.id, progress: 1, done: true, found: 3, error: null });
+            } else emit("speakers-progress", { meeting_id: a.id, progress: p, done: false, found: 0, error: null });
+          }, 300);
+          return null;
+        }
         case "get_transcript":
           return transcripts.get(a.id) ?? [];
         case "transcribe_meeting": {

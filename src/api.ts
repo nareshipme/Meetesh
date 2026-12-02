@@ -47,6 +47,18 @@ export interface TranscriptSegment {
   text: string;
   /** "mic" = you, "system" = the other participants. */
   source: "mic" | "system";
+  /** Who spoke (0-based, shown as "Speaker N"), when speakers were told apart. */
+  speaker?: number | null;
+}
+
+/** Telling the speakers of a finished meeting apart. */
+export interface SpeakersEvent {
+  meeting_id: number;
+  progress: number;
+  done: boolean;
+  /** How many different speakers were found (0 or 1: nothing was labelled). */
+  found: number;
+  error: string | null;
 }
 
 export interface SystemAudioSupport {
@@ -64,7 +76,7 @@ export interface StartedRecording {
 export interface ModelInfo {
   id: string;
   /** "asr" = speech recognition, "assist" = live hints */
-  role: "asr" | "assist";
+  role: "asr" | "assist" | "diarize";
   name: string;
   description: string;
   size_bytes: number;
@@ -357,6 +369,8 @@ export const api = {
   modelsFolder: () => invoke<string>("models_folder"),
   openModelsFolder: () => invoke<void>("open_models_folder"),
   verifyModelFiles: (id: string) => invoke<string[]>("verify_model_files", { id }),
+  labelSpeakers: (id: number) => invoke<void>("label_speakers", { id }),
+  onSpeakers: (cb: (e: SpeakersEvent) => void) => listen<SpeakersEvent>("speakers-progress", (e) => cb(e.payload)),
   getAudioRetention: () => invoke<string>("get_audio_retention"),
   setAudioRetention: (policy: string) => invoke<string>("set_audio_retention", { policy }),
   getListenState: () => invoke<ListenState>("get_listen_state"),

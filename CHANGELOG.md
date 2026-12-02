@@ -5,14 +5,15 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
-- Meetesh can listen for meetings by itself instead of you pressing Record each time (off until you turn it on, with a confirmation): it starts when people start talking, includes the seconds before, stops after five quiet minutes, and throws away "meetings" with almost no speech. Pause, resume and turn off from the bar at the top. Windows and macOS.
-- Audio is not kept by default: it is deleted once the transcript is ready (Settings > Audio: or keep it 7 days, 30 days or for good). Meetings recorded before the update keep their audio.
-- Settings > Features and Settings > Permissions list the new listening switch.
+- Speaker labels: after a meeting is transcribed, the transcript says Speaker 1, Speaker 2 instead of Others (optional 384 MB download; not on Intel Macs). It runs on this device before the audio is deleted, and the notes, copied text and Markdown export carry the names.
 
 ## 0.1.1 (2026-12-02)
 
 [Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.1)
 
+- Meetesh can listen for meetings by itself instead of you pressing Record each time (off until you turn it on, with a confirmation): it starts when people start talking, includes the seconds before, stops after five quiet minutes, and throws away "meetings" with almost no speech. Pause, resume and turn off from the bar at the top. Windows and macOS.
+- Audio is not kept by default: it is deleted once the transcript is ready (Settings > Audio: or keep it 7 days, 30 days or for good). Meetings recorded before the update keep their audio.
+- Settings > Features and Settings > Permissions list the new listening switch.
 - The README explains how to open the unsigned macOS app without administrator rights.
 - Models can be downloaded when Hugging Face is blocked: a different download address, a proxy, the system's certificates, a connection test with plain-language reasons, and downloading the files by hand with a checksum check.
 

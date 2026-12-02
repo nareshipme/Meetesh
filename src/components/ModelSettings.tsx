@@ -20,6 +20,8 @@ const label = (m: ModelInfo) => `${m.name} · ${size(m.size_bytes)}${m.installed
 
 /** Pick the model for each job, and see its download or load state. */
 export default function ModelSettings({ ms }: { ms: ModelsState }) {
+  // One model, not a choice: it tells the speakers of a finished meeting apart. Not offered where it cannot run.
+  const speakers = ms.models.find((m) => m.role === "diarize");
   return (
     <div className="slots">
       {SLOTS.map(({ slot, title, help }) => {
@@ -54,6 +56,16 @@ export default function ModelSettings({ ms }: { ms: ModelsState }) {
           </section>
         );
       })}
+      {speakers && (
+        <section className="slot" aria-label="Speaker labels">
+          <div className="slot-head">
+            <h3>Speaker labels</h3>
+          </div>
+          <p className="muted small">Tells the speakers of a finished meeting apart (Speaker 1, Speaker 2). Optional; without it the transcript says You and Others.</p>
+          <ModelRow m={speakers} ms={ms} />
+          {speakers.description && <p className="muted small">{speakers.description}</p>}
+        </section>
+      )}
     </div>
   );
 }

@@ -39,13 +39,9 @@ pub fn markdown(meeting: &Meeting, segments: &[TranscriptSegment], when: &str) -
     let lines: Vec<&TranscriptSegment> = segments.iter().filter(|s| !s.text.trim().is_empty()).collect();
     if !lines.is_empty() {
         out.push_str("## Transcript\n\n");
-        let labelled = meeting.has_system_audio || lines.iter().any(|s| s.source == Source::System);
+        let two_sided = meeting.has_system_audio || lines.iter().any(|s| s.source == Source::System);
         for s in lines {
-            let who = match (labelled, s.source) {
-                (false, _) => "",
-                (true, Source::Mic) => " You:",
-                (true, Source::System) => " Others:",
-            };
+            let who = crate::diarize::who(s, two_sided).map(|w| format!(" {w}:")).unwrap_or_default();
             out.push_str(&format!("**[{}]{}** {}\n\n", clock(s.start_ms), who, s.text.trim()));
         }
     }
@@ -83,6 +79,32 @@ mod tests {
         let mut m = db.create_meeting(Some("Weekly sync")).unwrap();
         f(&mut m);
         m
+    }
+
+    #[test]
+    fn speakers_are_named_in_the_transcript_and_you_stays_you() {
+        let m = meeting(|m| m.has_system_audio = true);
+        let mut a = TranscriptSegment::new(1_000, 2_000, "Can you ship Friday?").from_source(Source::System);
+        a.speaker = Some(0);
+        let mut b = TranscriptSegment::new(3_000, 4_000, "I think so.").from_source(Source::System);
+        b.speaker = Some(1);
+        let me = TranscriptSegment::new(5_000, 6_000, "Great.");
+        let out = markdown(&m, &[a, b, me], "Mon 1 Dec");
+        assert!(out.contains("**[0:01] Speaker 1:** Can you ship Friday?"), "{out}");
+        assert!(out.contains("**[0:03] Speaker 2:** I think so."));
+        assert!(out.contains("**[0:05] You:** Great."));
+        assert!(!out.contains("Others:"));
+    }
+
+    #[test]
+    fn a_room_recorded_on_one_microphone_names_speakers_but_never_says_you() {
+        let m = meeting(|_| {});
+        let mut a = TranscriptSegment::new(1_000, 2_000, "Hello");
+        a.speaker = Some(0);
+        let unknown = TranscriptSegment::new(3_000, 4_000, "Mumbling");
+        let out = markdown(&m, &[a, unknown], "Mon 1 Dec");
+        assert!(out.contains("**[0:01] Speaker 1:** Hello"));
+        assert!(out.contains("**[0:03]** Mumbling"), "{out}");
     }
 
     #[test]

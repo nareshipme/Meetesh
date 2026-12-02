@@ -7,6 +7,7 @@ pub mod asr;
 pub mod assist;
 pub mod audio;
 pub mod db;
+pub mod diarize;
 pub mod error;
 pub mod export;
 pub mod features;

@@ -13,6 +13,8 @@
   --ok: #12a150;
   --warn: #b54708;
   --warn-soft: #fef0c7;
+  /* people told apart in a transcript: eight colours, none of them the blue of You or the orange of Others (the name is what tells them apart; colour only helps) */
+  --spk0: #0f8a5f; --spk1: #a23fc0; --spk2: #c2185b; --spk3: #6b7d0a; --spk4: #0b8a99; --spk5: #8a5a12; --spk6: #5f6caf; --spk7: #6f6f6f;
   --radius: 8px;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light dark;
@@ -32,6 +34,7 @@
     --ok: #32d583;
     --warn: #fdb022;
     --warn-soft: #3b2d0d;
+    --spk0: #4fcf9d; --spk1: #cf8ae6; --spk2: #f0869f; --spk3: #b4d65a; --spk4: #55c7e0; --spk5: #d6b878; --spk6: #9aa5e0; --spk7: #b0b0b0;
   }
 }
 
@@ -149,6 +152,9 @@ progress { flex: 1; min-width: 100px; max-width: 320px; height: 8px; accent-colo
 .who { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-right: 8px; }
 .who-you { color: var(--accent); }
 .who-others { color: var(--warn); }
+.who-s0 { color: var(--spk0); } .who-s1 { color: var(--spk1); } .who-s2 { color: var(--spk2); } .who-s3 { color: var(--spk3); }
+.who-s4 { color: var(--spk4); } .who-s5 { color: var(--spk5); } .who-s6 { color: var(--spk6); } .who-s7 { color: var(--spk7); }
+.speakers-note { margin: 0 0 8px; font-size: 13px; }
 .empty { padding: 18px 0; }
 .model-note { margin-top: 6px; }
 

@@ -1,0 +1,120 @@
+//! Speaker labels: who spoke which line of a finished meeting. The model and the rules are in
+//! `meetesh_core::diarize`; this runs them in the background and keeps the order of things right:
+//!
+//! 1. the transcript is complete,
+//! 2. speakers are told apart (needs the audio),
+//! 3. the notes are written (so they can say who said what),
+//! 4. the audio is deleted, unless the person keeps it (`retention`).
+//!
+//! Telling speakers apart is never allowed to get in the way: if it cannot run, or fails, the meeting simply
+//! keeps "You" and "Others", and the notes and the audio rule carry on.
+
+use std::sync::atomic::AtomicBool;
+
+use meetesh_core::audio::system_dir;
+use meetesh_core::diarize::{diarize_with_model, label_lines, track_to_label};
+use meetesh_core::{Error, Result, Source};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::commands::features;
+use crate::events::{SpeakersEvent, SPEAKERS_PROGRESS};
+use crate::state::AppState;
+
+/// Why speaker labels cannot be worked out right now, in plain words (nothing when they can).
+fn blocker(st: &AppState) -> Option<String> {
+    if !features::active(st, "speaker_labels") {
+        return Some("Telling the speakers apart is turned off in Settings > Features".into());
+    }
+    match st.diarize_model() {
+        Err(_) => Some("Telling the speakers apart is not available on this computer (it needs ONNX Runtime, which Intel Macs do not have)".into()),
+        Ok(m) if !st.models.is_installed(m) => Some("Download the speaker model first (Settings > Models)".into()),
+        Ok(_) => None,
+    }
+}
+
+/// A meeting's transcript is complete. Runs in the background: speakers, then notes, then the audio rule.
+pub fn after_transcript(app: &AppHandle, meeting_id: i64) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let st = app.state::<AppState>();
+        if blocker(&st).is_none() {
+            // A failure is shown (and logged) by `label`; what follows does not depend on it.
+            let _ = label(&app, meeting_id);
+        }
+        crate::commands::summary::maybe_auto_summarize(&app, meeting_id);
+        crate::commands::retention::transcript_complete(&app, meeting_id);
+    });
+}
+
+/// Tell the speakers of a meeting apart now (needs its audio).
+#[tauri::command]
+pub fn label_speakers(app: AppHandle, id: i64) -> Result<()> {
+    let st = app.state::<AppState>();
+    if let Some(why) = blocker(&st) {
+        return Err(Error::Other(why));
+    }
+    let m = st.db.lock().unwrap().get_meeting(id)?;
+    if m.audio_dir.is_empty() {
+        return Err(Error::Other("This meeting's audio is not kept, so its speakers cannot be told apart now (see Settings > Audio)".into()));
+    }
+    if st.labelling.lock().unwrap().is_some() {
+        return Err(Error::Other("Speakers are already being worked out for a meeting".into()));
+    }
+    std::thread::spawn(move || {
+        let _ = label(&app, id);
+        // the audio rule applies once this is done, as after a transcription
+        crate::commands::retention::transcript_complete(&app, id);
+    });
+    Ok(())
+}
+
+/// Work out and store the speakers of one meeting. Emits `speakers-progress`.
+fn label(app: &AppHandle, meeting_id: i64) -> Result<()> {
+    let st = app.state::<AppState>();
+    {
+        let mut busy = st.labelling.lock().unwrap();
+        if busy.is_some() {
+            return Err(Error::Other("Speakers are already being worked out for a meeting".into()));
+        }
+        *busy = Some(meeting_id);
+    }
+    let emit = |progress: f32, done: bool, found: u8, error: Option<String>| {
+        let _ = app.emit(SPEAKERS_PROGRESS, SpeakersEvent { meeting_id, progress, done, found, error });
+    };
+    let outcome = work(app, meeting_id, &|p| emit(p, false, 0, None));
+    *st.labelling.lock().unwrap() = None;
+    match &outcome {
+        Ok(found) => {
+            log::info!("speakers of meeting {meeting_id}: {found} found"); // never log text
+            emit(1.0, true, *found, None);
+        }
+        Err(e) => {
+            log::warn!("telling the speakers of meeting {meeting_id} apart failed: {e}");
+            emit(0.0, true, 0, Some(e.to_string()));
+        }
+    }
+    outcome.map(|_| ())
+}
+
+fn work(app: &AppHandle, meeting_id: i64, progress: &dyn Fn(f32)) -> Result<u8> {
+    let st = app.state::<AppState>();
+    let m = st.db.lock().unwrap().get_meeting(meeting_id)?;
+    if m.audio_dir.is_empty() {
+        return Ok(0); // the audio is gone: nothing to work from
+    }
+    let segments = st.db.lock().unwrap().get_transcript(meeting_id)?;
+    let track = track_to_label(m.has_system_audio);
+    if !segments.iter().any(|s| s.source == track) {
+        return Ok(0);
+    }
+    let dir = std::path::Path::new(&m.audio_dir);
+    let dir = if track == Source::System { system_dir(dir) } else { dir.to_path_buf() };
+    let entry = st.diarize_model()?.clone();
+    let turns = diarize_with_model(&st.models.path(&entry), &dir, &AtomicBool::new(false), |p| progress(p))?;
+    let labels = label_lines(&segments, track, &turns);
+    st.db.lock().unwrap().set_speakers(meeting_id, &labels)?;
+    let mut seen: Vec<u8> = labels.iter().flatten().copied().collect();
+    seen.sort_unstable();
+    seen.dedup();
+    Ok(seen.len() as u8)
+}

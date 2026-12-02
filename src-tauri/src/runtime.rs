@@ -47,7 +47,8 @@ pub fn preload_model(app: &AppHandle, id: &str) {
     let id = id.to_string();
     std::thread::spawn(move || {
         let entry = app.state::<AppState>().manifest.get(&id).cloned();
-        if let Some(entry) = entry {
+        // The speaker model is loaded when a meeting is labelled, not kept in memory.
+        if let Some(entry) = entry.filter(|e| e.role != Role::Diarize) {
             load_blocking(&app, &entry);
         }
     });
@@ -107,6 +108,7 @@ fn load_one(app: &AppHandle, entry: &ModelEntry) -> Result<String> {
             // On the CPU. Say why when the cause is that this build has no GPU support at all.
             Ok(if LlamaAssistant::compiled_gpu_backend().is_none() { NO_GPU_BUILD } else { "CPU" }.into())
         }
-        Role::Summary => Ok("CPU".into()),
+        // Loaded when a meeting is labelled (about a second), not kept in memory.
+        Role::Summary | Role::Diarize => Ok("CPU".into()),
     }
 }

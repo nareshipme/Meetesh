@@ -82,6 +82,8 @@ pub struct AppState {
     /// Loaded model, reused between transcriptions. Reloaded when the active model changes.
     pub transcriber: Mutex<Option<Arc<dyn Transcriber>>>,
     pub job: Mutex<Option<TranscriptionJob>>,
+    /// The meeting whose speakers are being told apart (its audio must stay until that is done).
+    pub labelling: Mutex<Option<i64>>,
     /// Loaded language models by manifest id (a few GB each). The hints model stays loaded; a
     /// different notes model is loaded when it is needed and released afterwards.
     pub assistants: Mutex<HashMap<String, Arc<Mutex<Option<Arc<LlamaAssistant>>>>>>,
@@ -134,6 +136,7 @@ impl AppState {
             models: ModelStore::new(data_dir.join("models")),
             transcriber: Mutex::new(None),
             job: Mutex::new(None),
+            labelling: Mutex::new(None),
             assistants: Mutex::new(HashMap::new()),
             selection: Mutex::new(stored_selection),
             hint_job: Mutex::new(None),
@@ -154,6 +157,7 @@ impl AppState {
         selection::resolve(&self.manifest, PROFILE, slot, |r| chosen.get(&r).cloned()).ok_or_else(|| {
             Error::Other(match slot {
                 Role::Asr => "No speech model configured".to_string(),
+                Role::Diarize => "Speaker labels are not available on this device".to_string(),
                 _ => "Live assist is not available on this device".to_string(),
             })
         })
@@ -167,6 +171,11 @@ impl AppState {
     /// The language model for hints, automatic hints and live points, if this device has one.
     pub fn assist_model(&self) -> Result<&ModelEntry> {
         self.model_for(Role::Assist)
+    }
+
+    /// The model that tells speakers apart in a finished meeting, if this device can run it.
+    pub fn diarize_model(&self) -> Result<&ModelEntry> {
+        self.model_for(Role::Diarize)
     }
 
     /// The language model that writes meeting notes and titles (the hints model unless chosen otherwise).
@@ -201,6 +210,7 @@ fn selection_key(slot: Role) -> String {
             Role::Asr => "asr",
             Role::Assist => "assist",
             Role::Summary => "summary",
+            Role::Diarize => "diarize",
         }
     )
 }
@@ -258,6 +268,7 @@ pub fn get_transcriber(app: &AppHandle) -> Result<Arc<dyn Transcriber>> {
             Arc::new(WhisperTranscriber::load(&entry.id, &st.models.path(&entry), lang)?)
         }
         Engine::Parakeet => meetesh_core::asr::load_parakeet(&entry.id, &st.models.folder(&entry))?,
+        Engine::Sortformer => return Err(Error::Other(format!("{} is not a speech model", entry.name))),
     };
     *cached = Some(t.clone());
     Ok(t)

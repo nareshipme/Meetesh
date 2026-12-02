@@ -104,6 +104,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         "created_at",
         " WHERE title_source = 'default' AND title GLOB 'Meeting [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]';"
     ),
+    // 12: who spoke (0-based speaker number, from speaker labels); null = not known.
+    "ALTER TABLE transcript_segments ADD COLUMN speaker INTEGER;",
 ];
 
 /// Values of `Meeting::title_source`.
@@ -270,8 +272,8 @@ impl Db {
         tx.execute("DELETE FROM transcript_segments WHERE meeting_id = ?1", params![id])?;
         for s in segments {
             tx.execute(
-                "INSERT INTO transcript_segments (meeting_id, start_ms, end_ms, text, source) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![id, s.start_ms, s.end_ms, s.text, s.source.as_str()],
+                "INSERT INTO transcript_segments (meeting_id, start_ms, end_ms, text, source, speaker) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![id, s.start_ms, s.end_ms, s.text, s.source.as_str(), s.speaker],
             )?;
         }
         tx.execute("UPDATE meetings SET transcript_model = ?1 WHERE id = ?2", params![model_id, id])?;
@@ -282,8 +284,8 @@ impl Db {
     /// Append one segment (live transcription).
     pub fn append_transcript_segment(&self, id: i64, model_id: &str, s: &TranscriptSegment) -> Result<()> {
         self.conn.execute(
-            "INSERT INTO transcript_segments (meeting_id, start_ms, end_ms, text, source) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![id, s.start_ms, s.end_ms, s.text, s.source.as_str()],
+            "INSERT INTO transcript_segments (meeting_id, start_ms, end_ms, text, source, speaker) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![id, s.start_ms, s.end_ms, s.text, s.source.as_str(), s.speaker],
         )?;
         self.conn.execute("UPDATE meetings SET transcript_model = ?1 WHERE id = ?2", params![model_id, id])?;
         Ok(())
@@ -291,13 +293,33 @@ impl Db {
 
     pub fn get_transcript(&self, id: i64) -> Result<Vec<TranscriptSegment>> {
         let mut stmt = self.conn.prepare(
-            "SELECT start_ms, end_ms, text, source FROM transcript_segments WHERE meeting_id = ?1 ORDER BY start_ms, id",
+            "SELECT start_ms, end_ms, text, source, speaker FROM transcript_segments WHERE meeting_id = ?1 ORDER BY start_ms, id",
         )?;
         let rows = stmt.query_map(params![id], |r| {
-            Ok(TranscriptSegment::new(r.get(0)?, r.get(1)?, r.get::<_, String>(2)?)
-                .from_source(Source::parse(&r.get::<_, String>(3)?)))
+            let mut s = TranscriptSegment::new(r.get(0)?, r.get(1)?, r.get::<_, String>(2)?).from_source(Source::parse(&r.get::<_, String>(3)?));
+            s.speaker = r.get::<_, Option<i64>>(4)?.and_then(|n| u8::try_from(n).ok());
+            Ok(s)
         })?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+
+    /// Store who spoke each line of the transcript, in the order `get_transcript` returns them. Refuses if the
+    /// transcript is not the one the labels were worked out for (a re-transcription replaced it meanwhile).
+    pub fn set_speakers(&self, id: i64, labels: &[Option<u8>]) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        let ids: Vec<i64> = {
+            let mut stmt = tx.prepare("SELECT id FROM transcript_segments WHERE meeting_id = ?1 ORDER BY start_ms, id")?;
+            let rows = stmt.query_map(params![id], |r| r.get(0))?;
+            rows.collect::<std::result::Result<_, _>>()?
+        };
+        if ids.len() != labels.len() {
+            return Err(Error::Other("The transcript changed while speakers were being worked out; run it again".into()));
+        }
+        for (row, label) in ids.iter().zip(labels) {
+            tx.execute("UPDATE transcript_segments SET speaker = ?1 WHERE id = ?2", params![label, row])?;
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     /// Record that the other participants' audio was captured as a second track (on the same
@@ -463,6 +485,43 @@ fn row_to_meeting(r: &rusqlite::Row<'_>) -> rusqlite::Result<Meeting> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn speakers_are_stored_per_line_and_a_new_transcript_starts_without_them() {
+        let db = Db::open_in_memory().unwrap();
+        let m = db.create_meeting(Some("Call")).unwrap();
+        let segs = [
+            TranscriptSegment::new(0, 1_000, "a").from_source(Source::System),
+            TranscriptSegment::new(1_000, 2_000, "b").from_source(Source::System),
+            TranscriptSegment::new(2_000, 3_000, "c"),
+        ];
+        db.replace_transcript(m.id, "whisper-base.en", &segs).unwrap();
+        assert!(db.get_transcript(m.id).unwrap().iter().all(|s| s.speaker.is_none()));
+        db.set_speakers(m.id, &[Some(0), Some(1), None]).unwrap();
+        let got: Vec<_> = db.get_transcript(m.id).unwrap().iter().map(|s| s.speaker).collect();
+        assert_eq!(got, [Some(0), Some(1), None]);
+        // labels worked out for a different transcript are refused, not applied to the wrong lines
+        assert!(db.set_speakers(m.id, &[Some(0)]).is_err());
+        assert_eq!(db.get_transcript(m.id).unwrap()[0].speaker, Some(0));
+        // transcribing again replaces the lines, so the labels go with them
+        db.replace_transcript(m.id, "whisper-base.en", &segs[..2]).unwrap();
+        assert!(db.get_transcript(m.id).unwrap().iter().all(|s| s.speaker.is_none()));
+    }
+
+    #[test]
+    fn old_transcripts_open_with_no_speakers() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        for sql in &MIGRATIONS[..MIGRATIONS.len() - 1] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", (MIGRATIONS.len() - 1) as u32).unwrap();
+        conn.execute("INSERT INTO meetings (title, created_at) VALUES ('Old', 1)", []).unwrap();
+        conn.execute("INSERT INTO transcript_segments (meeting_id, start_ms, end_ms, text) VALUES (1, 0, 10, 'legacy')", []).unwrap();
+        let db = Db { conn };
+        db.migrate().unwrap();
+        let t = db.get_transcript(1).unwrap();
+        assert_eq!((t.len(), t[0].speaker), (1, None));
+    }
 
     #[test]
     fn migrates_to_latest() {

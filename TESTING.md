@@ -234,6 +234,18 @@ Needs the speech model installed. Use a real microphone; a second person (or a v
 - [ ] Block the microphone (system settings) and turn listening on: the bar says why it is off; no crash.
 - [ ] **Windows and macOS**: repeat the talk-for-a-minute check on each, with and without "other participants" on.
 
+## 6g. Speaker labels
+Needs the speech model and, for the real thing, two or three people talking (or a video call with several voices).
+- [ ] Settings > Models shows **Speaker labels** with a 384 MB download; download it (on an Intel Mac the block is not offered). Settings > Features lists **Tell the speakers apart**, on.
+- [ ] Record a call with the other participants included and two or more people on the other side. When the transcript is done, the Transcript tab shows "Telling the speakers apart…" for a few seconds, then lines say **Speaker 1 / Speaker 2** (each its own colour) for the other side and **You** for your own voice. Each line is by the right person (listen to a few); say how many are wrong.
+- [ ] Notes written afterwards use the speakers ("Speaker 2 asked ..."), and **Copy transcript** and **Export Markdown** carry the names.
+- [ ] Record only with the microphone in a room with two or three people: the lines say Speaker 1, 2, ... (there is no "You" there). Record alone: no labels at all, as before.
+- [ ] A call where only one other person speaks: that side stays **Others** (a single speaker is not labelled).
+- [ ] With the default audio setting (not kept), the labels are there after the audio is gone (labelling ran before it was deleted). Switch to "keep until I delete", record, and **⋯ > Tell the speakers apart again** works; with the audio deleted the entry is not offered.
+- [ ] Switch **Tell the speakers apart** off in Settings > Features: a new meeting is not labelled and the menu entry is gone.
+- [ ] Time a one-hour meeting: the labelling takes about a minute on a normal laptop and the app stays usable.
+- [ ] Say what the model got wrong (two people merged, one person split in two, a short interjection given to the wrong person) so thresholds can be tuned.
+
 ## 6f. Audio is not kept
 - [ ] Settings > Audio says "Delete the audio once the transcript is ready" by default.
 - [ ] Record a short meeting with the default choice; once the transcript is done the meeting's audio folder (data folder, `recordings/<id>`) is gone, the transcript, notes and duration are still there, and **Export audio** and **Re-transcribe** are no longer in the ⋯ menu.

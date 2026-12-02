@@ -23,7 +23,7 @@ fn perr(what: &str, e: impl std::fmt::Display) -> Error {
 }
 
 /// ONNX Runtime allows one environment per process, shared by every session.
-fn environment() -> Result<Environment> {
+pub(crate) fn environment() -> Result<Environment> {
     static ENV: OnceLock<std::result::Result<Environment, String>> = OnceLock::new();
     ENV.get_or_init(|| parakeet_rs::ort::init().build().map_err(|e| e.to_string()))
         .clone()

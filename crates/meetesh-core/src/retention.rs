@@ -105,15 +105,15 @@ pub fn on_transcript_complete(db: &Db, id: i64) -> Result<bool> {
 }
 
 /// Delete audio that has outlived a "keep N days" policy. `busy` is a meeting that is being transcribed
-/// right now and must not lose its audio. Returns the meetings cleared.
-pub fn sweep(db: &Db, now: i64, busy: Option<i64>) -> Result<Vec<i64>> {
+/// right now (transcribed, or having its speakers told apart) and must not lose its audio. Returns the meetings cleared.
+pub fn sweep(db: &Db, now: i64, busy: &[i64]) -> Result<Vec<i64>> {
     let Policy::Days(n) = policy(db) else { return Ok(vec![]) };
     let from = from_id(db);
     let mut cleared = vec![];
     for m in db.list_meetings()? {
         let old = now - m.created_at >= i64::from(n) * DAY;
         // a transcript exists: otherwise the audio is the only record of the meeting
-        if old && deletable(&m, from) && Some(m.id) != busy && !m.transcript_model.is_empty() {
+        if old && deletable(&m, from) && !busy.contains(&m.id) && !m.transcript_model.is_empty() {
             remove_audio(db, m.id)?;
             cleared.push(m.id);
         }
@@ -242,16 +242,16 @@ mod tests {
         let c = meeting(&db, &r, false); // no transcript: its audio is the only record
         let created = db.get_meeting(a.id).unwrap().created_at;
         // six days later: nothing
-        assert!(sweep(&db, created + 6 * DAY, None).unwrap().is_empty());
+        assert!(sweep(&db, created + 6 * DAY, &[]).unwrap().is_empty());
         // eight days later: a, but not b (being transcribed) nor c (no transcript)
-        assert_eq!(sweep(&db, created + 8 * DAY, Some(b.id)).unwrap(), vec![a.id]);
+        assert_eq!(sweep(&db, created + 8 * DAY, &[b.id]).unwrap(), vec![a.id]);
         assert!(!Path::new(&a.audio_dir).exists());
         assert!(Path::new(&b.audio_dir).exists() && Path::new(&c.audio_dir).exists());
         // not busy any more
-        assert_eq!(sweep(&db, created + 8 * DAY, None).unwrap(), vec![b.id]);
+        assert_eq!(sweep(&db, created + 8 * DAY, &[]).unwrap(), vec![b.id]);
         // other policies sweep nothing
         set_policy(&db, Policy::Keep).unwrap();
-        assert!(sweep(&db, created + 400 * DAY, None).unwrap().is_empty());
+        assert!(sweep(&db, created + 400 * DAY, &[]).unwrap().is_empty());
         std::fs::remove_dir_all(r).ok();
     }
 }

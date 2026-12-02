@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, Meeting } from "../api";
 import type { ModelLoadEvent } from "../api";
 import { useAutoHints } from "../hooks/useAutoHints";
+import { useFeatures } from "../hooks/useFeatures";
 import { useHint } from "../hooks/useHint";
 import { useLivePoints } from "../hooks/useLivePoints";
 import type { Notify } from "../hooks/useToasts";
 import { useTranscript } from "../hooks/useTranscript";
 import { errorText, fmtDuration, fmtWhen } from "../lib/format";
+import { hasSpeakers, isTwoSided, who } from "../lib/speakers";
 import AgendaField from "./AgendaField";
 import LiveAssist from "./LiveAssist";
 import Menu, { type MenuItem } from "./Menu";
@@ -19,6 +21,8 @@ interface Props {
   meeting: Meeting;
   recording: boolean;
   modelReady: boolean;
+  /** The speaker model is downloaded. */
+  speakersReady: boolean;
   assistReady: boolean;
   assistLoad: ModelLoadEvent | undefined;
   notify: Notify;
@@ -40,6 +44,7 @@ export default function MeetingView(props: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const transcript = useTranscript(meeting, notify, onChange);
+  const { isActive } = useFeatures();
 
   useEffect(() => {
     // A title written by the model can arrive while the user is typing their own: never overwrite that.
@@ -63,7 +68,9 @@ export default function MeetingView(props: Props) {
   const hasAudio = meeting.duration_ms > 0;
   // The audio itself may be gone: it is deleted once the transcript is ready, unless kept (Settings > Audio).
   const audioKept = hasAudio && meeting.audio_dir !== "";
-  const labelled = meeting.has_system_audio || transcript.segments.some((s) => s.source === "system");
+  const twoSided = isTwoSided(meeting.has_system_audio, transcript.segments);
+  const labelled = twoSided || hasSpeakers(transcript.segments);
+  const speakersOn = isActive("speaker_labels");
 
   const copyText = useCallback(async (text: string, done: string) => {
     try {
@@ -96,7 +103,7 @@ export default function MeetingView(props: Props) {
       },
     },
     ...(transcript.segments.length > 0
-      ? [{ label: "Copy transcript", onSelect: () => copyText(transcript.segments.map((s) => `${fmtDuration(s.start_ms)}  ${labelled ? (s.source === "system" ? "Others: " : "You: ") : ""}${s.text}`).join("\n"), "Transcript copied") }]
+      ? [{ label: "Copy transcript", onSelect: () => copyText(transcript.segments.map((s) => `${fmtDuration(s.start_ms)}  ${labelled && who(s, twoSided) ? `${who(s, twoSided)}: ` : ""}${s.text}`).join("\n"), "Transcript copied") }]
       : []),
     ...(audioKept
       ? [
@@ -110,6 +117,15 @@ export default function MeetingView(props: Props) {
               }
             },
           },
+          ...(speakersOn && transcript.segments.length > 0
+            ? [
+                {
+                  label: hasSpeakers(transcript.segments) ? "Tell the speakers apart again" : "Tell the speakers apart",
+                  disabled: !props.speakersReady || transcript.speakersProgress !== null,
+                  onSelect: transcript.labelSpeakers,
+                },
+              ]
+            : []),
           {
             label: transcript.segments.length ? "Re-transcribe" : "Transcribe",
             disabled: !props.modelReady || transcript.transcribing,
@@ -177,7 +193,7 @@ export default function MeetingView(props: Props) {
         )}
       </header>
 
-      {recording ? <LiveView {...props} transcript={transcript} labelled={labelled} /> : <ReviewView {...props} transcript={transcript} labelled={labelled} hasAudio={hasAudio} audioKept={audioKept} />}
+      {recording ? <LiveView {...props} transcript={transcript} labelled={labelled} twoSided={twoSided} /> : <ReviewView {...props} transcript={transcript} labelled={labelled} twoSided={twoSided} hasAudio={hasAudio} audioKept={audioKept} />}
     </div>
   );
 }
@@ -185,7 +201,7 @@ export default function MeetingView(props: Props) {
 type TranscriptState = ReturnType<typeof useTranscript>;
 
 /** While recording: the transcript fills the left, hints and goals sit in a column on the right. */
-function LiveView({ meeting, modelReady, assistReady, assistLoad, notify, onChange, onOpenSettings, onOpenMeeting, autoConsent, onConsentClosed, transcript, labelled }: Props & { transcript: TranscriptState; labelled: boolean }) {
+function LiveView({ meeting, modelReady, assistReady, assistLoad, notify, onChange, onOpenSettings, onOpenMeeting, autoConsent, onConsentClosed, transcript, labelled, twoSided }: Props & { transcript: TranscriptState; labelled: boolean; twoSided: boolean }) {
   const hint = useHint(meeting.id, notify);
   const auto = useAutoHints(notify);
   const points = useLivePoints(meeting.id, notify);
@@ -225,6 +241,7 @@ function LiveView({ meeting, modelReady, assistReady, assistLoad, notify, onChan
           segments={transcript.segments}
           following
           labelled={labelled}
+          twoSided={twoSided}
           empty={modelReady ? "Listening… text appears here a few seconds after you speak." : "Download the speech model (Settings) to see live text while recording."}
         />
       </div>
@@ -234,7 +251,7 @@ function LiveView({ meeting, modelReady, assistReady, assistLoad, notify, onChan
 }
 
 /** After (or before) recording: tabs for the notes, the transcript and the goals. */
-function ReviewView({ meeting, modelReady, assistReady, notify, onChange, onOpenSettings, autoConsent, onConsentClosed, transcript, labelled, hasAudio, audioKept }: Props & { transcript: TranscriptState; labelled: boolean; hasAudio: boolean; audioKept: boolean }) {
+function ReviewView({ meeting, modelReady, assistReady, notify, onChange, onOpenSettings, autoConsent, onConsentClosed, transcript, labelled, twoSided, hasAudio, audioKept }: Props & { transcript: TranscriptState; labelled: boolean; twoSided: boolean; hasAudio: boolean; audioKept: boolean }) {
   const [tab, setTab] = useState<TabId>(meeting.summary ? "notes" : "transcript");
   const [writing, setWriting] = useState(false); // notes are being written
   const picked = useRef(false); // the user chose a tab themselves: stop switching for them
@@ -286,6 +303,12 @@ function ReviewView({ meeting, modelReady, assistReady, notify, onChange, onOpen
         {tab === "notes" && <SummaryPanel meeting={meeting} assistReady={assistReady} notify={notify} onChange={onChange} onOpenSettings={onOpenSettings} />}
         {tab === "transcript" && (
           <>
+            {transcript.speakersProgress !== null && (
+              <div className="row progress-row" role="status">
+                <progress value={transcript.speakersProgress} max={1} aria-label="Speakers progress" />
+                <span className="muted">Telling the speakers apart… {Math.round(transcript.speakersProgress * 100)}%</span>
+              </div>
+            )}
             {transcript.transcribing && (
               <div className="row progress-row">
                 <progress value={transcript.progress ?? 0} max={1} aria-label="Transcription progress" />
@@ -299,6 +322,7 @@ function ReviewView({ meeting, modelReady, assistReady, notify, onChange, onOpen
               segments={transcript.segments}
               following={transcript.transcribing}
               labelled={labelled}
+              twoSided={twoSided}
               empty={
                 !audioKept ? (
                   <>No transcript, and the audio is not kept, so it cannot be transcribed now.</>

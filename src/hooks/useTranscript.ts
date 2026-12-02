@@ -7,6 +7,8 @@ import type { Notify } from "./useToasts";
 export function useTranscript(meeting: Meeting, notify: Notify, onChange: () => void) {
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
   const [progress, setProgress] = useState<number | null>(null);
+  // Telling the speakers apart, after the text is done.
+  const [speakersProgress, setSpeakersProgress] = useState<number | null>(null);
 
   const load = useCallback(() => {
     api.getTranscript(meeting.id).then(setSegments).catch((e) => notify("error", errorText(e)));
@@ -35,7 +37,19 @@ export function useTranscript(meeting: Meeting, notify: Notify, onChange: () => 
       load(); // pick up the result of a gap-filling pass, if one ran
       onChange();
     });
+    const unSpeakers = api.onSpeakers((e) => {
+      if (e.meeting_id !== meeting.id) return;
+      if (e.done) {
+        setSpeakersProgress(null);
+        if (e.error) notify("error", e.error);
+        load(); // the lines now say who spoke
+        onChange();
+      } else {
+        setSpeakersProgress(e.progress);
+      }
+    });
     return () => {
+      unSpeakers.then((f) => f());
       unProgress.then((f) => f());
       unLive.then((f) => f());
       unDone.then((f) => f());
@@ -52,5 +66,15 @@ export function useTranscript(meeting: Meeting, notify: Notify, onChange: () => 
     }
   }, [meeting.id, notify]);
 
-  return { segments, progress, run, transcribing: progress !== null };
+  const labelSpeakers = useCallback(async () => {
+    try {
+      setSpeakersProgress(0);
+      await api.labelSpeakers(meeting.id);
+    } catch (e) {
+      setSpeakersProgress(null);
+      notify("error", errorText(e));
+    }
+  }, [meeting.id, notify]);
+
+  return { segments, progress, run, transcribing: progress !== null, speakersProgress, labelSpeakers };
 }

@@ -52,11 +52,15 @@ pub struct TranscriptSegment {
     /// Older data and transcribers that do not know about tracks mean the microphone.
     #[serde(default)]
     pub source: Source,
+    /// Who spoke (0-based, shown as "Speaker N"), once speaker labels have been worked out. Nothing means
+    /// not known: "You" or "Others" is shown instead.
+    #[serde(default)]
+    pub speaker: Option<u8>,
 }
 
 impl TranscriptSegment {
     pub fn new(start_ms: i64, end_ms: i64, text: impl Into<String>) -> Self {
-        TranscriptSegment { start_ms, end_ms, text: text.into(), source: Source::Mic }
+        TranscriptSegment { start_ms, end_ms, text: text.into(), source: Source::Mic, speaker: None }
     }
 
     pub fn from_source(mut self, source: Source) -> Self {

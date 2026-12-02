@@ -119,12 +119,28 @@
       "license": "Gemma Terms of Use (Google Gemma 3, GGUF conversion by Unsloth)",
       "language": "",
       "min_ram_mb": 6000
+    },
+    {
+      "id": "sortformer-v3",
+      "role": "diarize",
+      "engine": "sortformer",
+      "name": "Speaker labels (NVIDIA Sortformer v3, up to 8 speakers)",
+      "description": "Tells the speakers of a finished meeting apart, so the transcript can say Speaker 1, Speaker 2 instead of just Others. Runs on this device, about an hour of meeting per minute. Measured on synthetic voices only: 2 to 4 voices told apart correctly in 91 to 95 percent of speech; not yet tried on real meetings. 384 MB.",
+      "file_name": "sortformer-v3/nemotron3_diar_v3.onnx",
+      "url": "https://huggingface.co/altunenes/parakeet-rs/resolve/26684938ff242cb4f7a65fad712476c6015a4477/nemotron-3-diarization/nemotron3_diar_v3.onnx",
+      "sha256": "c32d6056f1ca52bdd50a74e1e7c66d91e5147bc29f19ffa4c39cbe5452397d15",
+      "size_bytes": 402167515,
+      "license": "OpenMDW-1.1 (NVIDIA Nemotron-3 Diarization; ONNX export by altunenes)",
+      "language": "",
+      "min_ram_mb": 2000,
+      "companions": []
     }
   ],
   "defaults": {
     "desktop": {
       "asr": "whisper-base.en",
-      "assist": "gemma-4-e2b-it"
+      "assist": "gemma-4-e2b-it",
+      "diarize": "sortformer-v3"
     },
     "mobile": {
       "asr": "whisper-tiny.en"

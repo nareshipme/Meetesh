@@ -44,8 +44,9 @@ pub fn transcript_complete(app: &AppHandle, meeting_id: i64) {
 /// Delete audio that has outlived a "keep for N days" choice (at startup, when it changes, after each meeting).
 pub fn sweep(app: &AppHandle) {
     let st = app.state::<AppState>();
-    let busy = st.job.lock().unwrap().as_ref().map(|j| j.meeting_id);
-    let r = retention::sweep(&st.db.lock().unwrap(), unix_now(), busy);
+    let mut busy: Vec<i64> = st.job.lock().unwrap().as_ref().map(|j| j.meeting_id).into_iter().collect();
+    busy.extend(*st.labelling.lock().unwrap());
+    let r = retention::sweep(&st.db.lock().unwrap(), unix_now(), &busy);
     match r {
         Ok(ids) if !ids.is_empty() => log::info!("deleted the audio of {} meeting(s) kept past their time", ids.len()),
         Ok(_) => {}

@@ -82,6 +82,19 @@ pub struct TranscribeEvent {
     pub error: Option<String>,
 }
 
+pub const SPEAKERS_PROGRESS: &str = "speakers-progress";
+
+/// Telling the speakers of a finished meeting apart.
+#[derive(Serialize, Clone)]
+pub struct SpeakersEvent {
+    pub meeting_id: i64,
+    pub progress: f32,
+    pub done: bool,
+    /// How many different speakers were found (0 or 1: nothing was labelled).
+    pub found: u8,
+    pub error: Option<String>,
+}
+
 /// Streamed text while a hint is being generated (raw, may include a label that the final text drops).
 #[derive(Serialize, Clone)]
 pub struct HintPieceEvent {

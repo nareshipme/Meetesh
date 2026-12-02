@@ -146,6 +146,7 @@ export default function App() {
             meeting={selected}
             recording={recordingId === selected.id}
             modelReady={models.speechInstalled}
+            speakersReady={models.speakersInstalled}
             assistReady={models.assistInstalled}
             assistLoad={models.assistLoad}
             notify={notify}
