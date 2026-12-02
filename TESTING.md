@@ -243,6 +243,7 @@ Needs the speech model and, for the real thing, two or three people talking (or 
 - [ ] A call where only one other person speaks: that side stays **Others** (a single speaker is not labelled).
 - [ ] With the default audio setting (not kept), the labels are there after the audio is gone (labelling ran before it was deleted). Switch to "keep until I delete", record, and **⋯ > Tell the speakers apart again** works; with the audio deleted the entry is not offered.
 - [ ] Switch **Tell the speakers apart** off in Settings > Features: a new meeting is not labelled and the menu entry is gone.
+- [ ] Click **Speaker 2** in the Transcript tab: a box opens; type a name and press Enter: every line of that speaker now shows the name, and **Copy transcript** and **Export Markdown** use it. Escape cancels; clearing the box and pressing Enter goes back to "Speaker 2". Other meetings are not named. After **Tell the speakers apart again** the names are gone (the numbers may have changed).
 - [ ] Time a one-hour meeting: the labelling takes about a minute on a normal laptop and the app stays usable.
 - [ ] Say what the model got wrong (two people merged, one person split in two, a short interjection given to the wrong person) so thresholds can be tuned.
 
