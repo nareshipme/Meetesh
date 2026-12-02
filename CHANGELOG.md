@@ -5,6 +5,7 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- macOS 14.4 and newer: the other participants are now heard through a Core Audio tap, which asks for "System Audio Recording Only" (its own permission, in its own list) instead of "Screen & System Audio Recording", which is often locked on work Macs. Older macOS, or a tap that cannot start, keeps the previous way.
 - A microphone that a profile on the computer restricts (a work or school Mac) is now shown as **Restricted by a profile**, with who to ask, instead of "Blocked" with a dead-end settings link.
 - Meetesh no longer starts recording (or listening) into a blocked or restricted microphone, which only ever captured silence; it says why instead.
 - Audio is never deleted when nothing was transcribed from it (a blocked microphone, a failed model): it stays so it can be transcribed again.

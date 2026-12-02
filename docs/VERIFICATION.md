@@ -24,6 +24,7 @@ Rule: when someone reports a manual result, update this table in the same change
 | One-click recording | Ctrl/Cmd+N then Enter | Mock-backend UI checks | Not yet |
 | **System audio, Windows** | TESTING.md: System audio | Compiles in CI; synthetic two-track tests | Not yet |
 | **System audio, macOS** (permission prompt, ScreenCaptureKit) | TESTING.md: System audio | Compiles in CI | Not yet |
+| **System audio, macOS, Core Audio tap** (macOS 14.4+, "System Audio Recording Only", for Macs where the screen recording permission is locked by a profile or needs an administrator) | TESTING.md: System audio (macOS tap) | Compiles in CI; the buffer conversion is unit-tested; written from Apple's API without a Mac to run it on | Not yet. A refused permission gives silence, not an error, so check the other side is not empty |
 | Silence gap keeps real time (loopback) | Play nothing for 30 s, then speech: timestamp near 0:30 | `GapFiller` unit tests | Not yet |
 | You / Others labels | Transcript shows both sides | Unit and UI mock tests | Not yet |
 | **Meeting notes** | TESTING.md: Meeting notes | Real Gemma on scripted dialogue (29 s short call, 222 s for 26 min on 4-core CPU) | Not yet |

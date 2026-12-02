@@ -1,13 +1,19 @@
 //! Capturing what the computer plays (the other participants on a call), as a second track.
 //!
 //! - Windows: WASAPI loopback of the default output device, through cpal.
-//! - macOS 13+: ScreenCaptureKit (`macos`), audio only.
+//! - macOS 14.4+: a Core Audio tap (`macos_tap`), audio only, permission "System Audio Recording Only".
+//! - macOS 13 to 14.3, or if the tap cannot start: ScreenCaptureKit (`macos`), audio only, permission
+//!   "Screen & System Audio Recording".
 //! - Linux: not supported yet (PulseAudio/PipeWire monitor capture is planned).
 //!
 //! Everything here is platform-specific, so it lives in the shell. The core only sees a `Pusher`.
 
+#[cfg(any(test, target_os = "macos"))]
+mod interleave;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+mod macos_tap;
 
 use meetesh_core::audio::Pusher;
 use serde::Serialize;
@@ -56,24 +62,57 @@ where
     )
 }
 
+/// Which macOS route is used: a Core Audio tap (macOS 14.4+, permission "System Audio Recording Only") when this
+/// system has it, else ScreenCaptureKit (permission "Screen & System Audio Recording").
+#[cfg(target_os = "macos")]
+pub fn uses_tap() -> bool {
+    macos_tap::available()
+}
+
+/// Make macOS show its "System Audio Recording" prompt now, by listening for a moment and throwing it away.
+#[cfg(target_os = "macos")]
+pub fn trigger_prompt() {
+    std::thread::spawn(|| match macos_tap::start(Box::new(|_, _, _| {})) {
+        Ok(stop) => {
+            std::thread::sleep(std::time::Duration::from_millis(800));
+            stop();
+        }
+        Err(e) => log::warn!("could not ask for the system audio permission: {e}"),
+    });
+}
+
 #[cfg(target_os = "macos")]
 pub fn start<F>(make_pusher: F) -> Result<CaptureHandle, String>
 where
     F: FnOnce(u32, u16) -> Pusher + Send + 'static,
 {
-    // The audio format is only known once the first buffer arrives, so the pusher is made then.
-    let mut make = Some(make_pusher);
-    let mut pusher: Option<Pusher> = None;
-    let stop = macos::start(Box::new(move |samples, rate, channels| {
-        if pusher.is_none() {
-            if let Some(make) = make.take() {
-                pusher = Some(make(rate, channels));
+    use std::sync::{Arc, Mutex};
+    // The audio format is only known once the first buffer arrives, so the pusher is made then. Either route
+    // may be the one that ends up delivering, so both callbacks share the one maker.
+    let maker = Arc::new(Mutex::new(Some(make_pusher)));
+    let callback = || {
+        let maker = maker.clone();
+        let mut pusher: Option<Pusher> = None;
+        Box::new(move |samples: &[f32], rate: u32, channels: u16| {
+            if pusher.is_none() {
+                if let Some(make) = maker.lock().ok().and_then(|mut m| m.take()) {
+                    pusher = Some(make(rate, channels));
+                }
             }
+            if let Some(p) = pusher.as_mut() {
+                p.push_interleaved(samples);
+            }
+        }) as Box<dyn FnMut(&[f32], u32, u16) + Send>
+    };
+
+    if macos_tap::available() {
+        match macos_tap::start(callback()) {
+            Ok(stop) => return Ok(CaptureHandle::new(stop)),
+            // Not fatal: ScreenCaptureKit may still work (for example, the person allowed that permission).
+            Err(e) => log::warn!("system audio through a Core Audio tap failed, trying ScreenCaptureKit: {e}"),
         }
-        if let Some(p) = pusher.as_mut() {
-            p.push_interleaved(samples);
-        }
-    }))?;
+    }
+    let stop = macos::start(callback())?;
     Ok(CaptureHandle::new(stop))
 }
 

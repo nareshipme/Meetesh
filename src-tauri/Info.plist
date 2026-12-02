@@ -4,5 +4,7 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>Meetesh records your microphone during a meeting so it can transcribe it on this computer. Audio never leaves your device.</string>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>Meetesh records what this computer plays (the other people on a call) so it can transcribe them on this computer. Audio never leaves your device.</string>
 </dict>
 </plist>
