@@ -147,6 +147,7 @@ export default function App() {
             recording={recordingId === selected.id}
             modelReady={models.speechInstalled}
             speakersReady={models.speakersInstalled}
+            speakersAvailable={models.models.some((m) => m.role === "diarize")}
             assistReady={models.assistInstalled}
             assistLoad={models.assistLoad}
             notify={notify}
