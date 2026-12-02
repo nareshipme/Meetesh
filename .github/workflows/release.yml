@@ -75,7 +75,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          find_id() { gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name==\"$TAG\") | .id" | head -1; }
+          # A draft whose tag does not exist yet is listed as "untagged-...", so match its name too.
+          find_id() { gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name==\"$TAG\" or (.draft and .name==\"Meetesh $TAG\")) | .id" | head -1; }
           id=$(find_id)
           if [ -z "$id" ]; then
             # Create it through the API: that answers with the id at once. Looking it up in the list right
