@@ -3,8 +3,11 @@
 All notable changes to Meetesh. Dates are when a version was released. What has been tried by hand on real
 machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
-## Unreleased
+## 0.1.1 (2026-12-02)
 
+[Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.1)
+
+- The README explains how to open the unsigned macOS app without administrator rights.
 - Models can be downloaded when Hugging Face is blocked: a different download address, a proxy, the system's certificates, a connection test with plain-language reasons, and downloading the files by hand with a checksum check.
 
 ## 0.1.0 (2026-12-02, first release)
