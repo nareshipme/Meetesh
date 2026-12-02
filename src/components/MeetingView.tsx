@@ -23,6 +23,8 @@ interface Props {
   modelReady: boolean;
   /** The speaker model is downloaded. */
   speakersReady: boolean;
+  /** This computer can use the speaker model at all (not an Intel Mac). */
+  speakersAvailable: boolean;
   assistReady: boolean;
   assistLoad: ModelLoadEvent | undefined;
   notify: Notify;
@@ -251,7 +253,8 @@ function LiveView({ meeting, modelReady, assistReady, assistLoad, notify, onChan
 }
 
 /** After (or before) recording: tabs for the notes, the transcript and the goals. */
-function ReviewView({ meeting, modelReady, assistReady, notify, onChange, onOpenSettings, autoConsent, onConsentClosed, transcript, labelled, twoSided, hasAudio, audioKept }: Props & { transcript: TranscriptState; labelled: boolean; twoSided: boolean; hasAudio: boolean; audioKept: boolean }) {
+function ReviewView({ meeting, modelReady, assistReady, speakersReady, speakersAvailable, notify, onChange, onOpenSettings, autoConsent, onConsentClosed, transcript, labelled, twoSided, hasAudio, audioKept }: Props & { transcript: TranscriptState; labelled: boolean; twoSided: boolean; hasAudio: boolean; audioKept: boolean }) {
+  const { isActive } = useFeatures(); // a hook: it must run before any early return below
   const [tab, setTab] = useState<TabId>(meeting.summary ? "notes" : "transcript");
   const [writing, setWriting] = useState(false); // notes are being written
   const picked = useRef(false); // the user chose a tab themselves: stop switching for them
@@ -284,6 +287,10 @@ function ReviewView({ meeting, modelReady, assistReady, notify, onChange, onOpen
     );
   }
 
+  // Voices are only told apart if the speaker model was downloaded when the meeting finished; otherwise say so, rather
+  // than leave "You" and "Others" (or nothing) looking like the answer.
+  const speakersMissing = isActive("speaker_labels") && speakersAvailable && !speakersReady && transcript.segments.length > 0 && !hasSpeakers(transcript.segments);
+
   return (
     <div className="review">
       <Tabs
@@ -303,6 +310,15 @@ function ReviewView({ meeting, modelReady, assistReady, notify, onChange, onOpen
         {tab === "notes" && <SummaryPanel meeting={meeting} assistReady={assistReady} notify={notify} onChange={onChange} onOpenSettings={onOpenSettings} />}
         {tab === "transcript" && (
           <>
+            {speakersMissing && (
+              <p className="muted small speakers-note" role="note">
+                Different people are not told apart in this transcript because the speaker model is not downloaded (384 MB).{" "}
+                <button className="link-btn inline" onClick={onOpenSettings}>
+                  Open Settings
+                </button>{" "}
+                to download it; meetings you record afterwards get Speaker 1, Speaker 2, ... (the audio of this one is deleted once its transcript is ready, unless you keep it in Settings &gt; Audio).
+              </p>
+            )}
             {transcript.speakersProgress !== null && (
               <div className="row progress-row" role="status">
                 <progress value={transcript.speakersProgress} max={1} aria-label="Speakers progress" />
