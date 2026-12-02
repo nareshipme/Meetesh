@@ -5,6 +5,7 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- Speaker labels: when the speaker model is not downloaded, the transcript now says that different people are not told apart and why, with a link to Settings (it used to skip this silently, and the default audio rule then deleted the recording, so that meeting could never be labelled).
 - macOS: the installed app now carries the microphone entitlement. Without it the system refuses the microphone before showing any prompt, so Meetesh never appeared under System Settings > Privacy & Security > Microphone and always showed as blocked (the app run from source was unaffected).
 - A microphone that a profile on the computer restricts (a work or school Mac) is now shown as **Restricted by a profile**, with who to ask, instead of "Blocked" with a dead-end settings link.
 - Meetesh no longer starts recording (or listening) into a blocked or restricted microphone, which only ever captured silence; it says why instead.

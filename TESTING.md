@@ -237,6 +237,7 @@ Needs the speech model installed. Use a real microphone; a second person (or a v
 ## 6g. Speaker labels
 Needs the speech model and, for the real thing, two or three people talking (or a video call with several voices).
 - [ ] Settings > Models shows **Speaker labels** with a 384 MB download; download it (on an Intel Mac the block is not offered). Settings > Features lists **Tell the speakers apart**, on.
+- [ ] **Without the speaker model:** a finished meeting's Transcript tab says people are not told apart because the model is not downloaded, with **Open Settings**. Download it; a meeting recorded afterwards is labelled.
 - [ ] Record a call with the other participants included and two or more people on the other side. When the transcript is done, the Transcript tab shows "Telling the speakers apart…" for a few seconds, then lines say **Speaker 1 / Speaker 2** (each its own colour) for the other side and **You** for your own voice. Each line is by the right person (listen to a few); say how many are wrong.
 - [ ] Notes written afterwards use the speakers ("Speaker 2 asked ..."), and **Copy transcript** and **Export Markdown** carry the names.
 - [ ] Record only with the microphone in a room with two or three people: the lines say Speaker 1, 2, ... (there is no "You" there). Record alone: no labels at all, as before.
