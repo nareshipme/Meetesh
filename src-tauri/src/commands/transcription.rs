@@ -39,7 +39,7 @@ pub fn start_transcription(app: &AppHandle, meeting_id: i64) -> Result<()> {
     let st = app.state::<AppState>();
     let meeting = st.db.lock().unwrap().get_meeting(meeting_id)?;
     if meeting.audio_dir.is_empty() || meeting.duration_ms == 0 {
-        return Err(Error::Other("This meeting has no recording to transcribe".into()));
+        return Err(Error::Other("This meeting has no audio to transcribe: it is not kept after the transcript is ready (see Settings > Audio)".into()));
     }
     if meeting.status == "recording" {
         return Err(Error::Other("Stop the recording first".into()));
@@ -103,6 +103,7 @@ pub fn start_transcription(app: &AppHandle, meeting_id: i64) -> Result<()> {
             Ok(()) => {
                 emit(1.0, true, false, None);
                 maybe_auto_summarize(&app, meeting_id);
+                crate::commands::retention::transcript_complete(&app, meeting_id);
             }
             Err(Error::Cancelled) => emit(0.0, true, true, None),
             Err(e) => {

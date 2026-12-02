@@ -152,3 +152,22 @@ pub struct LivePointsEvent {
     /// An update is being written.
     pub updating: bool,
 }
+
+pub const LISTEN_STATE: &str = "listen-state";
+
+/// What listening is doing, for the bar at the top of the window.
+#[derive(Serialize, Clone, Default, PartialEq)]
+pub struct ListenState {
+    /// "off", "listening", "recording" (a meeting started by itself), or "paused".
+    pub mode: &'static str,
+    /// The meeting being recorded, when `mode` is "recording".
+    pub meeting_id: Option<i64>,
+    /// When a pause ends (unix seconds); none means until the person resumes.
+    pub paused_until: Option<i64>,
+    /// The other participants' audio is being watched too.
+    pub system: bool,
+    /// Why listening is off or stopped when it was not the person's doing (no microphone, no permission).
+    pub error: Option<String>,
+    /// How many meetings were thrown away today for holding next to no speech (so it is visible, not silent).
+    pub discarded: u32,
+}

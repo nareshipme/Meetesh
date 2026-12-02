@@ -7,7 +7,7 @@ use meetesh_core::audio::sinks::{LevelSink, WavSink};
 use meetesh_core::audio::{system_dir, wav, FrameSink, RecordingSession, TARGET_RATE};
 use meetesh_core::{Error, Meeting, Result, Source};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::capture;
 use crate::commands::transcription::start_transcription;
@@ -52,14 +52,35 @@ fn system_audio_support_for(st: &AppState) -> system_audio::SystemAudioSupport {
     system_audio::support()
 }
 
+/// Sound heard just before a meeting was noticed (kept in memory by the listener), put at the start of the
+/// recording so the first words are not lost.
+pub struct PreRoll {
+    pub mic: Vec<f32>,
+    pub system: Vec<f32>,
+}
+
 #[tauri::command]
 pub fn start_recording(
     app: AppHandle,
-    state: State<AppState>,
     meeting_id: i64,
     device: Option<String>,
     system_audio: Option<bool>,
 ) -> Result<StartedRecording> {
+    start_recording_with(&app, meeting_id, device, system_audio.unwrap_or(false), None, false)
+}
+
+/// Start recording a meeting. Used by the button and by the listener (`by_listener`), which also passes the
+/// sound from just before the start.
+pub fn start_recording_with(
+    app: &AppHandle,
+    meeting_id: i64,
+    device: Option<String>,
+    system_audio: bool,
+    preroll: Option<PreRoll>,
+    by_listener: bool,
+) -> Result<StartedRecording> {
+    let app = app.clone();
+    let state = app.state::<AppState>();
     let mut active = state.active.lock().unwrap();
     if active.is_some() {
         return Err(Error::Other("A recording is already in progress".into()));
@@ -90,6 +111,12 @@ pub fn start_recording(
     };
     let session = RecordingSession::start(sinks, 256);
     let factory = session.pusher_factory();
+    // The sound from before the start goes in first, so the recording begins where the speech did.
+    if let Some(p) = &preroll {
+        if !p.mic.is_empty() {
+            factory.make(TARGET_RATE, 1).push_interleaved(&p.mic);
+        }
+    }
 
     let capture = match capture::start_capture(device, move |rate, ch| factory.make(rate, ch)) {
         Ok(capture) => capture,
@@ -108,8 +135,8 @@ pub fn start_recording(
 
     let mut system_audio_error = None;
     let mut system = None;
-    if system_audio.unwrap_or(false) {
-        match start_system_track(&app, &state, &meeting, live.as_ref(), live_model, clock_start) {
+    if system_audio {
+        match start_system_track(&app, &state, &meeting, live.as_ref(), live_model, clock_start, preroll.as_ref().map(|p| p.system.as_slice())) {
             Ok(track) => system = Some(track),
             Err(e) => {
                 log::warn!("system audio not recorded for meeting {}: {e}", meeting.id);
@@ -126,7 +153,7 @@ pub fn start_recording(
     state.auto_hints.begin(&app, meeting.id, system.is_some());
     state.live_points.begin(&app, meeting.id);
     log::info!("recording started for meeting {} (system audio: {})", meeting.id, system.is_some());
-    *active = Some(ActiveRecording { meeting_id: meeting.id, session, capture, system, live });
+    *active = Some(ActiveRecording { meeting_id: meeting.id, session, capture, system, live, by_listener });
     Ok(StartedRecording { meeting, system_audio_error })
 }
 
@@ -139,6 +166,7 @@ fn start_system_track(
     live: Option<&Arc<Mutex<LiveSettle>>>,
     live_model: Option<String>,
     clock_start: Instant,
+    preroll: Option<&[f32]>,
 ) -> std::result::Result<SystemTrack, String> {
     let support = system_audio_support_for(state);
     if !support.available {
@@ -152,6 +180,9 @@ fn start_system_track(
     }
     let session = RecordingSession::start(sinks, 256);
     let factory = session.pusher_factory();
+    if let Some(p) = preroll.filter(|p| !p.is_empty()) {
+        factory.make(TARGET_RATE, 1).push_interleaved(p);
+    }
     match system_audio::start(move |rate, ch| factory.make(rate, ch).fill_gaps_from(clock_start)) {
         Ok(capture) => Ok(SystemTrack { session, capture }),
         Err(e) => {
@@ -163,7 +194,13 @@ fn start_system_track(
 }
 
 #[tauri::command]
-pub fn stop_recording(app: AppHandle, state: State<AppState>) -> Result<Meeting> {
+pub fn stop_recording(app: AppHandle) -> Result<Meeting> {
+    stop_recording_with(&app)
+}
+
+/// Stop the recording in progress (the button, or the listener when a meeting is over).
+pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
+    let state = app.state::<AppState>();
     let rec = state
         .active
         .lock()
@@ -203,12 +240,12 @@ pub fn stop_recording(app: AppHandle, state: State<AppState>) -> Result<Meeting>
         Some(outcome) => {
             let settled = outcome.lock().unwrap().recording_stopped();
             if let Some(report) = settled {
-                finish_live(&app, meeting.id, report);
+                finish_live(app, meeting.id, report);
             }
         }
         // No live transcript (model not installed at start): transcribe now if possible.
         None => {
-            if let Err(e) = start_transcription(&app, meeting.id) {
+            if let Err(e) = start_transcription(app, meeting.id) {
                 log::info!("not transcribing meeting {} automatically: {e}", meeting.id);
             }
         }
@@ -221,7 +258,7 @@ pub fn stop_recording(app: AppHandle, state: State<AppState>) -> Result<Meeting>
 pub fn export_audio(state: State<AppState>, id: i64) -> Result<String> {
     let m = state.db.lock().unwrap().get_meeting(id)?;
     if m.audio_dir.is_empty() {
-        return Err(Error::Other("This meeting has no recording".into()));
+        return Err(Error::Other("This meeting's audio is not kept (see Settings > Audio)".into()));
     }
     let dir = PathBuf::from(&m.audio_dir);
     let out = dir.join("meeting.wav");

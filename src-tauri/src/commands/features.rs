@@ -25,6 +25,7 @@ fn switch_on(st: &AppState, f: &Feature) -> bool {
         "auto_hints" => st.auto_hints.mode() != AutoHintMode::Off,
         "system_audio" => crate::commands::permissions::system_audio_allowed(st),
         "online_notes" => crate::commands::online::load_settings(st).enabled,
+        "listen_mode" => crate::listen::saved_enabled(st),
         id => match setting(st, &format!("feature.{id}")).as_deref() {
             Some("on") => true,
             Some("off") => false,
@@ -84,6 +85,10 @@ pub fn set_feature(app: AppHandle, state: State<AppState>, id: String, on: bool)
         }
         "system_audio" => {
             state.db.lock().unwrap().set_setting("perm.system_audio", if on { "on" } else { "off" })?;
+        }
+        "listen_mode" => {
+            // Only "off" gets here (turning on needs the confirmation in the listening bar).
+            crate::listen::turn_off(&app)?;
         }
         "online_notes" => {
             // Only "off" gets here (turning on is refused above): keep the provider and key, stop using them.

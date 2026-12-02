@@ -35,6 +35,8 @@ pub struct ActiveRecording {
     pub system: Option<SystemTrack>,
     /// Present when live transcription was running for this recording.
     pub live: Option<Arc<Mutex<LiveSettle>>>,
+    /// Started by the listener (not by the Record button).
+    pub by_listener: bool,
 }
 
 pub struct TranscriptionJob {
@@ -62,6 +64,8 @@ pub struct NotesQueue {
 }
 
 pub struct AppState {
+    /// Listening without start and stop (off unless the person turned it on).
+    pub listener: Arc<crate::listen::Listener>,
     /// The "what is being discussed" list while recording.
     pub live_points: Arc<crate::live_points::LivePoints>,
     /// Hints offered by themselves while recording (opt-in).
@@ -102,6 +106,8 @@ impl AppState {
         std::fs::create_dir_all(data_dir)?;
         let db = Db::open(data_dir.join("meetesh.db"))?;
         log::info!("database ready, schema v{}", db.schema_version()?);
+        // Meetings recorded before audio retention existed keep their audio; newer ones follow the rule.
+        meetesh_core::retention::init(&db)?;
         // A meeting still marked "recording" means the app died mid-recording: keep its audio.
         let recovered = db.recover_interrupted()?;
         if !recovered.is_empty() {
@@ -116,6 +122,7 @@ impl AppState {
             .filter_map(|r| db.get_setting(&selection_key(r)).ok().flatten().filter(|v| !v.is_empty()).map(|v| (r, v)))
             .collect::<HashMap<_, _>>();
         let state = AppState {
+            listener: Arc::new(crate::listen::Listener::new()),
             live_points: Arc::new(crate::live_points::LivePoints::new(crate::live_points::load_enabled(&db))),
             auto_hints: Arc::new(crate::auto_hints::AutoHints::new(auto_mode)),
             db: Mutex::new(db),

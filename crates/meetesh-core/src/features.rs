@@ -46,6 +46,16 @@ pub const FEATURES: &[Feature] = &[
         privacy: Some("Records everything this computer plays during a meeting. Tell the people on the call."),
     },
     Feature {
+        id: "listen_mode",
+        name: "Listen for meetings by itself",
+        description: "While the app is open, notice when people start talking and record the meeting without you pressing anything; stop after a long silence. Nothing is saved while nobody talks.",
+        group: Group::Recording,
+        default_on: false,
+        needs: &[],
+        setup: Some("Turn it on from the bar at the top of the window: it asks you to confirm what listening does."),
+        privacy: Some("The microphone stays open whenever the app is open and listening is on, so anyone talking nearby can be recorded."),
+    },
+    Feature {
         id: "live_hints",
         name: "Hints",
         description: "A Hint button (and shortcut) that writes a short suggestion from the last few minutes, using the on-device model.",
@@ -203,12 +213,15 @@ mod tests {
         }
         // anything with a privacy note that is on by default is local recording, not sending
         assert!(FEATURES.iter().filter(|f| f.privacy.is_some() && f.default_on).all(|f| f.id == "system_audio"));
+        // listening without start and stop is never on until the person confirms it
+        let l = get("listen_mode").unwrap();
+        assert!(!l.default_on && l.setup.is_some());
     }
 
     #[test]
     fn defaults_match_how_the_app_behaved_before_the_list_existed() {
         let d = describe(&stored(&[]));
-        for (id, on) in [("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
+        for (id, on) in [("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
             assert_eq!(state(&d, id).on, on, "{id}");
         }
         // everything that is on and has no dependency problem is working
@@ -242,6 +255,7 @@ mod tests {
         assert!(online.privacy.unwrap().contains("transcript"));
         // but a plain feature can
         assert!(state(&d, "auto_notes").can_turn_on);
+        assert!(!state(&d, "listen_mode").can_turn_on && state(&d, "listen_mode").setup.is_some());
     }
 
     #[test]

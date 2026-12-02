@@ -95,6 +95,8 @@ pub struct Inputs {
     pub screen_audio: OsState,
     /// Meetesh may record the other participants (a switch in Meetesh).
     pub system_audio_on: bool,
+    /// Listening for meetings by itself is on (turned on from the bar in the window).
+    pub listening_on: bool,
     /// Meetesh may use the network (a switch in Meetesh). Off means offline mode.
     pub network_on: bool,
     /// An API key for online notes is stored in the keychain.
@@ -166,6 +168,23 @@ pub fn list(i: &Inputs) -> Vec<Permission> {
         without: "Only your microphone is recorded, so everything is labelled as you.",
     };
 
+    let listening = Permission {
+        id: "listening",
+        name: "Listening for meetings",
+        feature: "Starting and stopping recordings by itself while the app is open",
+        need: Need::Optional,
+        status: if i.listening_on { Status::Granted } else { Status::Off },
+        detail: if i.listening_on {
+            "On. The microphone stays open while the app is open; nothing is kept while nobody talks. Turn it off under Settings > Features.".into()
+        } else {
+            "Off. You press Record for each meeting. Turn it on from the bar at the top of the window.".into()
+        },
+        can_request: false,
+        opens_settings: false,
+        switch: None,
+        without: "You start and stop each recording yourself.",
+    };
+
     let network = Permission {
         id: "network",
         name: "Internet access",
@@ -213,7 +232,7 @@ pub fn list(i: &Inputs) -> Vec<Permission> {
         without: "Nothing could be saved.",
     };
 
-    vec![microphone, system_audio, network, keychain, storage]
+    vec![microphone, system_audio, listening, network, keychain, storage]
 }
 
 #[cfg(test)]
@@ -226,6 +245,7 @@ mod tests {
             microphone: OsState::Granted,
             screen_audio: OsState::Granted,
             system_audio_on: true,
+            listening_on: false,
             network_on: true,
             has_key: false,
             data_dir: "/data".into(),
@@ -241,7 +261,17 @@ mod tests {
         let l = list(&base(Platform::Mac));
         let required: Vec<_> = l.iter().filter(|p| p.need == Need::Required).map(|p| p.id).collect();
         assert_eq!(required, ["microphone", "storage"]);
-        assert!(l.iter().filter(|p| p.need == Need::Optional).all(|p| matches!(p.id, "system_audio" | "network" | "keychain")));
+        assert!(l.iter().filter(|p| p.need == Need::Optional).all(|p| matches!(p.id, "system_audio" | "listening" | "network" | "keychain")));
+    }
+
+    #[test]
+    fn listening_has_no_switch_here_and_says_where_it_is_turned_on() {
+        let mut i = base(Platform::Windows);
+        let off = get(&i, "listening");
+        assert!(off.switch.is_none() && off.status == Status::Off && off.detail.contains("top of the window"));
+        i.listening_on = true;
+        let on = get(&i, "listening");
+        assert!(on.status == Status::Granted && on.detail.contains("nothing is kept while nobody talks"));
     }
 
     #[test]

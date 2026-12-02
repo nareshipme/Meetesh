@@ -201,6 +201,24 @@ progress { flex: 1; min-width: 100px; max-width: 320px; height: 8px; accent-colo
 .loading-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 40%); align-items: center; gap: 12px; font-size: 13px; }
 .loading-line progress { max-width: none; width: 100%; }
 
+/* Audio retention */
+.retention { display: flex; flex-direction: column; gap: 10px; }
+.retention-choice { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.retention-choice input { margin-top: 4px; }
+.retention-note { display: block; }
+
+/* Listening bar */
+.listen-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: -6px 0 14px; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); font-size: 13px; }
+.listen-bar .dot { margin-top: 0; }
+.listen-recording { border-color: var(--danger); }
+.listen-actions { margin-left: auto; display: flex; gap: 8px; }
+.listen-off span:first-child { flex: 1 1 240px; }
+.btn-small { min-height: 28px; padding: 2px 10px; font-size: 12px; }
+.listen-pause { position: relative; }
+.listen-menu { position: absolute; right: 0; top: 100%; z-index: 20; margin-top: 4px; min-width: 200px; display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+.listen-menu button { font: inherit; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: none; color: var(--fg); cursor: pointer; }
+.listen-menu button:hover { background: var(--panel); }
+.listen-points { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.5; }
 .link-btn { font: inherit; font-size: 12px; background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; text-align: center; text-decoration: underline; }
 .link-btn:hover { color: var(--fg); }
 

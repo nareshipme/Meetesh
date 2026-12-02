@@ -158,6 +158,20 @@ export interface Permission {
   without: string;
 }
 
+/** What listening is doing: off, watching for a meeting, recording one by itself, or paused. */
+export interface ListenState {
+  mode: "off" | "listening" | "recording" | "paused";
+  meeting_id: number | null;
+  /** Unix seconds when a pause ends; null means until resumed. */
+  paused_until: number | null;
+  /** The other participants' audio is watched too. */
+  system: boolean;
+  /** Why listening is off when that was not the person's doing. */
+  error: string | null;
+  /** Meetings thrown away for holding next to no speech. */
+  discarded: number;
+}
+
 export type FeatureGroup = "recording" | "hints" | "notes" | "privacy";
 
 /** A switchable feature: the switch, and whether it is actually working. */
@@ -343,6 +357,13 @@ export const api = {
   modelsFolder: () => invoke<string>("models_folder"),
   openModelsFolder: () => invoke<void>("open_models_folder"),
   verifyModelFiles: (id: string) => invoke<string[]>("verify_model_files", { id }),
+  getAudioRetention: () => invoke<string>("get_audio_retention"),
+  setAudioRetention: (policy: string) => invoke<string>("set_audio_retention", { policy }),
+  getListenState: () => invoke<ListenState>("get_listen_state"),
+  setListening: (enabled: boolean, consent: boolean, device?: string) => invoke<void>("set_listening", { enabled, consent, device: device ?? null }),
+  pauseListening: (minutes: number | null) => invoke<void>("pause_listening", { minutes }),
+  resumeListening: () => invoke<void>("resume_listening"),
+  onListenState: (cb: (e: ListenState) => void) => listen<ListenState>("listen-state", (e) => cb(e.payload)),
   listFeatures: () => invoke<Feature[]>("list_features"),
   setFeature: (id: string, on: boolean) => invoke<Feature[]>("set_feature", { id, on }),
   listPermissions: () => invoke<Permission[]>("list_permissions"),
