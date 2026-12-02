@@ -85,6 +85,10 @@ pub fn start_recording_with(
     if active.is_some() {
         return Err(Error::Other("A recording is already in progress".into()));
     }
+    // A blocked microphone records silence without any error, so say so now rather than leave an empty meeting.
+    if let Some(why) = meetesh_core::permissions::microphone_block(crate::os_permissions::platform(), crate::os_permissions::microphone()) {
+        return Err(Error::Other(why));
+    }
     let meeting = state.db.lock().unwrap().begin_recording(meeting_id, &state.recordings_root)?;
     // Notes for an earlier meeting are not cancelled: on a processor-bound machine they pause until
     // this recording is over, then carry on (see `ModelGate`).

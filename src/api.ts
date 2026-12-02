@@ -153,7 +153,7 @@ export interface OnlineStatus extends OnlineSettings {
   presets: OnlinePreset[];
 }
 
-export type PermissionStatus = "granted" | "denied" | "not_granted" | "off" | "unknown" | "not_needed" | "unsupported";
+export type PermissionStatus = "granted" | "denied" | "restricted" | "not_granted" | "off" | "unknown" | "not_needed" | "unsupported";
 
 /** One row of the permissions list (the wording comes from the core, so it is the same everywhere). */
 export interface Permission {

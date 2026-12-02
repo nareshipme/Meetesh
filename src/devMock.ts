@@ -138,14 +138,14 @@ export function installMock(variant: string) {
       return { id: f.id, name: f.name, description: f.description, group: f.group, on, active: on && !blocker, blocked_by: on && blocker ? FEATS.find((x) => x.id === blocker)!.name : null, can_turn_on: !f.setup && !blocker, setup: f.setup ?? null, privacy: f.privacy ?? null };
     });
   // Permissions, like a Mac: the microphone can be asked for, screen and system audio too.
-  const perm = { mic: variant === "permdenied" ? "denied" : variant === "permask" || variant === "fresh" ? "not_asked" : "granted", screen: "not_granted", systemAudioOn: true, networkOn: true };
+  const perm = { mic: variant === "permdenied" ? "denied" : variant === "permrestricted" ? "restricted" : variant === "permask" || variant === "fresh" ? "not_asked" : "granted", screen: "not_granted", systemAudioOn: true, networkOn: true };
   const permissionList = () => {
     const micOk = perm.mic === "granted";
     return [
       { id: "microphone", name: "Microphone", feature: "Recording your voice and live transcription", need: "required",
-        status: micOk ? "granted" : perm.mic === "denied" ? "denied" : "not_granted",
-        detail: micOk ? "Allowed." : perm.mic === "denied" ? "Blocked. Allow Meetesh under System Settings > Privacy & Security > Microphone." : "Not allowed yet. Meetesh asks the first time you record, or you can allow it now.",
-        can_request: perm.mic === "not_asked", opens_settings: true, switch: null,
+        status: micOk ? "granted" : perm.mic === "denied" ? "denied" : perm.mic === "restricted" ? "restricted" : "not_granted",
+        detail: micOk ? "Allowed." : perm.mic === "restricted" ? "Restricted by a profile on this computer (your organization or parental controls). Meetesh cannot ask for it and System Settings has no switch for it: ask whoever manages this computer to allow Meetesh to use the microphone." : perm.mic === "denied" ? "Blocked. Allow Meetesh under System Settings > Privacy & Security > Microphone." : "Not allowed yet. Meetesh asks the first time you record, or you can allow it now.",
+        can_request: perm.mic === "not_asked", opens_settings: perm.mic !== "restricted", switch: null,
         without: "Nothing can be recorded. Meetings you already have are still readable." },
       { id: "system_audio", name: "Other participants' audio", feature: "Hearing the other side of a call, so the transcript can say You and Others", need: "optional",
         status: !perm.systemAudioOn ? "off" : perm.screen === "granted" ? "granted" : "not_granted",
@@ -389,6 +389,8 @@ export function installMock(variant: string) {
         case "active_recording":
           return recordingId;
         case "start_recording":
+          if (perm.mic === "restricted") throw "The microphone is restricted by a profile on this computer (your organization or parental controls), so nothing would be recorded. Ask whoever manages this computer to allow Meetesh to use the microphone.";
+          if (perm.mic === "denied") throw "The microphone is blocked, so nothing would be recorded. Allow Meetesh under System Settings > Privacy & Security > Microphone, then try again (Settings > Permissions opens it).";
           if (a.systemAudio && variant === "sysfail") {
             startRecordingSim(a.meetingId, false);
             return { meeting: find(a.meetingId), system_audio_error: "Could not capture system audio: permission denied." };

@@ -4,6 +4,7 @@ import { usePermissions } from "../hooks/usePermissions";
 const STATUS: Record<PermissionStatus, { label: string; tone: "ok" | "warn" | "bad" | "muted" }> = {
   granted: { label: "Allowed", tone: "ok" },
   denied: { label: "Blocked", tone: "bad" },
+  restricted: { label: "Restricted by a profile", tone: "bad" },
   not_granted: { label: "Not allowed yet", tone: "warn" },
   off: { label: "Off in Meetesh", tone: "muted" },
   unknown: { label: "Cannot be checked", tone: "muted" },

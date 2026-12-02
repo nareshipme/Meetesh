@@ -272,6 +272,7 @@ Needs the speech model and, for the real thing, two or three people talking (or 
 - [ ] Untick "Allow Meetesh to record the other participants": the recording dialog no longer offers it, and a recording has only the You track. Tick it again: it returns.
 - [ ] Untick "Allow Meetesh to use the internet": a model download says offline mode is on and does not start; online notes and the Test button refuse with the same message; recording, transcripts and hints keep working. Tick it again: downloads work.
 - [ ] Save an online notes key: the Keychain row says it is stored and offers **Remove the stored key**; removing turns online notes off.
+- [ ] **Managed Mac** (a work profile controls privacy settings): if the microphone row says **Restricted by a profile**, there is no Allow or settings button, and **New recording** refuses with a message about the profile (no empty meeting appears). Ask the administrator to allow Meetesh, then it works.
 - [ ] Start a recording with the microphone blocked: the message says Settings > Permissions shows how to allow it, and no empty meeting is left behind.
 
 ## 6a. Online meeting notes (optional)

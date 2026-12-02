@@ -30,6 +30,8 @@ pub enum Platform {
 pub enum OsState {
     Granted,
     Denied,
+    /// A profile or parental control decides, not the person: there is no switch to turn on, and no prompt.
+    Restricted,
     /// The user has not been asked yet.
     NotAsked,
     /// Not granted: either never asked or refused (macOS does not say which for screen recording).
@@ -46,6 +48,8 @@ pub enum Status {
     Granted,
     /// Blocked by the system.
     Denied,
+    /// Decided by a profile (an organization, parental controls): the person cannot change it in System Settings.
+    Restricted,
     /// Not allowed yet.
     NotGranted,
     /// Turned off inside Meetesh.
@@ -109,8 +113,22 @@ fn os_status(s: OsState) -> Status {
     match s {
         OsState::Granted => Status::Granted,
         OsState::Denied => Status::Denied,
+        OsState::Restricted => Status::Restricted,
         OsState::NotAsked | OsState::NotGranted => Status::NotGranted,
         OsState::Unknown => Status::Unknown,
+    }
+}
+
+/// Why recording must not start: the system blocks the microphone, so everything recorded would be silence
+/// (macOS and Windows hand a blocked app zeros rather than an error). Nothing when it may go ahead, including
+/// when the person has not been asked yet (the system asks).
+pub fn microphone_block(platform: Platform, state: OsState) -> Option<String> {
+    match (state, platform) {
+        (OsState::Restricted, _) => Some("The microphone is restricted by a profile on this computer (your organization or parental controls), so nothing would be recorded. Ask whoever manages this computer to allow Meetesh to use the microphone.".into()),
+        (OsState::Denied, Platform::Mac) => Some("The microphone is blocked, so nothing would be recorded. Allow Meetesh under System Settings > Privacy & Security > Microphone, then try again (Settings > Permissions opens it).".into()),
+        (OsState::Denied, Platform::Windows) => Some("The microphone is blocked, so nothing would be recorded. Turn on microphone access under Settings > Privacy & security > Microphone, then try again (Settings > Permissions opens it).".into()),
+        (OsState::Denied, _) => Some("The microphone is blocked by the system, so nothing would be recorded.".into()),
+        _ => None,
     }
 }
 
@@ -126,6 +144,7 @@ pub fn list(i: &Inputs) -> Vec<Permission> {
         status: os_status(i.microphone),
         detail: match (i.microphone, i.platform) {
             (OsState::Granted, _) => "Allowed.".into(),
+            (OsState::Restricted, _) => "Restricted by a profile on this computer (your organization or parental controls). Meetesh cannot ask for it and System Settings has no switch for it: ask whoever manages this computer to allow Meetesh to use the microphone.".into(),
             (OsState::Denied, Platform::Mac) => "Blocked. Allow Meetesh under System Settings > Privacy & Security > Microphone.".into(),
             (OsState::Denied, Platform::Windows) => "Blocked. Turn on microphone access under Settings > Privacy & security > Microphone.".into(),
             (OsState::Denied, _) => "Blocked by the system.".into(),
@@ -133,7 +152,7 @@ pub fn list(i: &Inputs) -> Vec<Permission> {
             (OsState::Unknown, _) => "This system does not say. Meetesh will tell you if recording is blocked.".into(),
         },
         can_request: mac && matches!(i.microphone, OsState::NotAsked | OsState::NotGranted),
-        opens_settings: mac || win,
+        opens_settings: (mac || win) && i.microphone != OsState::Restricted,
         switch: None,
         without: "Nothing can be recorded. Meetings you already have are still readable.",
     };
@@ -272,6 +291,26 @@ mod tests {
         i.listening_on = true;
         let on = get(&i, "listening");
         assert!(on.status == Status::Granted && on.detail.contains("nothing is kept while nobody talks"));
+    }
+
+    #[test]
+    fn a_microphone_restricted_by_a_profile_says_so_and_offers_no_dead_end() {
+        let mut i = base(Platform::Mac);
+        i.microphone = OsState::Restricted;
+        let m = get(&i, "microphone");
+        assert_eq!(m.status, Status::Restricted);
+        assert!(m.detail.contains("profile") && m.detail.contains("whoever manages"));
+        assert!(!m.can_request && !m.opens_settings, "neither a prompt nor a settings page can fix it");
+    }
+
+    #[test]
+    fn recording_is_refused_into_a_blocked_microphone_but_not_before_the_first_prompt() {
+        assert!(microphone_block(Platform::Mac, OsState::Restricted).unwrap().contains("profile"));
+        assert!(microphone_block(Platform::Mac, OsState::Denied).unwrap().contains("Privacy & Security > Microphone"));
+        assert!(microphone_block(Platform::Windows, OsState::Denied).unwrap().contains("Settings > Privacy & security"));
+        for ok in [OsState::Granted, OsState::NotAsked, OsState::NotGranted, OsState::Unknown] {
+            assert!(microphone_block(Platform::Mac, ok).is_none(), "{ok:?}");
+        }
     }
 
     #[test]
