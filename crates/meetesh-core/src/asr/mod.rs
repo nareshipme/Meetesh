@@ -56,11 +56,14 @@ pub struct TranscriptSegment {
     /// not known: "You" or "Others" is shown instead.
     #[serde(default)]
     pub speaker: Option<u8>,
+    /// The name the person gave that speaker in this meeting, if any.
+    #[serde(default)]
+    pub speaker_name: Option<String>,
 }
 
 impl TranscriptSegment {
     pub fn new(start_ms: i64, end_ms: i64, text: impl Into<String>) -> Self {
-        TranscriptSegment { start_ms, end_ms, text: text.into(), source: Source::Mic, speaker: None }
+        TranscriptSegment { start_ms, end_ms, text: text.into(), source: Source::Mic, speaker: None, speaker_name: None }
     }
 
     pub fn from_source(mut self, source: Source) -> Self {

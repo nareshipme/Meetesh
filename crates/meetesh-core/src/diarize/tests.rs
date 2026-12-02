@@ -87,6 +87,11 @@ fn names_shown_for_lines() {
     assert_eq!(who(&s, true).as_deref(), Some("Speaker 2"));
     assert_eq!(who(&s, false).as_deref(), Some("Speaker 2"));
     assert_eq!(who(&line(0, 1, Source::Mic), true).as_deref(), Some("You"));
+    // a name the person gave wins, and a blank one does not
+    s.speaker_name = Some("Priya".into());
+    assert_eq!(who(&s, true).as_deref(), Some("Priya"));
+    s.speaker_name = Some("  ".into());
+    assert_eq!(who(&s, true).as_deref(), Some("Speaker 2"));
 }
 
 /// A fake model: speaker 0 for the first 10 s piece, speaker 1 for the next one, and so on.

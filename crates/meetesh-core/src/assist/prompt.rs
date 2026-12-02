@@ -45,7 +45,7 @@ impl Default for Budget {
 /// Used when lines say who spoke (the other participants were recorded too, or speaker labels were worked out).
 pub(crate) const SPEAKER_NOTE: &str = "Lines starting with \"You:\" are the user; lines starting with \"Others:\" are the other \
 participants on the call (not told apart); lines starting with \"Speaker 1:\", \"Speaker 2:\" and so on are individual \
-people told apart by their voice (the numbers are not names). The transcript may contain recognition mistakes.";
+people told apart by their voice (a number is not a name; a line may start with a name the user gave). The transcript may contain recognition mistakes.";
 
 /// True if lines should be labelled: both sides of a call were recorded, or speakers were told apart.
 pub(crate) fn has_others(segments: &[TranscriptSegment]) -> bool {

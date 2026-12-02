@@ -154,6 +154,8 @@ progress { flex: 1; min-width: 100px; max-width: 320px; height: 8px; accent-colo
 .who-others { color: var(--warn); }
 .who-s0 { color: var(--spk0); } .who-s1 { color: var(--spk1); } .who-s2 { color: var(--spk2); } .who-s3 { color: var(--spk3); }
 .who-s4 { color: var(--spk4); } .who-s5 { color: var(--spk5); } .who-s6 { color: var(--spk6); } .who-s7 { color: var(--spk7); }
+.who-button { font: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; background: none; border: 0; padding: 0; cursor: pointer; border-bottom: 1px dotted currentColor; }
+.who-input { font: inherit; font-size: 13px; width: 11em; max-width: 60%; margin-right: 8px; padding: 1px 6px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); color: var(--fg); }
 .speakers-note { margin: 0 0 8px; font-size: 13px; }
 .empty { padding: 18px 0; }
 .model-note { margin-top: 6px; }

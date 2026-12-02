@@ -2,10 +2,13 @@ import type { TranscriptSegment } from "../api";
 
 /** The name shown for a line: "You" / "Others" when both sides of a call were recorded, "Speaker N" once speakers are told apart. */
 export function who(s: TranscriptSegment, twoSided: boolean): string | null {
-  if (s.speaker !== undefined && s.speaker !== null) return `Speaker ${s.speaker + 1}`;
+  if (s.speaker !== undefined && s.speaker !== null) return s.speaker_name?.trim() || `Speaker ${s.speaker + 1}`;
   if (!twoSided) return null;
   return s.source === "system" ? "Others" : "You";
 }
+
+/** The longest name a speaker can be given (the same limit as in the database). */
+export const MAX_SPEAKER_NAME = 60;
 
 /** The colour class of a name in the transcript. */
 export function whoClass(s: TranscriptSegment): string {

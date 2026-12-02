@@ -104,6 +104,7 @@ pub fn run() {
             downloads::open_models_folder,
             downloads::verify_model_files,
             speakers::label_speakers,
+            speakers::rename_speaker,
             retention::get_audio_retention,
             retention::set_audio_retention,
             listen_commands::get_listen_state,

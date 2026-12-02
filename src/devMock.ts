@@ -648,6 +648,13 @@ export function installMock(variant: string) {
         case "retry_model_load":
           startLoad(a.id);
           return null;
+        case "rename_speaker": {
+          const name = String(a.name).split(/\s+/).filter(Boolean).join(" ");
+          if (name.length > 60) throw "A name can be at most 60 characters";
+          if (a.speaker >= 8) throw "There is no such speaker";
+          transcripts.set(a.id, (transcripts.get(a.id) ?? []).map((s: any) => (s.speaker === a.speaker ? { ...s, speaker_name: name || null } : s)));
+          return null;
+        }
         case "label_speakers": {
           if (!isInstalled("sortformer-v3")) throw "Download the speaker model first (Settings > Models)";
           const segs = transcripts.get(a.id) ?? [];

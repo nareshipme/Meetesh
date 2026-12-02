@@ -66,6 +66,19 @@ export function useTranscript(meeting: Meeting, notify: Notify, onChange: () => 
     }
   }, [meeting.id, notify]);
 
+  const renameSpeaker = useCallback(
+    async (speaker: number, name: string) => {
+      try {
+        await api.renameSpeaker(meeting.id, speaker, name);
+        load();
+        onChange();
+      } catch (e) {
+        notify("error", errorText(e));
+      }
+    },
+    [meeting.id, load, notify, onChange],
+  );
+
   const labelSpeakers = useCallback(async () => {
     try {
       setSpeakersProgress(0);
@@ -76,5 +89,5 @@ export function useTranscript(meeting: Meeting, notify: Notify, onChange: () => 
     }
   }, [meeting.id, notify]);
 
-  return { segments, progress, run, transcribing: progress !== null, speakersProgress, labelSpeakers };
+  return { segments, progress, run, transcribing: progress !== null, speakersProgress, labelSpeakers, renameSpeaker };
 }
