@@ -5,6 +5,7 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- Hints: in the narrow live-assist column the hint text could shrink to a sliver, one word per line, beside the "during a pause" chip, the timing and the close button (seen in the Mac app). The text now takes the whole width of the card and those three sit on a row beneath it.
 - New recordings: after the system refuses to let Meetesh hear the other participants, the "Also record the other participants" box starts unticked (with the reason and "tick to ask again") instead of asking macOS at every recording. Listening and recording share this memory for the session.
 - Listening: when the system does not allow hearing the other participants, listening carries on with the microphone alone, says so in the bar, and does not ask again until you switch listening off and on (pausing, resuming and meetings used to make macOS ask every time).
 - Quitting: the app now lets go of its models before it exits. On a Mac with the GPU model loaded, the exit could abort and macOS showed "Meetesh quit unexpectedly" every time (the cause is a likely one, not yet confirmed from a crash report).
