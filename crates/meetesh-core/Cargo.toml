@@ -20,7 +20,9 @@ minijinja-contrib = { version = "2", optional = true, features = ["pycompat"] }
 # Forwards llama.cpp's own log messages (it only speaks `tracing`) into the app log.
 tracing-core = { version = "0.1", optional = true }
 log = { version = "0.4", optional = true }
-ureq = "2"
+# native-certs: trust the certificates of the operating system (a company network that inspects encrypted
+# traffic installs its own certificate there), not only the built-in list.
+ureq = { version = "2", features = ["native-certs"] }
 sha2 = "0.11.1"
 serde_json = "1.0.154"
 

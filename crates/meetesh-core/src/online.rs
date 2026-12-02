@@ -161,7 +161,7 @@ pub fn check_base_url(url: &str) -> Result<()> {
 }
 
 /// The address points at this computer (a local server such as Ollama).
-fn is_local(url: &str) -> bool {
+pub(crate) fn is_local(url: &str) -> bool {
     let rest = url.strip_prefix("http://").or_else(|| url.strip_prefix("https://")).unwrap_or(url);
     let authority = rest.split('/').next().unwrap_or("");
     let host = match authority.strip_prefix('[') {

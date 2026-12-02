@@ -4,6 +4,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::RwLock;
 
 use sha2::{Digest, Sha256};
 
@@ -12,7 +13,76 @@ use crate::{Error, Result};
 
 pub struct ModelStore {
     dir: PathBuf,
+    /// How requests are made; changed at run time when the person sets a proxy or a mirror.
+    net: RwLock<Net>,
+}
+
+struct Net {
     agent: ureq::Agent,
+    /// Replaces `https://huggingface.co` in model addresses ("" = download from Hugging Face itself).
+    mirror: String,
+}
+
+/// Where the models come from by default.
+const HUGGING_FACE: &str = "https://huggingface.co";
+
+/// Why a request failed, in terms a person can act on. Kept apart from `ureq`'s types so the wording is tested.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failure {
+    /// The name could not be looked up: blocked, or offline.
+    Dns,
+    /// Could not connect.
+    Connect,
+    /// A security certificate was refused (a network that inspects encrypted traffic).
+    Certificate,
+    /// The proxy could not be used.
+    Proxy,
+    ProxyLogin,
+    /// The server answered with this status.
+    Status(u16),
+    Other(String),
+}
+
+/// The words for a failure. `host` is where the request went.
+pub fn explain(f: &Failure, host: &str) -> String {
+    match f {
+        Failure::Dns => format!("Could not find {host}. It is probably blocked by your network, or you are offline."),
+        Failure::Connect => format!("Could not connect to {host}. It may be blocked by your network (a firewall, VPN or proxy), or you are offline."),
+        Failure::Certificate => format!("The security certificate of {host} was refused. This happens on networks that inspect encrypted traffic: the company certificate has to be installed in the system, or use a download address your network allows."),
+        Failure::Proxy => "The proxy could not be used. Check the proxy address in the download settings.".to_string(),
+        Failure::ProxyLogin => "The proxy wants a login that was not given. Put it in the proxy address (http://user:password@host:port) or ask your IT team.".to_string(),
+        Failure::Status(401 | 403) => format!("{host} refused the download (HTTP 403). A firewall or proxy on your network may be blocking it."),
+        Failure::Status(407) => "The proxy wants a login (HTTP 407). Put it in the proxy address (http://user:password@host:port) or ask your IT team.".to_string(),
+        Failure::Status(404) => format!("The file was not found on {host} (HTTP 404). A mirror may not have it, or the model moved: check for a newer Meetesh."),
+        Failure::Status(429) => format!("{host} says there were too many requests (HTTP 429). Try again in a few minutes."),
+        Failure::Status(c) if *c >= 500 => format!("{host} had an error on its side (HTTP {c}). Try again later."),
+        Failure::Status(c) => format!("{host} answered with an unexpected status (HTTP {c})."),
+        Failure::Other(m) => format!("The download failed: {m}"),
+    }
+}
+
+fn failure_of(e: &ureq::Error) -> Failure {
+    match e {
+        ureq::Error::Status(code, _) => Failure::Status(*code),
+        ureq::Error::Transport(t) => {
+            let text = t.to_string().to_lowercase();
+            if text.contains("certificate") || text.contains("unknownissuer") || text.contains("self signed") || text.contains("self-signed") {
+                return Failure::Certificate;
+            }
+            match t.kind() {
+                ureq::ErrorKind::Dns => Failure::Dns,
+                ureq::ErrorKind::ConnectionFailed => Failure::Connect,
+                ureq::ErrorKind::InvalidProxyUrl | ureq::ErrorKind::ProxyConnect => Failure::Proxy,
+                ureq::ErrorKind::ProxyUnauthorized => Failure::ProxyLogin,
+                _ => Failure::Other(t.message().unwrap_or("unknown error").to_string()),
+            }
+        }
+    }
+}
+
+/// The host part of an address, for messages.
+fn host_of(url: &str) -> &str {
+    url.split("://").nth(1).unwrap_or(url).split('/').next().unwrap_or(url)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -42,6 +112,22 @@ fn hash_file_into(hasher: &mut Sha256, path: &Path, cancel: &AtomicBool) -> Resu
     }
 }
 
+/// One file of a model, as shown to a person who downloads it by hand.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ManualFile {
+    /// Where to put it, relative to the models folder.
+    pub name: String,
+    pub url: String,
+    pub size_bytes: u64,
+    pub sha256: String,
+}
+
+fn sha256_file_cancellable(path: &Path, cancel: &AtomicBool) -> Result<String> {
+    let mut h = Sha256::new();
+    hash_file_into(&mut h, path, cancel)?;
+    Ok(hex(&h.finalize()))
+}
+
 pub fn sha256_file(path: &Path) -> Result<String> {
     let mut h = Sha256::new();
     hash_file_into(&mut h, path, &AtomicBool::new(false))?;
@@ -52,12 +138,94 @@ impl ModelStore {
     pub fn new(dir: impl Into<PathBuf>) -> Self {
         // Honour HTTPS_PROXY / HTTP_PROXY, since many corporate networks require it.
         let agent = ureq::AgentBuilder::new().try_proxy_from_env(true).build();
-        ModelStore { dir: dir.into(), agent }
+        ModelStore { dir: dir.into(), net: RwLock::new(Net { agent, mirror: String::new() }) }
     }
 
     /// Use a specific HTTP agent (custom proxy or certificates, or no proxy in tests).
     pub fn with_agent(dir: impl Into<PathBuf>, agent: ureq::Agent) -> Self {
-        ModelStore { dir: dir.into(), agent }
+        ModelStore { dir: dir.into(), net: RwLock::new(Net { agent, mirror: String::new() }) }
+    }
+
+    /// Set how models are fetched: through `proxy` (empty: the system's HTTPS_PROXY, if any) and from
+    /// `mirror` instead of Hugging Face (empty: Hugging Face). A mirror is safe to use whoever runs it,
+    /// because every file is checked against the checksum in the manifest.
+    pub fn set_network(&self, proxy: &str, mirror: &str) -> Result<()> {
+        let proxy = proxy.trim();
+        let mirror = mirror.trim().trim_end_matches('/');
+        if !mirror.is_empty() {
+            crate::online::check_base_url(mirror).map_err(|_| Error::Other("The download address must start with https:// (or be http://localhost for a server on this computer)".into()))?;
+        }
+        let mut b = ureq::AgentBuilder::new();
+        if proxy.is_empty() {
+            // A mirror on this computer is never reached through a proxy.
+            b = b.try_proxy_from_env(mirror.is_empty() || !crate::online::is_local(mirror));
+        } else {
+            let bad = || Error::Other("That proxy address is not valid. Use http://host:port".into());
+            // scheme://[user:password@]host:port, or just host:port
+            let rest = proxy.split_once("://").map_or(Some(proxy), |(scheme, r)| matches!(scheme, "http" | "https" | "socks5").then_some(r)).ok_or_else(bad)?;
+            let host_port = rest.rsplit('@').next().unwrap_or(rest);
+            let valid = !proxy.chars().any(char::is_whitespace)
+                && host_port.rsplit_once(':').is_some_and(|(h, port)| !h.is_empty() && port.parse::<u16>().is_ok());
+            if !valid {
+                return Err(bad());
+            }
+            b = b.proxy(ureq::Proxy::new(proxy).map_err(|_| bad())?);
+        }
+        *self.net.write().unwrap() = Net { agent: b.build(), mirror: mirror.to_string() };
+        Ok(())
+    }
+
+    /// The address a file is really fetched from: the mirror's, if one is set.
+    pub fn effective_url(&self, url: &str) -> String {
+        let net = self.net.read().unwrap();
+        match url.strip_prefix(HUGGING_FACE) {
+            Some(rest) if !net.mirror.is_empty() => format!("{}{rest}", net.mirror),
+            _ => url.to_string(),
+        }
+    }
+
+    fn agent(&self) -> ureq::Agent {
+        self.net.read().unwrap().agent.clone()
+    }
+
+    /// Can the download address be reached? Asks for one byte of the smallest file of the model. Says why
+    /// not in words a person can act on.
+    pub fn check_connection(&self, e: &ModelEntry) -> Result<String> {
+        let f = files(e).min_by_key(|f| f.size_bytes).ok_or_else(|| Error::Other("This model has no files".into()))?;
+        let url = self.effective_url(f.url);
+        let host = host_of(&url).to_string();
+        match self.agent().get(&url).set("Range", "bytes=0-0").call() {
+            Ok(_) => Ok(format!("{host} can be reached. Downloads should work.")),
+            Err(err) => Err(Error::Other(explain(&failure_of(&err), &host))),
+        }
+    }
+
+    /// Check the files of a model that is on disk against their checksums (for files put there by hand).
+    /// Returns the names of the files that are missing or do not match; empty means all is well.
+    pub fn verify_files(&self, e: &ModelEntry, cancel: &AtomicBool) -> Result<Vec<String>> {
+        let mut bad = vec![];
+        for f in files(e) {
+            let p = self.file_path(&f);
+            if !p.exists() {
+                bad.push(format!("{} is missing", f.file_name));
+            } else if fs::metadata(&p)?.len() != f.size_bytes {
+                bad.push(format!("{} has the wrong size", f.file_name));
+            } else if !sha256_file_cancellable(&p, cancel)?.eq_ignore_ascii_case(f.sha256) {
+                bad.push(format!("{} is not the expected file (checksum differs)", f.file_name));
+            }
+        }
+        Ok(bad)
+    }
+
+    /// What has to be downloaded for a model, for people who fetch the files themselves: the name to give
+    /// each file (relative to the models folder), where it comes from, its size and checksum.
+    pub fn manual_files(&self, e: &ModelEntry) -> Vec<ManualFile> {
+        files(e).map(|f| ManualFile { name: f.file_name.to_string(), url: f.url.to_string(), size_bytes: f.size_bytes, sha256: f.sha256.to_string() }).collect()
+    }
+
+    /// The models folder.
+    pub fn dir(&self) -> &Path {
+        &self.dir
     }
 
     /// The main file of a model (what loaders are pointed at).
@@ -186,7 +354,8 @@ impl ModelStore {
         }
 
         if have < f.size_bytes {
-            let mut req = self.agent.get(f.url);
+            let url = self.effective_url(f.url);
+            let mut req = self.agent().get(&url);
             if have > 0 {
                 req = req.set("Range", &format!("bytes={have}-"));
             }
@@ -197,7 +366,7 @@ impl ModelStore {
                     let _ = fs::remove_file(&part);
                     return self.download_file(id, f, before, total, on_progress, cancel);
                 }
-                Err(err) => return Err(Error::Other(format!("download failed: {err}"))),
+                Err(err) => return Err(Error::Other(explain(&failure_of(&err), host_of(&url)))),
             };
             // 206: server honoured the range, append. 200: it sent everything, restart.
             let resumed = resp.status() == 206;
@@ -556,5 +725,108 @@ mod tests {
         assert!(err.to_string().contains("checksum") && err.to_string().contains("extra2.bin"), "{err}");
         assert!(!st.is_installed(&e));
         fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn failures_are_explained_in_words_a_person_can_act_on() {
+        let h = "huggingface.co";
+        assert!(explain(&Failure::Dns, h).contains("blocked by your network"));
+        assert!(explain(&Failure::Connect, h).contains("firewall"));
+        assert!(explain(&Failure::Certificate, h).contains("inspect encrypted traffic"));
+        assert!(explain(&Failure::Status(403), h).contains("HTTP 403") && explain(&Failure::Status(403), h).contains("blocking"));
+        assert!(explain(&Failure::Status(407), h).contains("proxy"));
+        assert!(explain(&Failure::Status(404), h).contains("not found"));
+        assert!(explain(&Failure::Status(503), h).contains("error on its side"));
+        assert!(explain(&Failure::Proxy, h).contains("proxy address"));
+        for f in [Failure::Dns, Failure::Connect, Failure::Certificate, Failure::Status(403)] {
+            assert!(!explain(&f, h).contains("ureq"), "no library jargon: {}", explain(&f, h));
+        }
+    }
+
+    #[test]
+    fn a_mirror_replaces_hugging_face_in_addresses_and_nothing_else() {
+        let dir = tmp("mirror-url");
+        let st = ModelStore::new(&dir);
+        let hf = "https://huggingface.co/org/repo/resolve/main/f.bin";
+        assert_eq!(st.effective_url(hf), hf, "no mirror: unchanged");
+        st.set_network("", "https://hf-mirror.example/").unwrap();
+        assert_eq!(st.effective_url(hf), "https://hf-mirror.example/org/repo/resolve/main/f.bin", "trailing slash trimmed");
+        assert_eq!(st.effective_url("https://other.example/x.bin"), "https://other.example/x.bin", "other hosts are not touched");
+        st.set_network("", "").unwrap();
+        assert_eq!(st.effective_url(hf), hf, "cleared");
+        // not a safe address, or not a proxy address
+        assert!(st.set_network("", "http://insecure.example").is_err());
+        assert!(st.set_network("", "hf-mirror.example").is_err());
+        assert!(st.set_network("not a proxy", "").is_err());
+        assert!(st.set_network("http://proxy.example:8080", "").is_ok());
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_model_can_be_downloaded_through_a_mirror_and_is_still_checked() {
+        let b = body(80_000);
+        let (url, _) = serve(b.clone());
+        let base = url.trim_end_matches("/model.bin").to_string(); // http://127.0.0.1:port
+        let mut e = entry("https://huggingface.co/org/repo/resolve/main/model.bin", &b);
+        let dir = tmp("mirror-dl");
+        let st = ModelStore::new(&dir);
+        st.set_network("", &base).unwrap();
+        let p = st.download(&e, |_| {}, &AtomicBool::new(false)).unwrap();
+        assert_eq!(fs::read(p).unwrap(), b, "fetched from the mirror, not Hugging Face");
+        // a mirror that serves something else is caught by the checksum
+        st.delete(&e).unwrap();
+        e.sha256 = "0".repeat(64);
+        let err = st.download(&e, |_| {}, &AtomicBool::new(false)).unwrap_err();
+        assert!(err.to_string().contains("checksum"), "{err}");
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn the_connection_check_says_whether_the_address_works_and_why_not() {
+        let b = body(1_000);
+        let (url, _) = serve(b.clone());
+        let e = entry(&url, &b);
+        let st = store(&tmp("check"));
+        assert!(st.check_connection(&e).unwrap().contains("can be reached"));
+        // nothing listens here
+        let dead = entry("http://127.0.0.1:1/model.bin", &b);
+        let err = st.check_connection(&dead).unwrap_err().to_string();
+        assert!(err.contains("Could not connect") && err.contains("127.0.0.1:1"), "{err}");
+    }
+
+    #[test]
+    fn files_put_there_by_hand_are_checked_against_their_checksums() {
+        let bodies = [body(20_000), body(4_000), body(900)];
+        let (e, _) = folder_entry(&bodies);
+        let dir = tmp("manual");
+        let st = store(&dir);
+        fs::create_dir_all(dir.join("folder")).unwrap();
+        // nothing there
+        assert_eq!(st.verify_files(&e, &AtomicBool::new(false)).unwrap().len(), 3);
+        assert!(!st.is_installed(&e));
+        // put the real files there, as a person who downloaded them elsewhere would
+        fs::write(dir.join("folder/main.bin"), &bodies[0]).unwrap();
+        fs::write(dir.join("folder/extra1.bin"), &bodies[1]).unwrap();
+        fs::write(dir.join("folder/extra2.bin"), &bodies[2]).unwrap();
+        assert!(st.is_installed(&e), "the model counts as installed once every file is there");
+        assert!(st.verify_files(&e, &AtomicBool::new(false)).unwrap().is_empty());
+        // wrong size, and right size but different content
+        fs::write(dir.join("folder/extra1.bin"), &bodies[1][..100]).unwrap();
+        assert!(st.verify_files(&e, &AtomicBool::new(false)).unwrap()[0].contains("wrong size"));
+        let mut tampered = bodies[1].clone();
+        tampered[7] ^= 1;
+        fs::write(dir.join("folder/extra1.bin"), &tampered).unwrap();
+        let bad = st.verify_files(&e, &AtomicBool::new(false)).unwrap();
+        assert!(bad.len() == 1 && bad[0].contains("extra1.bin") && bad[0].contains("checksum"), "{bad:?}");
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn the_manual_list_names_every_file_with_its_size_and_checksum() {
+        let bodies = [body(20_000), body(4_000), body(900)];
+        let (e, _) = folder_entry(&bodies);
+        let list = store(&tmp("manual-list")).manual_files(&e);
+        assert_eq!(list.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["folder/main.bin", "folder/extra1.bin", "folder/extra2.bin"]);
+        assert!(list.iter().all(|f| f.sha256.len() == 64 && f.size_bytes > 0 && f.url.starts_with("http")));
     }
 }

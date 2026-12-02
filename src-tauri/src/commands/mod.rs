@@ -2,6 +2,7 @@
 
 pub mod about;
 pub mod assist;
+pub mod downloads;
 pub mod features;
 pub mod meetings;
 pub mod models;

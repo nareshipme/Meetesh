@@ -103,6 +103,7 @@ export function installMock(variant: string) {
     SAMPLE_LINES.map((text, i) => ({ start_ms: 2000 + i * 7000, end_ms: 6000 + i * 7000, text, source: i % 3 === 1 ? "mic" : "system" })),
   );
 
+  const net = { proxy: "", mirror: "" };
   const online = { enabled: false, auto: false, preset: "openrouter", base_url: "", auth_header: "", model: "", has_key: false };
   const ONLINE_PRESETS = [
     { id: "openrouter", name: "OpenRouter (free models)", base_url: "https://openrouter.ai/api/v1", model: "", free_only: true, note: "Create a key at openrouter.ai/keys. Free models are shared and often slow down or refuse for a while; Meetesh retries. Free models may keep or learn from what you send, depending on the model's provider." },
@@ -430,6 +431,29 @@ export function installMock(variant: string) {
         case "open_link":
           (window as any).__openedLink = a.id;
           return null;
+        case "network_settings":
+          return net;
+        case "set_network_settings": {
+          const m = String(a.settings.mirror).trim();
+          if (m && !m.startsWith("https://") && !m.startsWith("http://localhost")) throw "The download address must start with https:// (or be http://localhost for a server on this computer)";
+          Object.assign(net, { proxy: a.settings.proxy.trim(), mirror: m.replace(/\/$/, "") });
+          return net;
+        }
+        case "test_download_address":
+          return new Promise((res, rej) =>
+            setTimeout(() => {
+              const host = a.settings.mirror ? new URL(a.settings.mirror).host : "huggingface.co";
+              if (variant === "blocked" && !a.settings.mirror) rej("Could not find huggingface.co. It is probably blocked by your network, or you are offline.");
+              else res(`${host} can be reached. Downloads should work.`);
+            }, 250),
+          );
+        case "models_folder":
+          return "/Users/me/Library/Application Support/app.meetesh.desktop/models";
+        case "open_models_folder":
+          (window as any).__openedFolder = true;
+          return null;
+        case "verify_model_files":
+          return new Promise((res) => setTimeout(() => res(variant === "blocked" ? [`${a.id}.bin is missing`] : []), 250));
         case "list_features":
           return featureList();
         case "set_feature": {
@@ -503,6 +527,13 @@ export function installMock(variant: string) {
             partial_bytes: partial[c.id] ?? 0,
             is_default: c.id === "whisper-base.en" || c.id === ASSIST_ID,
             selected_for: (["asr", "assist", "summary"] as const).filter((slot) => selectedId(slot) === c.id),
+            files:
+              c.id === "parakeet-tdt-0.6b-v3-int8"
+                ? [
+                    { name: "parakeet-tdt-0.6b-v3-int8/encoder-model.int8.onnx", url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c0/encoder-model.int8.onnx", size_bytes: 652_183_999, sha256: "6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09" },
+                    { name: "parakeet-tdt-0.6b-v3-int8/vocab.txt", url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c0/vocab.txt", size_bytes: 93_939, sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
+                  ]
+                : [{ name: `${c.id}.bin`, url: `https://huggingface.co/example/${c.id}/resolve/main/${c.id}.bin`, size_bytes: c.size, sha256: "ab".repeat(32) }],
           }));
         case "model_selection":
           return currentSelection();
@@ -539,6 +570,10 @@ export function installMock(variant: string) {
           const id: string = a.id;
           const total = SIZES[id];
           const step = SIZES[id] > 1e9 ? 90_000_000 : 12_000_000;
+          if (variant === "blocked" && !net.mirror) {
+            window.setTimeout(() => emit("model-download", { id, phase: "failed", downloaded: 0, total, error: "Could not find huggingface.co. It is probably blocked by your network, or you are offline." }), 300);
+            return null;
+          }
           const failAt = variant === "dlfail" && id === ASSIST_ID && !dlFailedOnce ? total * 0.4 : Infinity;
           dlTimer = window.setInterval(() => {
             partial[id] = Math.min(total, partial[id] + step);

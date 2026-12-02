@@ -115,7 +115,7 @@ impl AppState {
             .into_iter()
             .filter_map(|r| db.get_setting(&selection_key(r)).ok().flatten().filter(|v| !v.is_empty()).map(|v| (r, v)))
             .collect::<HashMap<_, _>>();
-        Ok(AppState {
+        let state = AppState {
             live_points: Arc::new(crate::live_points::LivePoints::new(crate::live_points::load_enabled(&db))),
             auto_hints: Arc::new(crate::auto_hints::AutoHints::new(auto_mode)),
             db: Mutex::new(db),
@@ -136,7 +136,9 @@ impl AppState {
             runtime: Mutex::new(HashMap::new()),
             download_cancel: Arc::new(AtomicBool::new(false)),
             downloading: Mutex::new(false),
-        })
+        };
+        crate::commands::downloads::apply_saved(&state);
+        Ok(state)
     }
 
     /// The model a slot uses (see `models::selection`): the user's choice, else the default.
