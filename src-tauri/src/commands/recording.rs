@@ -47,6 +47,7 @@ fn system_audio_support_for(st: &AppState) -> system_audio::SystemAudioSupport {
         return system_audio::SystemAudioSupport {
             available: false,
             reason: "Recording the other participants is turned off in Settings > Permissions.".into(),
+            refused: None,
         };
     }
     system_audio::support()
@@ -139,11 +140,16 @@ pub fn start_recording_with(
 
     let mut system_audio_error = None;
     let mut system = None;
+    if system_audio && !by_listener {
+        // The person asked for the other participants again: let the system be asked once more.
+        crate::system_audio::clear_refused();
+    }
     if system_audio {
         match start_system_track(&app, &state, &meeting, live.as_ref(), live_model, clock_start, preroll.as_ref().map(|p| p.system.as_slice())) {
             Ok(track) => system = Some(track),
             Err(e) => {
                 log::warn!("system audio not recorded for meeting {}: {e}", meeting.id);
+                crate::system_audio::set_refused(e.clone());
                 system_audio_error = Some(e);
             }
         }

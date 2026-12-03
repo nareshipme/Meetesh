@@ -173,6 +173,13 @@ impl AppState {
         self.model_for(Role::Assist)
     }
 
+    /// Let go of every loaded model. Called as the app quits: ggml's Metal backend aborts the process when it shuts
+    /// down while a model is still alive, which showed as "Meetesh quit unexpectedly" on every quit.
+    pub fn release_models(&self) {
+        self.assistants.lock().unwrap().clear();
+        self.transcriber.lock().unwrap().take();
+    }
+
     /// The model that tells speakers apart in a finished meeting, if this device can run it.
     pub fn diarize_model(&self) -> Result<&ModelEntry> {
         self.model_for(Role::Diarize)

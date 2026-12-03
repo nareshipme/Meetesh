@@ -26,7 +26,7 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         // Log file in the app log dir, plus stdout (NFR-15). Never log transcript content.
         .plugin(
             tauri_plugin_log::Builder::new()
@@ -114,6 +114,15 @@ pub fn run() {
             features::list_features,
             features::set_feature
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Meetesh");
+        .build(tauri::generate_context!())
+        .expect("error while building Meetesh");
+    app.run(|handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            // Stop listening and let go of the models before the process ends (see `release_models`).
+            if let Some(state) = handle.try_state::<AppState>() {
+                state.listener.stop();
+                state.release_models();
+            }
+        }
+    });
 }

@@ -232,6 +232,9 @@ Needs the speech model installed. Use a real microphone; a second person (or a v
 - [ ] Press **Record** yourself while listening: your recording is used (nothing is started twice), and listening carries on afterwards.
 - [ ] Settings > Features > **Listen for meetings by itself** off: the bar goes to "Listening is off" and the microphone indicator goes off.
 - [ ] Block the microphone (system settings) and turn listening on: the bar says why it is off; no crash.
+- [ ] **macOS, the other participants refused:** turn listening on and refuse the permission prompt: listening stays on with the microphone alone, the bar says only the microphone is heard, and macOS does not ask again when you pause and resume or a meeting ends. Switch listening off and on: it asks once more.
+- [ ] **macOS, refused once:** start a recording with "Also record the other participants" ticked and refuse the prompt. Start another: the box is unticked, says the system did not allow it earlier, and macOS does not ask. Tick it: macOS asks once more. Quit and reopen the app: the box is ticked again (the memory is for one session).
+- [ ] **Quit the app (Cmd+Q) with the models loaded:** no "Meetesh quit unexpectedly" window. If there is one, send the crash report (Console > Crash Reports > Meetesh, or the Report button) so the cause can be found.
 - [ ] **Windows and macOS**: repeat the talk-for-a-minute check on each, with and without "other participants" on.
 
 ## 6g. Speaker labels

@@ -117,6 +117,7 @@ export default function ListeningBar({ state, onTurnOn, onTurnOff, onPause, onRe
       )}
       {state.mode === "paused" && <span>Listening is paused {until(state.paused_until)}.</span>}
       {discarded}
+      {state.notice && <span className="muted listen-notice">{state.notice}</span>}
       <span className="listen-actions">
         {state.mode === "paused" ? (
           <button className="btn btn-small" onClick={onResume}>

@@ -61,7 +61,14 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
   }, [notify]);
 
   useEffect(() => {
-    api.systemAudioSupport().then(setSystemSupport).catch(() => setSystemSupport(null));
+    api
+      .systemAudioSupport()
+      .then((s) => {
+        setSystemSupport(s);
+        // Refused earlier: do not ask again by default; ticking the box is asking for it again.
+        if (s.refused) setSystemAudio(false);
+      })
+      .catch(() => setSystemSupport(null));
   }, []);
 
   // When the consent notice opens, focus its confirm button so Enter starts recording.
@@ -166,6 +173,9 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
             <input type="checkbox" checked={systemAudio} onChange={(e) => chooseSystemAudio(e.target.checked)} />
             Also record the other participants (sound this computer plays, such as a call)
           </label>
+        )}
+        {systemSupport?.available && systemSupport.refused && !systemAudio && (
+          <p className="muted small">The system did not allow this earlier ({systemSupport.refused}). Tick the box to ask again; otherwise only your microphone is recorded.</p>
         )}
         {systemSupport && !systemSupport.available && <p className="muted small">{systemSupport.reason}</p>}
         <div className="row">

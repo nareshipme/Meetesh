@@ -35,6 +35,10 @@ const AFTER_MANUAL_STOP: Duration = Duration::from_secs(30 * 60);
 /// After a start that failed (no microphone, no permission), wait before trying again.
 const AFTER_FAILURE: Duration = Duration::from_secs(5 * 60);
 
+fn notice() -> Option<String> {
+    system_audio::refused().as_ref().map(|why| format!("Listening to your microphone only: the other participants cannot be heard. {why}"))
+}
+
 enum Cmd {
     Pause(Option<Duration>),
     Resume,
@@ -128,6 +132,7 @@ impl Listener {
         if slot.is_some() {
             return;
         }
+        system_audio::clear_refused(); // switching it on is a fresh start: try the other participants once more
         let (tx, rx) = channel();
         *slot = Some(tx);
         drop(slot);
@@ -180,11 +185,13 @@ fn run(me: &Arc<Listener>, app: &AppHandle, device: Option<String>, rx: std::syn
         *mic = Some(side);
         let st = app.state::<AppState>();
         // The other participants only when allowed and supported; failing to get them never stops listening.
-        *sys = if crate::commands::permissions::system_audio_allowed(&st) && system_audio::support().available {
+        let refused = system_audio::refused().is_some();
+        *sys = if !refused && crate::commands::permissions::system_audio_allowed(&st) && system_audio::support().available {
             match open_system(cfg.preroll_ms) {
                 Ok(s) => Some(s),
                 Err(e) => {
                     log::info!("listening without the other participants: {e}");
+                    system_audio::set_refused(e);
                     None
                 }
             }
@@ -192,7 +199,7 @@ fn run(me: &Arc<Listener>, app: &AppHandle, device: Option<String>, rx: std::syn
             None
         };
         let has_sys = sys.is_some();
-        me.publish(app, |v| *v = ListenState { mode: "listening", system: has_sys, discarded, ..Default::default() });
+        me.publish(app, |v| *v = ListenState { mode: "listening", system: has_sys, discarded, notice: notice(), ..Default::default() });
         Ok(())
     };
 
@@ -292,7 +299,7 @@ fn run(me: &Arc<Listener>, app: &AppHandle, device: Option<String>, rx: std::syn
                 match started {
                     Ok(id) => {
                         log::info!("a meeting started by itself (id {id})");
-                        me.publish(app, |v| *v = ListenState { mode: "recording", meeting_id: Some(id), system: with_system, discarded, ..Default::default() });
+                        me.publish(app, |v| *v = ListenState { mode: "recording", meeting_id: Some(id), system: with_system, discarded, notice: notice(), ..Default::default() });
                     }
                     Err(e) => {
                         log::warn!("could not start recording by itself: {e}");
@@ -308,7 +315,7 @@ fn run(me: &Arc<Listener>, app: &AppHandle, device: Option<String>, rx: std::syn
             Some(Event::End { reason, speech_ms, keep }) => {
                 finish(app, reason, speech_ms, keep, &mut discarded);
                 let has_sys = sys.is_some();
-                me.publish(app, |v| *v = ListenState { mode: "listening", system: has_sys, discarded, ..Default::default() });
+                me.publish(app, |v| *v = ListenState { mode: "listening", system: has_sys, discarded, notice: notice(), ..Default::default() });
             }
             None => {}
         }
