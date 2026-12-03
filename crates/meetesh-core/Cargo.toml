@@ -57,3 +57,7 @@ required-features = ["llm"]
 [[example]]
 name = "diar_bench"
 required-features = ["parakeet-engine"]
+
+[[example]]
+name = "embed_bench"
+required-features = ["parakeet-engine"]
