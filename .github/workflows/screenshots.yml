@@ -1,0 +1,79 @@
+name: Screenshots
+
+# Builds the app on a real macOS and a real Windows machine, starts it, and saves screenshots of the whole
+# screen as downloadable files (Actions > this run > Artifacts). Run it by hand; it is not part of normal CI.
+#
+# macOS: the main window, and (best effort) the menu bar icon with its menu opened. Opening the menu needs the
+# Accessibility permission for scripting, which a CI machine may refuse; the log says so and the first screenshot
+# is still saved. Windows: the main window and the taskbar (the notification area icon may sit under the ^).
+on:
+  workflow_dispatch:
+
+jobs:
+  shots:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      GGML_NATIVE: "OFF"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: portable-ggml-shots
+      - run: npm ci
+      # A release build, so the web page is inside the program (a debug build wants the dev server).
+      - run: npx tauri build --no-bundle
+
+      - name: Screenshots (macOS)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          mkdir -p shots
+          ./target/release/meetesh > shots/app.log 2>&1 &
+          sleep 35
+          screencapture -x shots/1-main-window.png || true
+          # The menu bar icon is the first item of the app's menu bar extras ("menu bar 2").
+          osascript -e 'tell application "System Events" to tell process "meetesh" to click menu bar item 1 of menu bar 2' > shots/tray-click.log 2>&1 || echo "could not click the menu bar icon (see tray-click.log)"
+          sleep 3
+          screencapture -x shots/2-menu-bar-menu.png || true
+          osascript -e 'tell application "System Events" to get the name of every process whose background only is false' > shots/processes.log 2>&1 || true
+          pkill -x meetesh || true
+
+      - name: Screenshots (Windows)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($name) {
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save("shots\$name", [System.Drawing.Imaging.ImageFormat]::Png)
+          }
+          Start-Process -FilePath .\target\release\meetesh.exe -RedirectStandardError shots\app.log
+          Start-Sleep -Seconds 35
+          Shot "1-main-window.png"
+          # Show the hidden notification area (the ^ arrow) and capture it, best effort.
+          try {
+            $sh = New-Object -ComObject Shell.Application
+            $sh.ToggleDesktop() | Out-Null
+          } catch {}
+          Start-Sleep -Seconds 2
+          Shot "2-desktop-taskbar.png"
+          Stop-Process -Name meetesh -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ runner.os }}
+          path: shots/
+          if-no-files-found: warn
