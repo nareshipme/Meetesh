@@ -26,6 +26,10 @@ use crate::Result;
 
 /// Numbers in one fingerprint.
 pub const EMBED_DIM: usize = 256;
+/// How alike two voices must be for a name to be suggested, and how much closer than the next person. Chosen from
+/// `docs/bench/people`: from 0.5 up no stranger was named; 0.6 leaves room for real voices varying more.
+pub const SUGGEST_THRESHOLD: f32 = 0.60;
+pub const SUGGEST_MARGIN: f32 = 0.10;
 /// A turn shorter than this says too little about a voice.
 pub const MIN_TURN_SECS: f32 = 1.5;
 /// At most this much speech per speaker goes into a fingerprint (the longest turns first).
@@ -111,6 +115,20 @@ pub fn best_match(e: &[f32], people: &[Profile], threshold: f32, margin: f32) ->
         Some(Match { person_id: best.person_id, name: best.name.clone(), score, runner_up })
     } else {
         None
+    }
+}
+
+/// Fingerprint the speakers of a recorded track with the model file at `model`. Says plainly when this build does not
+/// have ONNX Runtime (an Intel Mac, or a build made without it).
+pub fn fingerprint_with_model(model: &Path, dir: &Path, turns: &[Turn]) -> Result<Vec<SpeakerPrint>> {
+    #[cfg(has_parakeet)]
+    {
+        embed_speakers(&SpeakerEmbedder::load(model)?, dir, turns)
+    }
+    #[cfg(not(has_parakeet))]
+    {
+        let _ = (model, dir, turns);
+        Err(crate::Error::Other("This build of Meetesh cannot make voice fingerprints (it needs ONNX Runtime, which Intel Macs do not have).".into()))
     }
 }
 
