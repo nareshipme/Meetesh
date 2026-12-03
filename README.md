@@ -37,6 +37,20 @@ Download the installer for your system (these are the v0.1.1 files; newer ones a
 - **macOS:** after dragging the app to Applications, open it. macOS says it cannot verify it. Open **System Settings > Privacy & Security**, scroll down to the message about Meetesh and choose **Open Anyway** (older macOS: right-click the app, then Open). You do this once. If macOS instead says the app is "damaged", run this once in Terminal and open it again: `xattr -dr com.apple.quarantine /Applications/Meetesh.app`
 - **Windows:** SmartScreen shows "Windows protected your PC": choose **More info**, then **Run anyway**.
 
+### Administrator rights
+
+**Meetesh does not need administrator rights, and it never asks for them or uses them.** Nothing in it installs a driver, a service or a system file, or runs with raised privileges; its data (recordings, transcripts, models, settings) stays in your own user folder. When a password prompt does appear, it is the operating system's, in these cases, each with a way around it:
+
+| Where the prompt comes from | Why | Without administrator rights |
+|---|---|---|
+| Copying the app into **Applications** (macOS) | On many managed Macs only an administrator can write there | Put it in `~/Applications` or on the Desktop (see above) |
+| **Open Anyway** for the unsigned app (macOS) | macOS asks for it for any app without a paid developer certificate | The `xattr` command above, once |
+| **Screen & System Audio Recording** permission (macOS 13 to 14.3, the old way to hear the other participants) | macOS lets only an administrator approve it | On **macOS 14.4 and newer** Meetesh uses *System Audio Recording Only* instead, which you can allow yourself (checked on a work Mac without administrator rights) |
+| The **`.msi`** installer (Windows) | An MSI installs for every user of the computer | Use the **`.exe`** installer, which installs for your user only (Tauri's default; not yet tried on a locked-down Windows machine) |
+| The **`.deb`** and **`.rpm`** packages (Linux) | Installing a package is a system change | Use the **`.AppImage`**, which runs from any folder |
+
+The **microphone** is an ordinary Allow / Don't Allow prompt that needs no administrator. A work or school profile can still restrict the microphone or screen permissions for every app; Meetesh then says **Restricted by a profile** and only whoever manages the computer can change that.
+
 Then just open it. The first screen walks you through the two things it needs: a speech model (about 148 MB, downloaded once, only when you press the button) and microphone access. After that you can record. Everything else is optional and in **Settings**.
 
 The name comes from *ishara* (इशारा), Hindi/Urdu for a quiet hint or signal, like a glance across the table.

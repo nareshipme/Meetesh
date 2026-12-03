@@ -16,6 +16,7 @@ Meetesh handles recordings of conversations, so the things that count are:
   configured provider over `https://` (plain `http://` is accepted for this computer only).
 - **Logs** must never contain audio, transcripts or notes.
 - **Downloads** (models) are checked against fixed checksums.
+- **No elevated privileges.** The app never asks for administrator rights and never runs with them; it installs nothing system-wide. Any such prompt comes from the operating system (see the README, "Administrator rights"). A change that needs elevation would need a very good reason and a prominent explanation.
 
 If you find a way around any of these, that is a security problem.
 

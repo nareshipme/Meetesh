@@ -7,6 +7,7 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 [Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.2)
 
+- The README now says plainly that Meetesh needs no administrator rights, and lists the cases where the operating system asks for a password anyway, with a way around each.
 - macOS 14.4 and newer: the other participants are now heard through a Core Audio tap, which asks for "System Audio Recording Only" (its own permission, in its own list) instead of "Screen & System Audio Recording", which is often locked on work Macs. Older macOS, or a tap that cannot start, keeps the previous way.
 - Hints: in the narrow live-assist column the hint text could shrink to a sliver, one word per line, beside the "during a pause" chip, the timing and the close button (seen in the Mac app). The text now takes the whole width of the card and those three sit on a row beneath it.
 - New recordings: after the system refuses to let Meetesh hear the other participants, the "Also record the other participants" box starts unticked (with the reason and "tick to ask again") instead of asking macOS at every recording. Listening and recording share this memory for the session.
