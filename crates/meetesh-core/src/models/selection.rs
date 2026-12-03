@@ -17,6 +17,7 @@ pub fn kind_of(slot: Role) -> Role {
     match slot {
         Role::Asr => Role::Asr,
         Role::Diarize => Role::Diarize,
+        Role::Voiceprint => Role::Voiceprint,
         Role::Assist | Role::Summary => Role::Assist,
     }
 }

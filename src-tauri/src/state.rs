@@ -158,6 +158,7 @@ impl AppState {
             Error::Other(match slot {
                 Role::Asr => "No speech model configured".to_string(),
                 Role::Diarize => "Speaker labels are not available on this device".to_string(),
+                Role::Voiceprint => "Voice fingerprints are not available on this device".to_string(),
                 _ => "Live assist is not available on this device".to_string(),
             })
         })
@@ -183,6 +184,11 @@ impl AppState {
     /// The model that tells speakers apart in a finished meeting, if this device can run it.
     pub fn diarize_model(&self) -> Result<&ModelEntry> {
         self.model_for(Role::Diarize)
+    }
+
+    /// The model that makes voice fingerprints (People), if this device can run it.
+    pub fn voiceprint_model(&self) -> Result<&ModelEntry> {
+        self.model_for(Role::Voiceprint)
     }
 
     /// The language model that writes meeting notes and titles (the hints model unless chosen otherwise).
@@ -218,6 +224,7 @@ fn selection_key(slot: Role) -> String {
             Role::Assist => "assist",
             Role::Summary => "summary",
             Role::Diarize => "diarize",
+            Role::Voiceprint => "voiceprint",
         }
     )
 }
@@ -275,7 +282,7 @@ pub fn get_transcriber(app: &AppHandle) -> Result<Arc<dyn Transcriber>> {
             Arc::new(WhisperTranscriber::load(&entry.id, &st.models.path(&entry), lang)?)
         }
         Engine::Parakeet => meetesh_core::asr::load_parakeet(&entry.id, &st.models.folder(&entry))?,
-        Engine::Sortformer => return Err(Error::Other(format!("{} is not a speech model", entry.name))),
+        Engine::Sortformer | Engine::Wespeaker => return Err(Error::Other(format!("{} is not a speech model", entry.name))),
     };
     *cached = Some(t.clone());
     Ok(t)

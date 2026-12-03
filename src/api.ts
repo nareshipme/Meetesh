@@ -80,7 +80,7 @@ export interface StartedRecording {
 export interface ModelInfo {
   id: string;
   /** "asr" = speech recognition, "assist" = live hints */
-  role: "asr" | "assist" | "diarize";
+  role: "asr" | "assist" | "diarize" | "voiceprint";
   name: string;
   description: string;
   size_bytes: number;

@@ -134,13 +134,29 @@
       "language": "",
       "min_ram_mb": 2000,
       "companions": []
+    },
+    {
+      "id": "wespeaker-resnet34",
+      "role": "voiceprint",
+      "engine": "wespeaker",
+      "name": "Voice fingerprints (WeSpeaker ResNet34)",
+      "description": "Lets Meetesh recognise a voice you have named in an earlier meeting and suggest the name again (you confirm each time). The fingerprints stay on this computer and you can delete them. In a test with 10 synthetic voices it recognised every remembered voice and named none of the strangers; not yet tried on real meetings. 26 MB.",
+      "file_name": "wespeaker-resnet34/voxceleb_resnet34.onnx",
+      "url": "https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34/resolve/ff1ac5bca8ef11e90662b879aa923979e0bd277b/voxceleb_resnet34.onnx",
+      "sha256": "9fea6516d7ad6bf0a76c7689f5a49b65d330fad6dde96c91bb4435ffbfe056a1",
+      "size_bytes": 26534127,
+      "license": "Apache-2.0 (WeSpeaker ResNet34, trained on VoxCeleb)",
+      "language": "",
+      "min_ram_mb": 1000,
+      "companions": []
     }
   ],
   "defaults": {
     "desktop": {
       "asr": "whisper-base.en",
       "assist": "gemma-4-e2b-it",
-      "diarize": "sortformer-v3"
+      "diarize": "sortformer-v3",
+      "voiceprint": "wespeaker-resnet34"
     },
     "mobile": {
       "asr": "whisper-tiny.en"

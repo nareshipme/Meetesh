@@ -21,6 +21,8 @@ pub enum Role {
     Summary,
     /// Who spoke when (speaker labels). Not a choice: there is one model.
     Diarize,
+    /// Voice fingerprints, to remember who is who across meetings ("People"). Not a choice either.
+    Voiceprint,
 }
 
 /// Which speech engine runs an ASR model. Language models are always llama.cpp.
@@ -34,6 +36,8 @@ pub enum Engine {
     Parakeet,
     /// NVIDIA Sortformer speaker diarization on ONNX Runtime (a single file), for `Role::Diarize`.
     Sortformer,
+    /// WeSpeaker voice fingerprints on ONNX Runtime (a single file), for `Role::Voiceprint`.
+    Wespeaker,
 }
 
 impl Engine {
@@ -43,7 +47,7 @@ impl Engine {
         match self {
             Engine::Whisper => true,
             // Both run on ONNX Runtime, which is the part that is missing on Intel Macs.
-            Engine::Parakeet | Engine::Sortformer => cfg!(has_parakeet),
+            Engine::Parakeet | Engine::Sortformer | Engine::Wespeaker => cfg!(has_parakeet),
         }
     }
 }
@@ -155,6 +159,9 @@ impl Manifest {
             }
             if (e.engine == Engine::Sortformer) != (e.role == Role::Diarize) {
                 return Err(Error::Other(format!("model {}: the Sortformer engine is for speaker models, and only for them", e.id)));
+            }
+            if (e.engine == Engine::Wespeaker) != (e.role == Role::Voiceprint) {
+                return Err(Error::Other(format!("model {}: the Wespeaker engine is for voice fingerprint models, and only for them", e.id)));
             }
         }
         for (profile, roles) in &self.defaults {

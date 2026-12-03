@@ -58,7 +58,7 @@ pub fn list_models(state: State<AppState>) -> Vec<ModelInfo> {
         .filter_map(|slot| state.model_for(slot).ok().map(|m| (slot, m.id.clone())))
         .collect();
     let mut seen = std::collections::HashSet::new();
-    [Role::Asr, Role::Assist, Role::Diarize]
+    [Role::Asr, Role::Assist, Role::Diarize, Role::Voiceprint]
         .into_iter()
         .flat_map(|slot| selection::choices(&state.manifest, PROFILE, slot))
         .filter(|m| seen.insert(m.id.clone()))

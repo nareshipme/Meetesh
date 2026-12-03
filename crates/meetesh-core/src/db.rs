@@ -113,6 +113,36 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         name       TEXT    NOT NULL,
         PRIMARY KEY (meeting_id, speaker)
      );",
+    // 14: remembered voices (People), only filled when the person turns that on. `people` and `voice_samples` are the
+    //     people they chose to remember and the fingerprints of their voices; `meeting_voices` is the fingerprint of
+    //     each speaker of a meeting (kept because the audio is deleted once the transcript is ready);
+    //     `voice_dismissals` are suggestions the person said no to. Deleting a person or a meeting removes theirs.
+    "CREATE TABLE people (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        name       TEXT    NOT NULL,
+        created_at INTEGER NOT NULL
+     );
+     CREATE TABLE voice_samples (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        person_id  INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+        embedding  BLOB    NOT NULL,
+        seconds    REAL    NOT NULL,
+        meeting_id INTEGER,
+        created_at INTEGER NOT NULL
+     );
+     CREATE TABLE meeting_voices (
+        meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+        speaker    INTEGER NOT NULL,
+        embedding  BLOB    NOT NULL,
+        seconds    REAL    NOT NULL,
+        PRIMARY KEY (meeting_id, speaker)
+     );
+     CREATE TABLE voice_dismissals (
+        meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+        speaker    INTEGER NOT NULL,
+        person_id  INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+        PRIMARY KEY (meeting_id, speaker, person_id)
+     );",
 ];
 
 /// Values of `Meeting::title_source`.
@@ -130,8 +160,20 @@ pub mod status {
     pub const RECOVERED: &str = "recovered";
 }
 
-/// Longest name given to a speaker.
+/// Longest name given to a speaker (or a remembered person).
 pub const MAX_SPEAKER_NAME_CHARS: usize = 60;
+
+/// A name as it is kept: whitespace collapsed, no control characters, not too long. Empty stays empty.
+pub(crate) fn clean_name(name: &str) -> Result<String> {
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.chars().any(char::is_control) {
+        return Err(Error::Other("A name cannot contain control characters".into()));
+    }
+    if name.chars().count() > MAX_SPEAKER_NAME_CHARS {
+        return Err(Error::Other(format!("A name can be at most {MAX_SPEAKER_NAME_CHARS} characters")));
+    }
+    Ok(name)
+}
 
 const COLS: &str = "id, title, created_at, summary, status, duration_ms, audio_dir, transcript_model, agenda, has_system_audio, summary_model, title_source";
 
@@ -157,6 +199,8 @@ pub struct Meeting {
     pub title_source: String,
 }
 
+mod people;
+pub use people::{PersonInfo, Suggestion, MAX_SAMPLES_PER_PERSON};
 mod search;
 pub use search::{Match, MatchKind, SearchResult, HIT_END, HIT_START};
 
@@ -281,6 +325,8 @@ impl Db {
         let tx = self.conn.unchecked_transaction()?;
         tx.execute("DELETE FROM transcript_segments WHERE meeting_id = ?1", params![id])?;
         tx.execute("DELETE FROM speaker_names WHERE meeting_id = ?1", params![id])?; // the lines they named are gone
+        tx.execute("DELETE FROM meeting_voices WHERE meeting_id = ?1", params![id])?;
+        tx.execute("DELETE FROM voice_dismissals WHERE meeting_id = ?1", params![id])?;
         for s in segments {
             tx.execute(
                 "INSERT INTO transcript_segments (meeting_id, start_ms, end_ms, text, source, speaker) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -335,6 +381,9 @@ impl Db {
         }
         // Working the speakers out again may number them differently, so old names would land on the wrong people.
         tx.execute("DELETE FROM speaker_names WHERE meeting_id = ?1", params![id])?;
+        // the fingerprints and dismissed suggestions are about the old numbering too
+        tx.execute("DELETE FROM meeting_voices WHERE meeting_id = ?1", params![id])?;
+        tx.execute("DELETE FROM voice_dismissals WHERE meeting_id = ?1", params![id])?;
         tx.commit()?;
         Ok(())
     }
@@ -346,13 +395,7 @@ impl Db {
         if usize::from(speaker) >= crate::diarize::MAX_SPEAKERS {
             return Err(Error::Other("There is no such speaker".into()));
         }
-        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-        if name.chars().any(char::is_control) {
-            return Err(Error::Other("A name cannot contain control characters".into()));
-        }
-        if name.chars().count() > MAX_SPEAKER_NAME_CHARS {
-            return Err(Error::Other(format!("A name can be at most {MAX_SPEAKER_NAME_CHARS} characters")));
-        }
+        let name = clean_name(name)?;
         if name.is_empty() {
             self.conn.execute("DELETE FROM speaker_names WHERE meeting_id = ?1 AND speaker = ?2", params![id, speaker])?;
         } else {
