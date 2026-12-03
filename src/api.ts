@@ -67,6 +67,8 @@ export interface SystemAudioSupport {
   available: boolean;
   /** Why not, in words for the user. Empty when available. */
   reason: string;
+  /** The system refused earlier in this session: new recordings do not ask again unless the person ticks the box. */
+  refused?: string | null;
 }
 
 export interface StartedRecording {
@@ -182,6 +184,8 @@ export interface ListenState {
   system: boolean;
   /** Why listening is off when that was not the person's doing. */
   error: string | null;
+  /** Something to know while listening carries on (for example, only the microphone is heard). */
+  notice?: string | null;
   /** Meetings thrown away for holding next to no speech. */
   discarded: number;
 }

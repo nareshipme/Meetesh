@@ -25,15 +25,36 @@ pub struct SystemAudioSupport {
     pub available: bool,
     /// Why it is not available (empty when it is), written for the user.
     pub reason: String,
+    /// The system refused earlier in this session (a permission): new recordings do not ask again unless the person
+    /// asks for it ("try again"). Why, in words for the user.
+    pub refused: Option<String>,
+}
+
+/// Why the other participants could not be heard, once the system has refused (a permission). Kept for the rest of
+/// the session so that a new recording, a pause or a resume does not make macOS ask again and again. Cleared when
+/// the person asks for it again.
+static REFUSED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn refused() -> Option<String> {
+    REFUSED.lock().unwrap().clone()
+}
+
+pub fn set_refused(why: String) {
+    *REFUSED.lock().unwrap() = Some(why);
+}
+
+pub fn clear_refused() {
+    *REFUSED.lock().unwrap() = None;
 }
 
 pub fn support() -> SystemAudioSupport {
     if cfg!(any(target_os = "windows", target_os = "macos")) {
-        SystemAudioSupport { available: true, reason: String::new() }
+        SystemAudioSupport { available: true, reason: String::new(), refused: refused() }
     } else {
         SystemAudioSupport {
             available: false,
             reason: "Capturing the other participants is not available on Linux yet. Only your microphone is recorded.".into(),
+            refused: None,
         }
     }
 }

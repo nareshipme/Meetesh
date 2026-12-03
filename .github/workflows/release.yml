@@ -164,6 +164,18 @@ jobs:
           # With a release id the installers are uploaded to the draft; without one (manual run) they are only built.
           releaseId: ${{ needs.draft.outputs.release_id }}
           args: ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
+      - name: Check the macOS app has the microphone entitlement
+        if: ${{ startsWith(matrix.key, 'macos') }}
+        shell: bash
+        run: |
+          # Without com.apple.security.device.audio-input a hardened-runtime app is refused the microphone, with no prompt
+          # (it never appears under System Settings > Privacy & Security > Microphone).
+          app=$(find target -type d -name "Meetesh.app" -path "*bundle/macos*" | head -1)
+          test -n "$app" || { echo "no Meetesh.app found"; exit 1; }
+          echo "App: $app"
+          codesign -dv --verbose=2 "$app" 2>&1 | grep -E "Identifier|flags|Signature|TeamIdentifier" || true
+          codesign -d --entitlements - "$app" 2>&1 | tee /tmp/entitlements.txt
+          grep -q "com.apple.security.device.audio-input" /tmp/entitlements.txt || { echo "the microphone entitlement is missing from the signed app"; exit 1; }
       - name: Check the installers exist
         shell: bash
         env:

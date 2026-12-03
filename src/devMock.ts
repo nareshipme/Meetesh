@@ -128,6 +128,8 @@ export function installMock(variant: string) {
   const isOn = (id: string): boolean => (id === "online_notes" ? online.enabled : id === "auto_hints" ? autoHints !== "off" : id === "live_points" ? livePointsOn : id === "system_audio" ? perm.systemAudioOn : id === "listen_mode" ? listenState.mode !== "off" : featOn[id] ?? FEATS.find((f) => f.id === id)!.def);
   const isAct = (id: string): boolean => isOn(id) && FEATS.find((f) => f.id === id)!.needs.every(isAct);
   let retention = "none";
+  // The system refused the other participants earlier in this session (shared by recording and listening).
+  let refusedWhy: string | null = null;
   // Listening: the bar's states, driven by the checks (`window.__listen(...)`).
   const listenState: any = { mode: "off", meeting_id: null, paused_until: null, system: false, error: variant === "listenerr" ? "Listening stopped: no microphone was found." : null, discarded: 0 };
   (window as any).__listen = (patch: any) => { Object.assign(listenState, patch); emit("listen-state", { ...listenState }); };
@@ -391,9 +393,12 @@ export function installMock(variant: string) {
         case "start_recording":
           if (perm.mic === "restricted") throw "The microphone is restricted by a profile on this computer (your organization or parental controls), so nothing would be recorded. Ask whoever manages this computer to allow Meetesh to use the microphone.";
           if (perm.mic === "denied") throw "The microphone is blocked, so nothing would be recorded. Allow Meetesh under System Settings > Privacy & Security > Microphone, then try again (Settings > Permissions opens it).";
+          if (a.systemAudio) (window as any).__sysAsks = ((window as any).__sysAsks ?? 0) + 1; // how often the other participants were asked for
+          if (a.systemAudio) refusedWhy = null; // asking for the other participants again lets the system be asked once more
           if (a.systemAudio && variant === "sysfail") {
             startRecordingSim(a.meetingId, false);
-            return { meeting: find(a.meetingId), system_audio_error: "Could not capture system audio: permission denied." };
+            refusedWhy = "Could not capture system audio: permission denied.";
+            return { meeting: find(a.meetingId), system_audio_error: refusedWhy };
           }
           startRecordingSim(a.meetingId, !!a.systemAudio);
           return { meeting: find(a.meetingId), system_audio_error: null };
@@ -401,7 +406,7 @@ export function installMock(variant: string) {
           if (!perm.systemAudioOn) return { available: false, reason: "Recording the other participants is turned off in Settings > Permissions." };
           return variant === "nosystem"
             ? { available: false, reason: "Capturing the other participants is not available on Linux yet. Only your microphone is recorded." }
-            : { available: true, reason: "" };
+            : { available: true, reason: "", refused: refusedWhy };
         case "stop_recording":
           return stopRecordingSim();
         case "search_meetings": {

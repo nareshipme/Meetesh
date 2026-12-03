@@ -237,11 +237,15 @@ Needs the speech model installed. Use a real microphone; a second person (or a v
 - [ ] Press **Record** yourself while listening: your recording is used (nothing is started twice), and listening carries on afterwards.
 - [ ] Settings > Features > **Listen for meetings by itself** off: the bar goes to "Listening is off" and the microphone indicator goes off.
 - [ ] Block the microphone (system settings) and turn listening on: the bar says why it is off; no crash.
+- [ ] **macOS, the other participants refused:** turn listening on and refuse the permission prompt: listening stays on with the microphone alone, the bar says only the microphone is heard, and macOS does not ask again when you pause and resume or a meeting ends. Switch listening off and on: it asks once more.
+- [ ] **macOS, refused once:** start a recording with "Also record the other participants" ticked and refuse the prompt. Start another: the box is unticked, says the system did not allow it earlier, and macOS does not ask. Tick it: macOS asks once more. Quit and reopen the app: the box is ticked again (the memory is for one session).
+- [ ] **Quit the app (Cmd+Q) with the models loaded:** no "Meetesh quit unexpectedly" window. If there is one, send the crash report (Console > Crash Reports > Meetesh, or the Report button) so the cause can be found.
 - [ ] **Windows and macOS**: repeat the talk-for-a-minute check on each, with and without "other participants" on.
 
 ## 6g. Speaker labels
 Needs the speech model and, for the real thing, two or three people talking (or a video call with several voices).
 - [ ] Settings > Models shows **Speaker labels** with a 384 MB download; download it (on an Intel Mac the block is not offered). Settings > Features lists **Tell the speakers apart**, on.
+- [ ] **Without the speaker model:** a finished meeting's Transcript tab says people are not told apart because the model is not downloaded, with **Open Settings**. Download it; a meeting recorded afterwards is labelled.
 - [ ] Record a call with the other participants included and two or more people on the other side. When the transcript is done, the Transcript tab shows "Telling the speakers apart…" for a few seconds, then lines say **Speaker 1 / Speaker 2** (each its own colour) for the other side and **You** for your own voice. Each line is by the right person (listen to a few); say how many are wrong.
 - [ ] Notes written afterwards use the speakers ("Speaker 2 asked ..."), and **Copy transcript** and **Export Markdown** carry the names.
 - [ ] Record only with the microphone in a room with two or three people: the lines say Speaker 1, 2, ... (there is no "You" there). Record alone: no labels at all, as before.
@@ -277,6 +281,7 @@ Needs the speech model and, for the real thing, two or three people talking (or 
 - [ ] Untick "Allow Meetesh to record the other participants": the recording dialog no longer offers it, and a recording has only the You track. Tick it again: it returns.
 - [ ] Untick "Allow Meetesh to use the internet": a model download says offline mode is on and does not start; online notes and the Test button refuse with the same message; recording, transcripts and hints keep working. Tick it again: downloads work.
 - [ ] Save an online notes key: the Keychain row says it is stored and offers **Remove the stored key**; removing turns online notes off.
+- [ ] **macOS, the installed app (not `tauri dev`):** the first recording shows the macOS microphone prompt, and Meetesh then appears under System Settings > Privacy & Security > Microphone. (If it was never listed before, and still is not, tell us.)
 - [ ] **Managed Mac** (a work profile controls privacy settings): if the microphone row says **Restricted by a profile**, there is no Allow or settings button, and **New recording** refuses with a message about the profile (no empty meeting appears). Ask the administrator to allow Meetesh, then it works.
 - [ ] Start a recording with the microphone blocked: the message says Settings > Permissions shows how to allow it, and no empty meeting is left behind.
 
