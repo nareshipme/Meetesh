@@ -3,7 +3,9 @@
 All notable changes to Meetesh. Dates are when a version was released. What has been tried by hand on real
 machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
-## Unreleased
+## 0.1.2 (2026-12-03)
+
+[Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.2)
 
 - macOS 14.4 and newer: the other participants are now heard through a Core Audio tap, which asks for "System Audio Recording Only" (its own permission, in its own list) instead of "Screen & System Audio Recording", which is often locked on work Macs. Older macOS, or a tap that cannot start, keeps the previous way.
 - Hints: in the narrow live-assist column the hint text could shrink to a sliver, one word per line, beside the "during a pause" chip, the timing and the close button (seen in the Mac app). The text now takes the whole width of the card and those three sit on a row beneath it.
