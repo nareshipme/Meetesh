@@ -30,7 +30,7 @@ jobs:
           key: portable-ggml-shots
       - run: npm ci
       # A release build, so the web page is inside the program (a debug build wants the dev server).
-      - name: Build (macOS Intel: without the ONNX speech engine)
+      - name: "Build (macOS Intel, without the ONNX speech engine)"
         if: runner.os == 'macOS'
         run: npx tauri build --no-bundle -- --no-default-features
       - name: Build
