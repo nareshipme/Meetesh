@@ -89,5 +89,5 @@ export function useTranscript(meeting: Meeting, notify: Notify, onChange: () => 
     }
   }, [meeting.id, notify]);
 
-  return { segments, progress, run, transcribing: progress !== null, speakersProgress, labelSpeakers, renameSpeaker };
+  return { segments, reload: load, progress, run, transcribing: progress !== null, speakersProgress, labelSpeakers, renameSpeaker };
 }

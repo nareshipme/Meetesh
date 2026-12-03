@@ -53,6 +53,7 @@ const CATALOG = [
   { id: "gemma-4-e2b-it", role: "assist", name: "Gemma 4 E2B", description: "The default: good hints, needs about 4 GB of memory.", size: 3_106_738_272, license: "Apache-2.0" },
   { id: "gemma-3-4b-it", role: "assist", name: "Gemma 3 4B", description: "Larger and about 2 times slower than Gemma 4 E2B; offered as an alternative.", size: 2_489_894_016, license: "Gemma terms" },
   { id: "sortformer-v3", role: "diarize", name: "Speaker labels (NVIDIA Sortformer v3, up to 8 speakers)", description: "Tells the speakers of a finished meeting apart. Measured on synthetic voices only; not yet tried on real meetings. 384 MB.", size: 402_167_515, license: "OpenMDW-1.1" },
+  { id: "wespeaker-resnet34", role: "voiceprint", name: "Voice fingerprints (WeSpeaker ResNet34)", description: "Makes a short numeric fingerprint of each voice so a speaker you named once can be suggested in later meetings. 25 MB.", size: 26_534_127, license: "Apache-2.0" },
 ] as const;
 
 export function installMock(variant: string) {
@@ -61,7 +62,7 @@ export function installMock(variant: string) {
   let modelInstalled = !["nomodel", "fresh"].includes(variant);
   let assistInstalled = !["nomodel", "noassist", "partial", "dlfail", "fresh"].includes(variant);
   let hintBusy = false;
-  const extraInstalled = new Set<string>(variant === "speakersready" ? ["sortformer-v3"] : []);
+  const extraInstalled = new Set<string>(variant === "speakersready" ? ["sortformer-v3"] : variant === "peopleready" ? ["sortformer-v3", "wespeaker-resnet34"] : []);
   const sel = { asr: "whisper-base.en", assist: "gemma-4-e2b-it", summary: "" };
   const isInstalled = (id: string) => (id === "whisper-base.en" ? modelInstalled : id === "gemma-4-e2b-it" ? assistInstalled : extraInstalled.has(id));
   const selectedId = (slot: "asr" | "assist" | "summary") => (slot === "summary" ? sel.summary || sel.assist : sel[slot]);
@@ -123,10 +124,14 @@ export function installMock(variant: string) {
     { id: "auto_notes", name: "Write notes automatically", description: "After a meeting, write its summary, decisions and action items by itself. Off: only when you click \"Write meeting notes\".", group: "notes", def: true, needs: [] },
     { id: "auto_titles", name: "Name meetings from their notes", description: "Give a meeting a short title from its notes, unless you named it yourself.", group: "notes", def: true, needs: [] },
     { id: "online_notes", name: "Write notes with an online model", description: "Use a bigger online model (OpenRouter, Sarvam, ...) for meeting notes and titles.", group: "privacy", def: false, needs: [], setup: "Set up the provider, key and consent under Settings > Meeting notes written online.", privacy: "Sends the transcript text of a meeting to the provider you choose. Audio is never sent." },
+    { id: "people", name: "Remember voices", description: "Remember how a person's voice sounds, so the next meeting can suggest their name for a speaker. You confirm every name. Needs the voice fingerprint model.", group: "privacy", def: false, needs: ["speaker_labels"], setup: "Turn it on under Settings > People: it explains what is kept.", privacy: "Keeps a numeric fingerprint of each voice you name. It is biometric data; it stays on this computer and you can delete it any time." },
   ];
-  const featOn: Record<string, boolean> = {};
+  const featOn: Record<string, boolean> = variant === "peopleready" ? { people: true } : {};
   const isOn = (id: string): boolean => (id === "online_notes" ? online.enabled : id === "auto_hints" ? autoHints !== "off" : id === "live_points" ? livePointsOn : id === "system_audio" ? perm.systemAudioOn : id === "listen_mode" ? listenState.mode !== "off" : featOn[id] ?? FEATS.find((f) => f.id === id)!.def);
   const isAct = (id: string): boolean => isOn(id) && FEATS.find((f) => f.id === id)!.needs.every(isAct);
+  let people: { id: number; name: string; samples: number }[] = variant === "peopleready" ? [{ id: 1, name: "Priya", samples: 3 }, { id: 2, name: "Sam", samples: 1 }] : [];
+  const dismissed = new Set<string>();
+  const peopleState = () => ({ enabled: isAct("people"), labels_on: isAct("speaker_labels"), model_installed: isInstalled("wespeaker-resnet34"), people: people.map((p) => ({ ...p })) });
   let retention = "none";
   // The system refused the other participants earlier in this session (shared by recording and listening).
   let refusedWhy: string | null = null;
@@ -655,6 +660,30 @@ export function installMock(variant: string) {
         case "retry_model_load":
           startLoad(a.id);
           return null;
+        case "people_state": return peopleState();
+        case "set_people_enabled": featOn.people = !!a.on; return peopleState();
+        case "rename_person": { const p = people.find((x) => x.id === a.id); if (p) p.name = String(a.name).trim(); return peopleState(); }
+        case "delete_person": people = people.filter((x) => x.id !== a.id); return peopleState();
+        case "forget_voices": people = []; return peopleState();
+        case "meeting_voice_speakers": return isAct("people") ? [0, 1, 2] : [];
+        case "speaker_suggestions": {
+          if (!isAct("people")) return [];
+          const named = new Set((transcripts.get(a.id) ?? []).filter((x: any) => x.speaker_name).map((x: any) => x.speaker));
+          const p = people.find((x) => x.name === "Priya");
+          return p && !named.has(0) && !dismissed.has(`${a.id}:0:${p.id}`) ? [{ speaker: 0, person_id: p.id, name: p.name, score: 0.82 }] : [];
+        }
+        case "confirm_voice": {
+          const p = people.find((x) => x.id === a.personId);
+          if (p) { p.samples++; transcripts.set(a.id, (transcripts.get(a.id) ?? []).map((x: any) => (x.speaker === a.speaker ? { ...x, speaker_name: p.name } : x))); }
+          return null;
+        }
+        case "dismiss_voice": dismissed.add(`${a.id}:${a.speaker}:${a.personId}`); return null;
+        case "remember_voice": {
+          const name = String(a.name).trim();
+          const ex = people.find((x) => x.name.toLowerCase() === name.toLowerCase());
+          if (ex) ex.samples++; else people.push({ id: people.length + 10, name, samples: 1 });
+          return peopleState();
+        }
         case "rename_speaker": {
           const name = String(a.name).split(/\s+/).filter(Boolean).join(" ");
           if (name.length > 60) throw "A name can be at most 60 characters";

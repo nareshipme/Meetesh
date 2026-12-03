@@ -80,7 +80,7 @@ export interface StartedRecording {
 export interface ModelInfo {
   id: string;
   /** "asr" = speech recognition, "assist" = live hints */
-  role: "asr" | "assist" | "diarize";
+  role: "asr" | "assist" | "diarize" | "voiceprint";
   name: string;
   description: string;
   size_bytes: number;
@@ -314,6 +314,24 @@ export interface HintDoneEvent {
 
 // Thin typed wrapper over the Rust commands. Keep all invoke() calls here so the
 // UI never depends on Tauri directly (easier to mock in tests, and for mobile).
+export interface Person {
+  id: number;
+  name: string;
+  samples: number;
+}
+export interface PeopleState {
+  enabled: boolean;
+  labels_on: boolean;
+  model_installed: boolean;
+  people: Person[];
+}
+export interface Suggestion {
+  speaker: number;
+  person_id: number;
+  name: string;
+  score: number;
+}
+
 export const api = {
   listMeetings: () => invoke<Meeting[]>("list_meetings"),
   createMeeting: (title?: string) => invoke<Meeting>("create_meeting", { title }),
@@ -376,6 +394,16 @@ export const api = {
   openModelsFolder: () => invoke<void>("open_models_folder"),
   verifyModelFiles: (id: string) => invoke<string[]>("verify_model_files", { id }),
   renameSpeaker: (id: number, speaker: number, name: string) => invoke<void>("rename_speaker", { id, speaker, name }),
+  peopleState: () => invoke<PeopleState>("people_state"),
+  setPeopleEnabled: (on: boolean) => invoke<PeopleState>("set_people_enabled", { on }),
+  renamePerson: (id: number, name: string) => invoke<PeopleState>("rename_person", { id, name }),
+  deletePerson: (id: number) => invoke<PeopleState>("delete_person", { id }),
+  forgetVoices: () => invoke<PeopleState>("forget_voices"),
+  speakerSuggestions: (id: number) => invoke<Suggestion[]>("speaker_suggestions", { id }),
+  confirmVoice: (id: number, speaker: number, personId: number) => invoke<void>("confirm_voice", { id, speaker, personId }),
+  dismissVoice: (id: number, speaker: number, personId: number) => invoke<void>("dismiss_voice", { id, speaker, personId }),
+  rememberVoice: (id: number, speaker: number, name: string) => invoke<PeopleState>("remember_voice", { id, speaker, name }),
+  meetingVoiceSpeakers: (id: number) => invoke<number[]>("meeting_voice_speakers", { id }),
   labelSpeakers: (id: number) => invoke<void>("label_speakers", { id }),
   onSpeakers: (cb: (e: SpeakersEvent) => void) => listen<SpeakersEvent>("speakers-progress", (e) => cb(e.payload)),
   getAudioRetention: () => invoke<string>("get_audio_retention"),

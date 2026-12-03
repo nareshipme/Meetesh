@@ -371,3 +371,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .manual-files { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .manual-files code { word-break: break-all; }
 .manual-files a { word-break: break-all; }
+
+/* People: remembered voices */
+.people { display: flex; flex-direction: column; gap: 10px; }
+.people .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.people-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.people-list li { display: flex; align-items: center; gap: 8px; }
+.people-list li > span, .people-list li > input { flex: 1; min-width: 0; }
+.people-consent { border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.speaker-hints { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.speaker-hint { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.12)); }

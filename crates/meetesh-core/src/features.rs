@@ -66,6 +66,16 @@ pub const FEATURES: &[Feature] = &[
         privacy: None,
     },
     Feature {
+        id: "people",
+        name: "Remember voices",
+        description: "Recognise a voice you have named in an earlier meeting and suggest the name again (you confirm each time). Keeps a numeric voice fingerprint for each person you choose to remember, on this computer only.",
+        group: Group::Privacy,
+        default_on: false,
+        needs: &["speaker_labels"],
+        setup: Some("Turn it on under Settings > People: it explains what is kept and asks you to confirm."),
+        privacy: Some("A voice fingerprint is biometric data in some places. It stays on this computer and can be deleted at any time; nothing is sent anywhere."),
+    },
+    Feature {
         id: "live_hints",
         name: "Hints",
         description: "A Hint button (and shortcut) that writes a short suggestion from the last few minutes, using the on-device model.",
@@ -231,7 +241,7 @@ mod tests {
     #[test]
     fn defaults_match_how_the_app_behaved_before_the_list_existed() {
         let d = describe(&stored(&[]));
-        for (id, on) in [("speaker_labels", true), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
+        for (id, on) in [("speaker_labels", true), ("people", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
             assert_eq!(state(&d, id).on, on, "{id}");
         }
         // everything that is on and has no dependency problem is working
