@@ -242,6 +242,14 @@ Needs the speech model installed. Use a real microphone; a second person (or a v
 - [ ] **Quit the app (Cmd+Q) with the models loaded:** no "Meetesh quit unexpectedly" window. If there is one, send the crash report (Console > Crash Reports > Meetesh, or the Report button) so the cause can be found.
 - [ ] **Windows and macOS**: repeat the talk-for-a-minute check on each, with and without "other participants" on.
 
+## 6i. Connect other apps (MCP)
+- [ ] Settings > Other apps is off; **Let other apps read my meetings…** shows what the other app can see; **Turn on** shows a JSON block with the path to the Meetesh program and `--mcp`; **Copy** works.
+- [ ] Paste it into Claude Desktop (Settings > Developer > Edit config), restart Claude Desktop, and ask "list my Meetesh meetings": it lists them. Ask it to summarise one, and to search for a word you know was said.
+- [ ] Start a recording (or let listening start one) and ask "what is being said in my current meeting?": it shows the latest lines (`get_live_meeting`). Say a new sentence and ask again.
+- [ ] Turn the switch off in Meetesh and ask again: it says Meetesh is not sharing meetings (no restart needed).
+- [ ] Ask Claude to start or stop a recording or delete a meeting: it has no tool for that.
+- [ ] On Windows, the same with the installed path (this uses the program's standard input/output while it is a windowed app, not tried yet).
+
 ## 6h. Menu bar / tray icon
 - [ ] An icon appears (macOS: top menu bar, a waveform that follows light/dark; Windows: notification area, may be under the ^ arrow; Linux: needs a tray, GNOME needs the AppIndicator extension). Clicking it opens a menu starting with a status line ("Not recording").
 - [ ] **New recording…** brings the window forward on the consent notice; confirming starts recording; the status line says "● Recording" and **Stop recording** is now enabled and **New recording…** is not.

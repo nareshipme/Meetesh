@@ -17,13 +17,19 @@ mod live;
 mod live_points;
 mod os_permissions;
 mod runtime;
+mod mcp;
 mod state;
 mod system_audio;
 mod tray;
 
-use commands::{about, assist, downloads, features, listen as listen_commands, meetings, retention, speakers, models, online, people, permissions, recording, summary, transcription};
+use commands::{about, assist, downloads, features, listen as listen_commands, meetings, retention, speakers, models, mcp as mcp_commands, online, people, permissions, recording, summary, transcription};
 use state::AppState;
 use tauri::Manager;
+
+/// `Meetesh --mcp`: serve other apps over standard input/output instead of opening a window.
+pub fn run_mcp(args: &[String]) -> i32 {
+    mcp::run(args)
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -121,6 +127,8 @@ pub fn run() {
             downloads::verify_model_files,
             speakers::label_speakers,
             speakers::rename_speaker,
+            mcp_commands::mcp_info,
+            mcp_commands::set_mcp_enabled,
             people::people_state,
             people::set_people_enabled,
             people::rename_person,

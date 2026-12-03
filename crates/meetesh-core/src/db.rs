@@ -224,6 +224,20 @@ impl Db {
         Self::init(conn)
     }
 
+    /// Open an existing database for reading only: nothing is created, changed or migrated, so another program
+    /// (the MCP server) can look while the app writes. Fails if the file is missing or from a newer/older schema
+    /// than this build knows.
+    pub fn open_read_only(path: impl AsRef<Path>) -> Result<Self> {
+        let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
+        conn.busy_timeout(std::time::Duration::from_secs(2))?;
+        let db = Db { conn };
+        let v = db.schema_version()? as usize;
+        if v != MIGRATIONS.len() {
+            return Err(Error::Other(format!("Meetesh's database is at version {v}, this build expects {}. Open the Meetesh app once (or update it).", MIGRATIONS.len())));
+        }
+        Ok(db)
+    }
+
     pub fn open_in_memory() -> Result<Self> {
         Self::init(Connection::open_in_memory()?)
     }

@@ -332,6 +332,13 @@ export interface Suggestion {
   score: number;
 }
 
+export interface McpInfo {
+  enabled: boolean;
+  command: string;
+  args: string[];
+  config: string;
+}
+
 export const api = {
   listMeetings: () => invoke<Meeting[]>("list_meetings"),
   createMeeting: (title?: string) => invoke<Meeting>("create_meeting", { title }),
@@ -394,6 +401,8 @@ export const api = {
   openModelsFolder: () => invoke<void>("open_models_folder"),
   verifyModelFiles: (id: string) => invoke<string[]>("verify_model_files", { id }),
   renameSpeaker: (id: number, speaker: number, name: string) => invoke<void>("rename_speaker", { id, speaker, name }),
+  mcpInfo: () => invoke<McpInfo>("mcp_info"),
+  setMcpEnabled: (on: boolean) => invoke<McpInfo>("set_mcp_enabled", { on }),
   peopleState: () => invoke<PeopleState>("people_state"),
   setPeopleEnabled: (on: boolean) => invoke<PeopleState>("set_people_enabled", { on }),
   renamePerson: (id: number, name: string) => invoke<PeopleState>("rename_person", { id, name }),

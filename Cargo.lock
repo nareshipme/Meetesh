@@ -2828,6 +2828,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-screen-capture-kit",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-log",
