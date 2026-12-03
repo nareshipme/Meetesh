@@ -103,6 +103,7 @@ export default function App() {
     const subs = [
       api.onTrayNewRecording(() => latest.current.newRecording()),
       api.onTraySettings(() => setSettingsOpen(true)),
+      api.onTrayOpenMeeting((id) => setSelectedId(id)),
       api.onRecordingChanged(() => latest.current.refresh()),
     ];
     return () => subs.forEach((u) => u.then((f) => f()));
@@ -152,6 +153,7 @@ export default function App() {
           onPause={listening.pause}
           onResume={listening.resume}
           onOpenMeeting={setSelectedId}
+          viewingId={selectedId}
         />
         {selected ? (
           <MeetingView

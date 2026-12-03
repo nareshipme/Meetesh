@@ -14,6 +14,8 @@ use crate::state::AppState;
 /// The window should open the consent notice for a new recording.
 pub const TRAY_NEW_RECORDING: &str = "tray-new-recording";
 /// The window should open Settings.
+/// Show this meeting (the one being recorded).
+pub const TRAY_OPEN_MEETING: &str = "tray-open-meeting";
 pub const TRAY_SETTINGS: &str = "tray-settings";
 /// A recording started or stopped somewhere other than the window's own buttons; read the list again.
 pub const RECORDING_CHANGED: &str = "recording-changed";
@@ -22,6 +24,7 @@ struct Items {
     tray: tauri::tray::TrayIcon,
     status: MenuItem<tauri::Wry>,
     new: MenuItem<tauri::Wry>,
+    live: MenuItem<tauri::Wry>,
     stop: MenuItem<tauri::Wry>,
     pause: MenuItem<tauri::Wry>,
     resume: MenuItem<tauri::Wry>,
@@ -42,6 +45,7 @@ pub fn show_window(app: &AppHandle) {
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let status = MenuItem::with_id(app, "status", "Meetesh", false, None::<&str>)?;
     let new = MenuItem::with_id(app, "new", "New recording…", true, None::<&str>)?;
+    let live = MenuItem::with_id(app, "live", "Watch live captions", false, None::<&str>)?;
     let stop = MenuItem::with_id(app, "stop", "Stop recording", false, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", "Pause listening for 30 minutes", false, None::<&str>)?;
     let resume = MenuItem::with_id(app, "resume", "Resume listening", false, None::<&str>)?;
@@ -52,7 +56,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let sep = |a: &AppHandle| PredefinedMenuItem::separator(a);
     let menu = Menu::with_items(
         app,
-        &[&status, &sep(app)?, &new, &stop, &sep(app)?, &pause, &resume, &listen_off, &sep(app)?, &open, &settings, &sep(app)?, &quit],
+        &[&status, &sep(app)?, &new, &live, &stop, &sep(app)?, &pause, &resume, &listen_off, &sep(app)?, &open, &settings, &sep(app)?, &quit],
     )?;
     let mut builder = TrayIconBuilder::with_id("main")
         .menu(&menu)
@@ -70,7 +74,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         builder = builder.icon(icon.clone());
     }
     let tray = builder.build(app)?;
-    *ITEMS.lock().unwrap() = Some(Items { tray, status, new, stop, pause, resume, listen_off });
+    *ITEMS.lock().unwrap() = Some(Items { tray, status, new, live, stop, pause, resume, listen_off });
     refresh(app);
     Ok(())
 }
@@ -81,6 +85,13 @@ fn on_menu(app: &AppHandle, id: &str) {
         "new" => {
             show_window(app);
             let _ = app.emit(TRAY_NEW_RECORDING, ());
+        }
+        "live" => {
+            let id = st.active.lock().unwrap().as_ref().map(|r| r.meeting_id);
+            show_window(app);
+            if let Some(id) = id {
+                let _ = app.emit(TRAY_OPEN_MEETING, id);
+            }
         }
         "stop" => {
             if let Err(e) = recording::stop_recording_with(app) {
@@ -123,6 +134,7 @@ pub fn refresh(app: &AppHandle) {
     };
     let _ = it.status.set_text(status);
     let _ = it.new.set_enabled(!recording);
+    let _ = it.live.set_enabled(recording);
     let _ = it.stop.set_enabled(recording);
     let _ = it.pause.set_enabled(mode == "listening");
     let _ = it.resume.set_enabled(mode == "paused");

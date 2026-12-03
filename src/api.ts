@@ -413,6 +413,7 @@ export const api = {
   pauseListening: (minutes: number | null) => invoke<void>("pause_listening", { minutes }),
   resumeListening: () => invoke<void>("resume_listening"),
   onTrayNewRecording: (cb: () => void) => listen("tray-new-recording", () => cb()),
+  onTrayOpenMeeting: (cb: (id: number) => void) => listen<number>("tray-open-meeting", (e) => cb(e.payload)),
   onTraySettings: (cb: () => void) => listen("tray-settings", () => cb()),
   onRecordingChanged: (cb: () => void) => listen("recording-changed", () => cb()),
   onListenState: (cb: (e: ListenState) => void) => listen<ListenState>("listen-state", (e) => cb(e.payload)),

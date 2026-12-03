@@ -266,6 +266,8 @@ Needs the speech model and, for the real thing, two or three people talking (or 
 - [ ] Time a one-hour meeting: the labelling takes about a minute on a normal laptop and the app stays usable.
 - [ ] Say what the model got wrong (two people merged, one person split in two, a short interjection given to the wrong person) so thresholds can be tuned.
 
+- [ ] (Listening) While a meeting is recorded by itself and another meeting is open, the bar shows **Watch live captions and points**; it opens the live view with captions, live points and hints. The menu bar icon's **Watch live captions** does the same.
+
 ## 6f. Audio is not kept
 - [ ] Settings > Audio says "Delete the audio once the transcript is ready" by default.
 - [ ] Record a short meeting with the default choice; once the transcript is done the meeting's audio folder (data folder, `recordings/<id>`) is gone, the transcript, notes and duration are still there, and **Export audio** and **Re-transcribe** are no longer in the ⋯ menu.
