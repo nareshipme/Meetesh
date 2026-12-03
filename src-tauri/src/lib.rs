@@ -19,6 +19,7 @@ mod os_permissions;
 mod runtime;
 mod state;
 mod system_audio;
+mod tray;
 
 use commands::{about, assist, downloads, features, listen as listen_commands, meetings, retention, speakers, models, online, people, permissions, recording, summary, transcription};
 use state::AppState;
@@ -43,7 +44,22 @@ pub fn run() {
             runtime::preload_all(app.handle());
             // Listening comes back by itself if it was on when the app was last closed.
             listen::resume_at_startup(app.handle());
+            if let Err(e) = tray::setup(app.handle()) {
+                log::warn!("menu bar icon not created: {e}");
+            }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Closing the window while a meeting is being recorded hides it (the menu bar icon stays) instead of
+            // ending the app and the recording.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                let busy = app.try_state::<AppState>().map(|s| s.active.lock().unwrap().is_some()).unwrap_or(false);
+                if busy && window.label() == "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             meetings::create_meeting,

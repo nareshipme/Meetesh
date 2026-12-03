@@ -164,6 +164,7 @@ pub fn start_recording_with(
     state.live_points.begin(&app, meeting.id);
     log::info!("recording started for meeting {} (system audio: {})", meeting.id, system.is_some());
     *active = Some(ActiveRecording { meeting_id: meeting.id, session, capture, system, live, by_listener });
+    crate::tray::refresh(&app);
     Ok(StartedRecording { meeting, system_audio_error })
 }
 
@@ -260,6 +261,7 @@ pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
             }
         }
     }
+    crate::tray::refresh(app);
     Ok(meeting)
 }
 
