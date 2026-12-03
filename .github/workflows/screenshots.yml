@@ -14,7 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, windows-latest]
+        # Apple silicon runners were refused for hours at a time (see release.yml), so the Mac screenshots come from the
+        # Intel runner, built without the speech engine that has no Intel Mac library. The interface is the same.
+        os: [macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       GGML_NATIVE: "OFF"
@@ -28,7 +30,12 @@ jobs:
           key: portable-ggml-shots
       - run: npm ci
       # A release build, so the web page is inside the program (a debug build wants the dev server).
-      - run: npx tauri build --no-bundle
+      - name: Build (macOS Intel: without the ONNX speech engine)
+        if: runner.os == 'macOS'
+        run: npx tauri build --no-bundle -- --no-default-features
+      - name: Build
+        if: runner.os != 'macOS'
+        run: npx tauri build --no-bundle
 
       - name: Screenshots (macOS)
         if: runner.os == 'macOS'
