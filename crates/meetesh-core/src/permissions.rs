@@ -97,6 +97,9 @@ pub struct Inputs {
     pub microphone: OsState,
     /// macOS "Screen & System Audio Recording".
     pub screen_audio: OsState,
+    /// macOS only: the other participants are heard through a Core Audio tap (macOS 14.4+), whose permission is
+    /// "System Audio Recording Only" and cannot be checked, rather than through ScreenCaptureKit.
+    pub mac_audio_tap: bool,
     /// Meetesh may record the other participants (a switch in Meetesh).
     pub system_audio_on: bool,
     /// Listening for meetings by itself is on (turned on from the bar in the window).
@@ -174,13 +177,14 @@ pub fn list(i: &Inputs) -> Vec<Permission> {
         detail: match i.platform {
             Platform::Linux => "Not available on Linux yet. Only your microphone is recorded.".into(),
             _ if !i.system_audio_on => "Turned off in Meetesh: the other participants are never recorded.".into(),
+            Platform::Mac if i.mac_audio_tap => "macOS does not let an app check this one. It asks the first time the other participants are recorded (Allow... asks now, by listening for a moment). macOS calls it \"System Audio Recording Only\", under Privacy & Security > Screen & System Audio Recording. If the other side stays empty although a call is playing, make sure Meetesh is switched on there.".into(),
             Platform::Mac => match i.screen_audio {
                 OsState::Granted => "Allowed. macOS calls this \"Screen & System Audio Recording\"; Meetesh keeps only the sound and throws the picture away.".into(),
                 _ => "Not allowed yet. macOS calls this \"Screen & System Audio Recording\"; Meetesh keeps only the sound and throws the picture away.".into(),
             },
             Platform::Windows => "Windows needs no permission for this. It records what your speakers play.".into(),
         },
-        can_request: mac && i.system_audio_on && i.screen_audio != OsState::Granted,
+        can_request: mac && i.system_audio_on && (i.mac_audio_tap || i.screen_audio != OsState::Granted),
         opens_settings: mac,
         // Only where it can work at all.
         switch: (i.platform != Platform::Linux).then_some(i.system_audio_on),
@@ -263,6 +267,7 @@ mod tests {
             platform,
             microphone: OsState::Granted,
             screen_audio: OsState::Granted,
+            mac_audio_tap: false,
             system_audio_on: true,
             listening_on: false,
             network_on: true,
@@ -291,6 +296,24 @@ mod tests {
         i.listening_on = true;
         let on = get(&i, "listening");
         assert!(on.status == Status::Granted && on.detail.contains("nothing is kept while nobody talks"));
+    }
+
+    #[test]
+    fn through_a_tap_the_permission_cannot_be_checked_and_allow_asks_by_listening() {
+        let mut i = base(Platform::Mac);
+        i.mac_audio_tap = true;
+        i.screen_audio = OsState::Unknown; // what the shell reports for a tap
+        let p = get(&i, "system_audio");
+        assert_eq!(p.status, Status::Unknown);
+        assert!(p.detail.contains("System Audio Recording Only") && p.detail.contains("does not let an app check"));
+        assert!(p.can_request && p.opens_settings);
+        // switched off in Meetesh: nothing to ask for
+        i.system_audio_on = false;
+        assert!(!get(&i, "system_audio").can_request);
+        // the old route still says Screen & System Audio Recording
+        let mut old = base(Platform::Mac);
+        old.screen_audio = OsState::NotGranted;
+        assert!(get(&old, "system_audio").detail.contains("Screen & System Audio Recording"));
     }
 
     #[test]

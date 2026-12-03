@@ -45,11 +45,13 @@ features = ["linux-native-sync-persistent", "crypto-rust"]
 # the feature on for the copy of the core (and llama.cpp) that the app uses.
 [target.'cfg(target_os = "macos")'.dependencies]
 meetesh-core = { path = "../crates/meetesh-core", features = ["metal"] }
-# System audio on macOS (ScreenCaptureKit), see src/system_audio/macos.rs
+# System audio on macOS: ScreenCaptureKit (src/system_audio/macos.rs) and a Core Audio tap (macos_tap.rs)
 block2 = "0.6.2"
 dispatch2 = "0.3.1"
 objc2 = "0.6.5"
+objc2-core-audio = "0.3.2"
 objc2-core-audio-types = "0.3.2"
+libc = "0.2"
 objc2-core-foundation = "0.3.2"
 objc2-core-media = "0.3.2"
 objc2-foundation = "0.3.2"

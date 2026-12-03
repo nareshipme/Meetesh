@@ -85,9 +85,17 @@ pub fn microphone() -> OsState {
     OsState::Unknown
 }
 
+/// macOS: the other participants are heard through a Core Audio tap (see `system_audio::macos_tap`).
+pub fn mac_audio_tap() -> bool {
+    #[cfg(target_os = "macos")]
+    return crate::system_audio::uses_tap();
+    #[cfg(not(target_os = "macos"))]
+    false
+}
+
 pub fn screen_audio() -> OsState {
     #[cfg(target_os = "macos")]
-    return mac::screen_audio();
+    return if mac_audio_tap() { OsState::Unknown } else { mac::screen_audio() }; // a tap's permission cannot be read
     #[cfg(not(target_os = "macos"))]
     OsState::Unknown
 }
@@ -126,7 +134,12 @@ pub fn request(id: &str) -> Result<(), String> {
         }
         #[cfg(target_os = "macos")]
         "system_audio" => {
-            mac::request_screen_audio();
+            if mac_audio_tap() {
+                // The prompt comes with the first listening: listen for a moment.
+                crate::system_audio::trigger_prompt();
+            } else {
+                mac::request_screen_audio();
+            }
             Ok(())
         }
         _ => Err("This system does not let an app ask for that. Use \"Open system settings\".".into()),
@@ -147,6 +160,7 @@ pub fn open_settings(id: &str) -> Result<(), String> {
     };
     match (platform(), id) {
         (Platform::Mac, "microphone") => run("open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"),
+        // The tap's permission ("System Audio Recording Only") is listed on the same page as screen recording.
         (Platform::Mac, "system_audio") => run("open", "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"),
         (Platform::Windows, "microphone") => run("explorer.exe", "ms-settings:privacy-microphone"),
         _ => Err("There is no system settings page to open for this.".into()),
