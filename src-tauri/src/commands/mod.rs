@@ -5,6 +5,7 @@ pub mod assist;
 pub mod downloads;
 pub mod features;
 pub mod listen;
+pub mod mcp;
 pub mod meetings;
 pub mod models;
 pub mod online;

@@ -27,3 +27,7 @@ Only the latest release.
 ## Voice fingerprints (People)
 
 If you turn on People (Settings > People, off by default), Meetesh stores a numeric voice fingerprint for each person you choose to remember, and per-meeting fingerprints so later meetings can be matched after the audio is deleted. This is biometric data. It is made and kept on this computer in the meetings database, never sent anywhere, and never used to name someone without your click. Deleting a meeting removes that meeting's own fingerprints, but a fingerprint already added to a remembered person stays with that person until you forget them; Settings > People deletes one person or everything.
+
+## Letting other apps read meetings (MCP)
+
+Off by default. When you turn it on (Settings > Other apps), `Meetesh --mcp` answers read-only requests from any program on this computer that runs it, for your meeting list, notes, transcripts, search and the meeting being recorded. It opens the database read-only, checks the switch on every request, and has no tools that record, stop, change or delete. Meetesh itself sends nothing anywhere; the AI app you connect decides what happens to what it reads. Other users of the same computer cannot read it unless they can read your files.

@@ -381,3 +381,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .people-consent { border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .speaker-hints { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .speaker-hint { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.12)); }
+.mcp { display: flex; flex-direction: column; gap: 10px; }
+.mcp .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mcp-config { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.12)); font-size: 12px; overflow-x: auto; white-space: pre; user-select: all; }

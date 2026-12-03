@@ -124,6 +124,7 @@ export function installMock(variant: string) {
     { id: "auto_notes", name: "Write notes automatically", description: "After a meeting, write its summary, decisions and action items by itself. Off: only when you click \"Write meeting notes\".", group: "notes", def: true, needs: [] },
     { id: "auto_titles", name: "Name meetings from their notes", description: "Give a meeting a short title from its notes, unless you named it yourself.", group: "notes", def: true, needs: [] },
     { id: "online_notes", name: "Write notes with an online model", description: "Use a bigger online model (OpenRouter, Sarvam, ...) for meeting notes and titles.", group: "privacy", def: false, needs: [], setup: "Set up the provider, key and consent under Settings > Meeting notes written online.", privacy: "Sends the transcript text of a meeting to the provider you choose. Audio is never sent." },
+    { id: "mcp", name: "Let other apps read my meetings", description: "Lets an AI app you set up ask Meetesh for your meetings, live captions, notes and search through an MCP connection. Read-only.", group: "privacy", def: false, needs: [], setup: "Turn it on under Settings > Other apps: it shows what the connected app can see and the line to add to it.", privacy: "Any program that can run Meetesh on this computer can then read your meeting transcripts and notes while this is on." },
     { id: "people", name: "Remember voices", description: "Remember how a person's voice sounds, so the next meeting can suggest their name for a speaker. You confirm every name. Needs the voice fingerprint model.", group: "privacy", def: false, needs: ["speaker_labels"], setup: "Turn it on under Settings > People: it explains what is kept.", privacy: "Keeps a numeric fingerprint of each voice you name. It is biometric data; it stays on this computer and you can delete it any time." },
   ];
   const featOn: Record<string, boolean> = variant === "peopleready" ? { people: true } : {};
@@ -131,6 +132,7 @@ export function installMock(variant: string) {
   const isAct = (id: string): boolean => isOn(id) && FEATS.find((f) => f.id === id)!.needs.every(isAct);
   let people: { id: number; name: string; samples: number }[] = variant === "peopleready" ? [{ id: 1, name: "Priya", samples: 3 }, { id: 2, name: "Sam", samples: 1 }] : [];
   const dismissed = new Set<string>();
+  const mcpInfo = () => ({ enabled: isAct("mcp"), command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"], config: JSON.stringify({ mcpServers: { meetesh: { command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"] } } }, null, 2) });
   const peopleState = () => ({ enabled: isAct("people"), labels_on: isAct("speaker_labels"), model_installed: isInstalled("wespeaker-resnet34"), people: people.map((p) => ({ ...p })) });
   let retention = "none";
   // The system refused the other participants earlier in this session (shared by recording and listening).
@@ -661,6 +663,8 @@ export function installMock(variant: string) {
         case "retry_model_load":
           startLoad(a.id);
           return null;
+        case "mcp_info": return mcpInfo();
+        case "set_mcp_enabled": featOn.mcp = !!a.on; return mcpInfo();
         case "people_state": return peopleState();
         case "set_people_enabled": featOn.people = !!a.on; return peopleState();
         case "rename_person": { const p = people.find((x) => x.id === a.id); if (p) p.name = String(a.name).trim(); return peopleState(); }

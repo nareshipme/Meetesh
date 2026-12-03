@@ -28,6 +28,7 @@ tauri-plugin-log = "2"
 log = "0.4"
 cpal = "0.15"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 meetesh-core = { path = "../crates/meetesh-core", features = ["whisper", "llm"] }
 
 # The API key for the optional online notes model lives in the operating system's keychain.

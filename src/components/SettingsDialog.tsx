@@ -7,6 +7,7 @@ import DownloadHelp from "./DownloadHelp";
 import PermissionsPanel from "./PermissionsPanel";
 import FeaturesPanel from "./FeaturesPanel";
 import AudioRetention from "./AudioRetention";
+import McpPanel from "./McpPanel";
 import PeoplePanel from "./PeoplePanel";
 import AboutPanel from "./AboutPanel";
 import type { AutoHintMode } from "../api";
@@ -76,6 +77,11 @@ export default function SettingsDialog({ ms, auto, onClose }: Props) {
         <section>
           <h3 className="section-title">People</h3>
           <PeoplePanel />
+        </section>
+
+        <section>
+          <h3 className="section-title">Other apps</h3>
+          <McpPanel />
         </section>
 
         <section>

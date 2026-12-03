@@ -76,6 +76,16 @@ pub const FEATURES: &[Feature] = &[
         privacy: Some("A voice fingerprint is biometric data in some places. It stays on this computer and can be deleted at any time; nothing is sent anywhere."),
     },
     Feature {
+        id: "mcp",
+        name: "Let other apps read my meetings",
+        description: "Lets an AI app you set up (Claude Desktop, Cursor, ...) ask Meetesh for your meetings, live captions, notes and search through an MCP connection. Read-only: it cannot start or stop recording or change anything.",
+        group: Group::Privacy,
+        default_on: false,
+        needs: &[],
+        setup: Some("Turn it on under Settings > Other apps: it shows what the connected app can see and the line to add to it."),
+        privacy: Some("Any program that can run Meetesh on this computer can then read your meeting transcripts and notes while this is on. What the AI app does with them is decided by that app and its provider."),
+    },
+    Feature {
         id: "live_hints",
         name: "Hints",
         description: "A Hint button (and shortcut) that writes a short suggestion from the last few minutes, using the on-device model.",
@@ -241,7 +251,7 @@ mod tests {
     #[test]
     fn defaults_match_how_the_app_behaved_before_the_list_existed() {
         let d = describe(&stored(&[]));
-        for (id, on) in [("speaker_labels", true), ("people", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
+        for (id, on) in [("speaker_labels", true), ("people", false), ("mcp", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
             assert_eq!(state(&d, id).on, on, "{id}");
         }
         // everything that is on and has no dependency problem is working
