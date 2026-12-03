@@ -41,7 +41,7 @@ use objc2_core_audio_types::{
 use objc2_core_foundation::{CFDictionary, CFRetained, CFString};
 use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSObject, NSOperatingSystemVersion, NSProcessInfo, NSString};
 
-use super::interleave::interleave_f32;
+use super::interleave::interleave_buffers;
 
 pub type StopFn = Box<dyn FnOnce() + Send>;
 
@@ -182,13 +182,13 @@ pub fn start(on_audio: OnAudio) -> Result<StopFn, String> {
         let mut format: AudioStreamBasicDescription = std::mem::zeroed();
         property(session.tap, kAudioTapPropertyFormat, &mut format).map_err(|s| fail("reading the audio format", s))?;
         let is_float = format.mFormatFlags & kAudioFormatFlagIsFloat != 0 && format.mBitsPerChannel == 32;
-        let planar = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0;
         let channels = format.mChannelsPerFrame as usize;
+        let planar_flag = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0;
         if !is_float || channels == 0 {
             return Err("Could not capture system audio: macOS gave an audio format Meetesh does not read".into());
         }
         let rate = format.mSampleRate as u32;
-        let out_ch = channels.min(2);
+        log::info!("system audio tap: format {rate} Hz, {channels} channel(s), non-interleaved flag {planar_flag}");
 
         // 3. A private aggregate device holding the tap and the default speakers.
         let output_uid = default_output_uid()?;
@@ -215,9 +215,21 @@ pub fn start(on_audio: OnAudio) -> Result<StopFn, String> {
             return Err(fail("creating the audio device", status));
         }
 
-        // 4. The block that receives the audio. Samples go to the callback as interleaved f32.
+        // 4. The block that receives the audio. Samples go to the callback as interleaved f32. How much sound arrives is
+        //    logged now and then (levels and counts only, never the sound itself): a refused permission delivers
+        //    silence without any error, and this is the only way to tell that from a call that is quiet.
+        struct Stats {
+            started: std::time::Instant,
+            last_log: std::time::Instant,
+            first_layout_logged: bool,
+            buffers: u64,
+            samples: u64,
+            peak: f32,
+        }
         let on_audio = Mutex::new(on_audio);
         let scratch = Mutex::new(Vec::<f32>::new());
+        let now = std::time::Instant::now();
+        let stats = Mutex::new(Stats { started: now, last_log: now, first_layout_logged: false, buffers: 0, samples: 0, peak: 0.0 });
         let block = RcBlock::new(
             move |_now: NonNull<AudioTimeStamp>,
                   input: NonNull<AudioBufferList>,
@@ -226,14 +238,30 @@ pub fn start(on_audio: OnAudio) -> Result<StopFn, String> {
                   _output_time: NonNull<AudioTimeStamp>| {
                 let list = input.as_ref();
                 let buffers = slice::from_raw_parts(list.mBuffers.as_ptr(), list.mNumberBuffers as usize);
-                let parts: Vec<&[f32]> = buffers
+                let parts: Vec<(usize, &[f32])> = buffers
                     .iter()
                     .filter(|b| !b.mData.is_null())
-                    .map(|b| slice::from_raw_parts(b.mData as *const f32, b.mDataByteSize as usize / size_of::<f32>()))
+                    .map(|b| (b.mNumberChannels as usize, slice::from_raw_parts(b.mData as *const f32, b.mDataByteSize as usize / size_of::<f32>())))
                     .collect();
-                if let (Ok(mut out), Ok(mut deliver)) = (scratch.lock(), on_audio.lock()) {
-                    if interleave_f32(&parts, planar, channels, out_ch, &mut out) && !out.is_empty() {
-                        (deliver)(&out, rate, out_ch as u16);
+                if let (Ok(mut out), Ok(mut deliver), Ok(mut st)) = (scratch.lock(), on_audio.lock(), stats.lock()) {
+                    if !st.first_layout_logged {
+                        st.first_layout_logged = true;
+                        log::info!("system audio tap: first buffer list has {} buffer(s) with {:?} channel(s) each", parts.len(), parts.iter().map(|p| p.0).collect::<Vec<_>>());
+                    }
+                    if let Some(out_ch) = interleave_buffers(&parts, 2, &mut out) {
+                        if !out.is_empty() {
+                            st.buffers += 1;
+                            st.samples += out.len() as u64;
+                            st.peak = out.iter().fold(st.peak, |m, s| m.max(s.abs()));
+                            (deliver)(&out, rate, out_ch as u16);
+                        }
+                    }
+                    // once after a few seconds, then every half minute
+                    let due = if st.buffers > 0 && st.last_log == st.started { st.started.elapsed().as_secs() >= 4 } else { st.last_log.elapsed().as_secs() >= 30 };
+                    if due {
+                        log::info!("system audio tap: {} buffers, {} samples, peak level {:.4}{}", st.buffers, st.samples, st.peak, if st.peak == 0.0 { " (all silence: nothing is playing, or macOS has not allowed it)" } else { "" });
+                        st.last_log = std::time::Instant::now();
+                        st.peak = 0.0;
                     }
                 }
             },
