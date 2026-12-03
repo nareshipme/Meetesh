@@ -33,6 +33,26 @@ pub fn interleave_f32(buffers: &[&[f32]], planar: bool, channels: usize, out_ch:
     true
 }
 
+/// Core Audio buffers as the device hands them over, each with the channel count it says it holds: a single buffer
+/// of several channels is interleaved, several one-channel buffers are planar. Reading this from the buffers
+/// themselves is safer than trusting a format description that may not match what the aggregate device delivers.
+/// Returns the number of channels in `out` (at most `max_out`), or none when there is nothing usable.
+pub fn interleave_buffers(parts: &[(usize, &[f32])], max_out: usize, out: &mut Vec<f32>) -> Option<usize> {
+    out.clear();
+    let channels = match parts {
+        [] => return None,
+        [(n, _)] => *n, // interleaved
+        many => many.len(), // planar: one buffer per channel
+    };
+    let out_ch = channels.min(max_out);
+    let slices: Vec<&[f32]> = parts.iter().map(|(_, s)| *s).collect();
+    if interleave_f32(&slices, parts.len() > 1, channels, out_ch, out) {
+        Some(out_ch)
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -60,6 +80,26 @@ mod tests {
         let mut out = vec![];
         assert!(interleave_f32(&[&[1.0, 2.0, 3.0], &[10.0, 20.0], &[0.0; 3]], true, 3, 2, &mut out));
         assert_eq!(out, [1.0, 10.0, 2.0, 20.0]);
+    }
+
+    #[test]
+    fn the_layout_is_read_from_the_buffers_not_from_a_format_flag() {
+        let mut out = vec![];
+        // one buffer holding two channels: interleaved
+        assert_eq!(interleave_buffers(&[(2, &[1.0, 2.0, 3.0, 4.0])], 2, &mut out), Some(2));
+        assert_eq!(out, [1.0, 2.0, 3.0, 4.0]);
+        // two one-channel buffers: planar
+        assert_eq!(interleave_buffers(&[(1, &[1.0, 3.0]), (1, &[2.0, 4.0])], 2, &mut out), Some(2));
+        assert_eq!(out, [1.0, 2.0, 3.0, 4.0]);
+        // a single mono buffer
+        assert_eq!(interleave_buffers(&[(1, &[0.5, 0.25])], 2, &mut out), Some(1));
+        assert_eq!(out, [0.5, 0.25]);
+        // more channels than wanted: the first two are kept
+        assert_eq!(interleave_buffers(&[(3, &[1.0, 2.0, 9.0, 3.0, 4.0, 9.0])], 2, &mut out), Some(2));
+        assert_eq!(out, [1.0, 2.0, 3.0, 4.0]);
+        // nothing, or a buffer that claims no channels
+        assert_eq!(interleave_buffers(&[], 2, &mut out), None);
+        assert_eq!(interleave_buffers(&[(0, &[1.0])], 2, &mut out), None);
     }
 
     #[test]
