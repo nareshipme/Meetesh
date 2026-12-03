@@ -124,6 +124,7 @@ impl Listener {
             v.clone()
         };
         let _ = app.emit(LISTEN_STATE, v);
+        crate::tray::refresh(app);
     }
 
     /// Start listening (a no-op if it already is).

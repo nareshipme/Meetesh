@@ -242,6 +242,13 @@ Needs the speech model installed. Use a real microphone; a second person (or a v
 - [ ] **Quit the app (Cmd+Q) with the models loaded:** no "Meetesh quit unexpectedly" window. If there is one, send the crash report (Console > Crash Reports > Meetesh, or the Report button) so the cause can be found.
 - [ ] **Windows and macOS**: repeat the talk-for-a-minute check on each, with and without "other participants" on.
 
+## 6h. Menu bar / tray icon
+- [ ] An icon appears (macOS: top menu bar, a waveform that follows light/dark; Windows: notification area, may be under the ^ arrow; Linux: needs a tray, GNOME needs the AppIndicator extension). Clicking it opens a menu starting with a status line ("Not recording").
+- [ ] **New recording…** brings the window forward on the consent notice; confirming starts recording; the status line says "● Recording" and **Stop recording** is now enabled and **New recording…** is not.
+- [ ] **Stop recording** from the menu ends the meeting and the window shows it finished (transcript, notes continue as usual).
+- [ ] While recording, close the window: the app and the recording keep going; the icon's **Open Meetesh** brings the window back. **Quit Meetesh** ends the app.
+- [ ] With listening on: **Pause listening for 30 minutes**, **Resume listening** and **Stop listening** work and match the bar in the window.
+
 ## 6g. Speaker labels
 Needs the speech model and, for the real thing, two or three people talking (or a video call with several voices).
 - [ ] Settings > Models shows **Speaker labels** with a 384 MB download; download it (on an Intel Mac the block is not offered). Settings > Features lists **Tell the speakers apart**, on.
@@ -258,6 +265,8 @@ Needs the speech model and, for the real thing, two or three people talking (or 
 - [ ] Settings > People: Rename, Forget (one person) and **Delete all voice data** work; afterwards nothing is suggested. Turn People off: no fingerprints are made for new meetings and no suggestions appear.
 - [ ] Time a one-hour meeting: the labelling takes about a minute on a normal laptop and the app stays usable.
 - [ ] Say what the model got wrong (two people merged, one person split in two, a short interjection given to the wrong person) so thresholds can be tuned.
+
+- [ ] (Listening) While a meeting is recorded by itself and another meeting is open, the bar shows **Watch live captions and points**; it opens the live view with captions, live points and hints. The menu bar icon's **Watch live captions** does the same.
 
 ## 6f. Audio is not kept
 - [ ] Settings > Audio says "Delete the audio once the transcript is ready" by default.

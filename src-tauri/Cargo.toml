@@ -23,7 +23,7 @@ vulkan = ["meetesh-core/vulkan"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-log = "2"
 log = "0.4"
 cpal = "0.15"

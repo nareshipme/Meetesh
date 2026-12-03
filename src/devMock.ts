@@ -138,6 +138,7 @@ export function installMock(variant: string) {
   // Listening: the bar's states, driven by the checks (`window.__listen(...)`).
   const listenState: any = { mode: "off", meeting_id: null, paused_until: null, system: false, error: variant === "listenerr" ? "Listening stopped: no microphone was found." : null, discarded: 0 };
   (window as any).__listen = (patch: any) => { Object.assign(listenState, patch); emit("listen-state", { ...listenState }); };
+  (window as any).__emit = (name: string, payload?: any) => emit(name, payload ?? null);
   const featureList = () =>
     FEATS.map((f) => {
       const blocker = f.needs.find((n) => !isAct(n));

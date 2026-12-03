@@ -8,6 +8,8 @@ interface Props {
   onPause: (minutes: number | null) => void;
   onResume: () => void;
   onOpenMeeting: (id: number) => void;
+  /** The meeting open in the window (the button is not needed when it is the one being recorded). */
+  viewingId?: number | null;
 }
 
 const PAUSES: [string, number | null][] = [
@@ -22,7 +24,7 @@ function until(ts: number | null): string {
 }
 
 /** The bar at the top of the window: whether Meetesh is listening for meetings by itself, and the controls. */
-export default function ListeningBar({ state, onTurnOn, onTurnOff, onPause, onResume, onOpenMeeting }: Props) {
+export default function ListeningBar({ state, onTurnOn, onTurnOff, onPause, onResume, onOpenMeeting, viewingId }: Props) {
   const [confirm, setConfirm] = useState(false);
   const [menu, setMenu] = useState(false);
   const okRef = useRef<HTMLButtonElement>(null);
@@ -104,15 +106,16 @@ export default function ListeningBar({ state, onTurnOn, onTurnOff, onPause, onRe
   return (
     <div className={`listen-bar listen-${state.mode}`} role="status" aria-live="polite">
       <span className={`dot ${state.mode === "recording" ? "dot-bad" : state.mode === "listening" ? "dot-busy" : ""}`} aria-hidden />
-      {state.mode === "listening" && <span>Listening for a meeting. Nothing is saved until people talk.</span>}
+      {state.mode === "listening" && <span>Listening for a meeting. Nothing is saved until people talk. When one starts, this bar offers a button to watch its live captions and points.</span>}
       {state.mode === "recording" && (
         <span>
           Recording a meeting by itself.{" "}
-          {state.meeting_id !== null && (
-            <button className="link-btn" onClick={() => onOpenMeeting(state.meeting_id!)}>
-              Open it
+          {state.meeting_id !== null && state.meeting_id !== viewingId && (
+            <button className="btn btn-sm btn-primary" onClick={() => onOpenMeeting(state.meeting_id!)}>
+              Watch live captions and points
             </button>
           )}
+          {state.meeting_id !== null && state.meeting_id === viewingId && <span className="muted">Live captions are below.</span>}
         </span>
       )}
       {state.mode === "paused" && <span>Listening is paused {until(state.paused_until)}.</span>}

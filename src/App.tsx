@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import MeetingView from "./components/MeetingView";
 import ListeningBar from "./components/ListeningBar";
@@ -96,6 +96,19 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [newRecording]);
 
+  // The menu bar / tray icon: New recording and Settings open here; start and stop elsewhere refresh the list.
+  const latest = useRef({ newRecording, refresh });
+  latest.current = { newRecording, refresh };
+  useEffect(() => {
+    const subs = [
+      api.onTrayNewRecording(() => latest.current.newRecording()),
+      api.onTraySettings(() => setSettingsOpen(true)),
+      api.onTrayOpenMeeting((id) => setSelectedId(id)),
+      api.onRecordingChanged(() => latest.current.refresh()),
+    ];
+    return () => subs.forEach((u) => u.then((f) => f()));
+  }, []);
+
   /** The consent notice of an auto-opened meeting was closed. If it was cancelled and nothing was
    *  entered, remove the empty meeting so cancelling leaves no clutter behind. */
   const onConsentClosed = useCallback(
@@ -140,6 +153,7 @@ export default function App() {
           onPause={listening.pause}
           onResume={listening.resume}
           onOpenMeeting={setSelectedId}
+          viewingId={selectedId}
         />
         {selected ? (
           <MeetingView
