@@ -25,3 +25,8 @@ export function isTwoSided(hasSystemAudio: boolean, segments: TranscriptSegment[
 export function hasSpeakers(segments: TranscriptSegment[]): boolean {
   return segments.some((s) => s.speaker !== undefined && s.speaker !== null);
 }
+
+/** "Speaker 3" for the zero-based speaker number. */
+export function speakerLabel(speaker: number): string {
+  return `Speaker ${speaker + 1}`;
+}

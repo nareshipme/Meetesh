@@ -120,6 +120,18 @@ fn work(app: &AppHandle, meeting_id: i64, progress: &dyn Fn(f32)) -> Result<u8> 
     let turns = diarize_with_model(&st.models.path(&entry), &dir, &AtomicBool::new(false), |p| progress(p))?;
     let labels = label_lines(&segments, track, &turns);
     st.db.lock().unwrap().set_speakers(meeting_id, &labels)?;
+    // Remember what each voice sounds like (People). Never allowed to fail the labelling.
+    if crate::commands::people::ready(&st) {
+        let fp = st.voiceprint_model().map(|e| st.models.path(e)).and_then(|m| meetesh_core::people::fingerprint_with_model(&m, &dir, &turns));
+        match fp {
+            Ok(prints) => {
+                if let Err(e) = st.db.lock().unwrap().store_meeting_voices(meeting_id, &prints) {
+                    log::warn!("voice fingerprints not stored: {e}");
+                }
+            }
+            Err(e) => log::warn!("voice fingerprints skipped: {e}"),
+        }
+    }
     let mut seen: Vec<u8> = labels.iter().flatten().copied().collect();
     seen.sort_unstable();
     seen.dedup();

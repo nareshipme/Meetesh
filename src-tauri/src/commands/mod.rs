@@ -8,6 +8,7 @@ pub mod listen;
 pub mod meetings;
 pub mod models;
 pub mod online;
+pub mod people;
 pub mod permissions;
 pub mod recording;
 pub mod retention;

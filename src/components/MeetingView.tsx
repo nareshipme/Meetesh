@@ -8,6 +8,7 @@ import { useLivePoints } from "../hooks/useLivePoints";
 import type { Notify } from "../hooks/useToasts";
 import { useTranscript } from "../hooks/useTranscript";
 import { errorText, fmtDuration, fmtWhen } from "../lib/format";
+import SpeakerHints from "./SpeakerHints";
 import { hasSpeakers, isTwoSided, who } from "../lib/speakers";
 import AgendaField from "./AgendaField";
 import LiveAssist from "./LiveAssist";
@@ -334,6 +335,7 @@ function ReviewView({ meeting, modelReady, assistReady, speakersReady, speakersA
                 </button>
               </div>
             )}
+            <SpeakerHints meetingId={meeting.id} segments={transcript.segments} notify={notify} onNamed={transcript.reload} />
             <TranscriptList
               segments={transcript.segments}
               following={transcript.transcribing}

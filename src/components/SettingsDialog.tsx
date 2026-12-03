@@ -7,6 +7,7 @@ import DownloadHelp from "./DownloadHelp";
 import PermissionsPanel from "./PermissionsPanel";
 import FeaturesPanel from "./FeaturesPanel";
 import AudioRetention from "./AudioRetention";
+import PeoplePanel from "./PeoplePanel";
 import AboutPanel from "./AboutPanel";
 import type { AutoHintMode } from "../api";
 
@@ -70,6 +71,11 @@ export default function SettingsDialog({ ms, auto, onClose }: Props) {
           <h3 className="section-title">Audio</h3>
           <p className="muted small">Meetesh writes what you say down and does not need to keep the recording.</p>
           <AudioRetention />
+        </section>
+
+        <section>
+          <h3 className="section-title">People</h3>
+          <PeoplePanel />
         </section>
 
         <section>

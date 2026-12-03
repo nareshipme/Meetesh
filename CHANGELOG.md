@@ -3,6 +3,10 @@
 All notable changes to Meetesh. Dates are when a version was released. What has been tried by hand on real
 machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
+## Unreleased
+
+- **People: remembered voices** (Settings > People, off until you agree). Name a speaker, choose "Remember this voice", and later meetings suggest "Speaker 2 sounds like Priya" with Yes / No; nothing is named without your click. A small 25 MB model (WeSpeaker ResNet34, Apache-2.0) turns each voice into a fingerprint on this computer; fingerprints are kept because the audio is deleted. One person or everything can be deleted at any time. Not on Intel Macs (same runtime as speaker labels). Measured on synthetic voices only.
+
 ## 0.1.2 (2026-12-03)
 
 [Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.2)
