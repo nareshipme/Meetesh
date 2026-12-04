@@ -1,0 +1,281 @@
+//! Tracks of work in the database (see `crate::tracks`). A track is a thread of work that comes back across
+//! meetings; a meeting can touch several. Everything is made automatically and every correction can be undone:
+//! `snapshot` takes a copy of the three tables before a change and `restore` puts it back.
+
+use rusqlite::params;
+use serde::{Deserialize, Serialize};
+
+use super::{clean_name, now, Db};
+use crate::{Error, Result};
+
+/// Segment states. `assigned`: part of a track. `candidate`: a topic that belongs to no track yet (it may become
+/// one if it comes back). `unfiled`: the person took it out of a track; it is never put back there.
+pub mod seg_state {
+    pub const ASSIGNED: &str = "assigned";
+    pub const CANDIDATE: &str = "candidate";
+    pub const UNFILED: &str = "unfiled";
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Track {
+    pub id: i64,
+    pub name: String,
+    /// "auto" or "user" (a name the person chose is never replaced).
+    pub name_source: String,
+    pub summary: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub meetings: u32,
+    pub open_actions: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TrackSegment {
+    pub id: i64,
+    pub track_id: Option<i64>,
+    pub meeting_id: i64,
+    pub meeting_title: String,
+    pub meeting_at: i64,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub excerpt: String,
+    pub words: u32,
+    pub state: String,
+    pub rejected_from: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TrackAction {
+    pub id: i64,
+    pub track_id: Option<i64>,
+    pub meeting_id: i64,
+    pub text: String,
+    pub done: bool,
+    /// A later meeting seems to say this is done; the person decides.
+    pub closed_hint: String,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TrackDetail {
+    pub track: Track,
+    pub segments: Vec<TrackSegment>,
+    pub actions: Vec<TrackAction>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Snapshot {
+    tracks: Vec<(i64, String, String, String, i64, i64)>,
+    segments: Vec<(i64, Option<i64>, i64, i64, i64, String, u32, String, Option<i64>)>,
+    actions: Vec<(i64, Option<i64>, i64, String, bool, String, i64)>,
+}
+
+const SEG_COLS: &str = "s.id, s.track_id, s.meeting_id, m.title, m.created_at, s.start_ms, s.end_ms, s.excerpt, s.words, s.state, s.rejected_from";
+
+fn seg_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackSegment> {
+    Ok(TrackSegment {
+        id: r.get(0)?,
+        track_id: r.get(1)?,
+        meeting_id: r.get(2)?,
+        meeting_title: r.get(3)?,
+        meeting_at: r.get(4)?,
+        start_ms: r.get(5)?,
+        end_ms: r.get(6)?,
+        excerpt: r.get(7)?,
+        words: r.get(8)?,
+        state: r.get(9)?,
+        rejected_from: r.get(10)?,
+    })
+}
+
+fn action_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackAction> {
+    Ok(TrackAction { id: r.get(0)?, track_id: r.get(1)?, meeting_id: r.get(2)?, text: r.get(3)?, done: r.get::<_, i64>(4)? != 0, closed_hint: r.get(5)?, created_at: r.get(6)? })
+}
+
+impl Db {
+    pub fn tracks(&self) -> Result<Vec<Track>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT t.id, t.name, t.name_source, t.summary, t.created_at, t.updated_at,
+                    (SELECT COUNT(DISTINCT meeting_id) FROM track_segments WHERE track_id = t.id AND state = 'assigned'),
+                    (SELECT COUNT(*) FROM track_actions WHERE track_id = t.id AND done = 0)
+               FROM tracks t ORDER BY t.updated_at DESC, t.id DESC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(Track { id: r.get(0)?, name: r.get(1)?, name_source: r.get(2)?, summary: r.get(3)?, created_at: r.get(4)?, updated_at: r.get(5)?, meetings: r.get(6)?, open_actions: r.get(7)? })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    pub fn track_detail(&self, id: i64) -> Result<TrackDetail> {
+        let track = self.tracks()?.into_iter().find(|t| t.id == id).ok_or_else(|| Error::Other("No such track".into()))?;
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {SEG_COLS} FROM track_segments s JOIN meetings m ON m.id = s.meeting_id
+              WHERE s.track_id = ?1 AND s.state = 'assigned' ORDER BY m.created_at DESC, s.start_ms"
+        ))?;
+        let segments = stmt.query_map(params![id], seg_row)?.collect::<std::result::Result<_, _>>()?;
+        let mut stmt = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at FROM track_actions WHERE track_id = ?1 ORDER BY done, created_at DESC, id DESC")?;
+        let actions = stmt.query_map(params![id], action_row)?.collect::<std::result::Result<_, _>>()?;
+        Ok(TrackDetail { track, segments, actions })
+    }
+
+    /// Segments of one meeting (to show which tracks it touched), and of the stored candidates.
+    pub fn track_segments_of_meeting(&self, meeting_id: i64) -> Result<Vec<TrackSegment>> {
+        let mut stmt = self.conn.prepare(&format!("SELECT {SEG_COLS} FROM track_segments s JOIN meetings m ON m.id = s.meeting_id WHERE s.meeting_id = ?1 ORDER BY s.start_ms"))?;
+        let rows: Vec<_> = stmt.query_map(params![meeting_id], seg_row)?.collect::<std::result::Result<_, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn candidate_segments(&self) -> Result<Vec<TrackSegment>> {
+        let mut stmt = self.conn.prepare(&format!("SELECT {SEG_COLS} FROM track_segments s JOIN meetings m ON m.id = s.meeting_id WHERE s.state = 'candidate' ORDER BY m.created_at DESC LIMIT 200"))?;
+        let rows: Vec<_> = stmt.query_map([], seg_row)?.collect::<std::result::Result<_, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn track_actions_open(&self, track_id: i64) -> Result<Vec<TrackAction>> {
+        let mut stmt = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at FROM track_actions WHERE track_id = ?1 AND done = 0")?;
+        let rows: Vec<_> = stmt.query_map(params![track_id], action_row)?.collect::<std::result::Result<_, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn create_track(&self, name: &str, user_named: bool) -> Result<i64> {
+        let name = clean_name(name)?;
+        if name.is_empty() {
+            return Err(Error::Other("A track needs a name".into()));
+        }
+        let t = now();
+        self.conn.execute("INSERT INTO tracks (name, name_source, summary, created_at, updated_at) VALUES (?1, ?2, '', ?3, ?3)", params![name, if user_named { "user" } else { "auto" }, t])?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn rename_track(&self, id: i64, name: &str) -> Result<()> {
+        let name = clean_name(name)?;
+        if name.is_empty() {
+            return Err(Error::Other("A track needs a name".into()));
+        }
+        self.conn.execute("UPDATE tracks SET name = ?1, name_source = 'user' WHERE id = ?2", params![name, id])?;
+        Ok(())
+    }
+
+    pub fn set_track_summary(&self, id: i64, summary: &str) -> Result<()> {
+        self.conn.execute("UPDATE tracks SET summary = ?1, updated_at = ?2 WHERE id = ?3", params![summary, now(), id])?;
+        Ok(())
+    }
+
+    /// Put `from`'s segments and actions into `into`, and remove `from`.
+    pub fn merge_tracks(&self, from: i64, into: i64) -> Result<()> {
+        if from == into {
+            return Err(Error::Other("Choose two different tracks".into()));
+        }
+        self.conn.execute("UPDATE track_segments SET track_id = ?1 WHERE track_id = ?2", params![into, from])?;
+        self.conn.execute("UPDATE track_segments SET rejected_from = ?1 WHERE rejected_from = ?2", params![into, from])?;
+        self.conn.execute("UPDATE track_actions SET track_id = ?1 WHERE track_id = ?2", params![into, from])?;
+        self.conn.execute("DELETE FROM tracks WHERE id = ?1", params![from])?;
+        self.conn.execute("UPDATE tracks SET updated_at = ?1 WHERE id = ?2", params![now(), into])?;
+        Ok(())
+    }
+
+    /// Remove a track. Its segments become candidates again (they may form a track later), its actions lose their track.
+    pub fn delete_track(&self, id: i64) -> Result<()> {
+        self.conn.execute("UPDATE track_segments SET state = 'unfiled' WHERE track_id = ?1", params![id])?;
+        self.conn.execute("DELETE FROM tracks WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    /// Move some of a track's segments (and nothing else) into a new track.
+    pub fn split_track(&self, id: i64, segment_ids: &[i64], new_name: &str) -> Result<i64> {
+        let new = self.create_track(new_name, true)?;
+        for s in segment_ids {
+            self.conn.execute("UPDATE track_segments SET track_id = ?1 WHERE id = ?2 AND track_id = ?3", params![new, s, id])?;
+        }
+        Ok(new)
+    }
+
+    /// "Not this track": the segment leaves the track and is never put back in it.
+    pub fn reject_segment(&self, segment_id: i64) -> Result<()> {
+        self.conn.execute("UPDATE track_segments SET rejected_from = track_id, track_id = NULL, state = 'unfiled' WHERE id = ?1", params![segment_id])?;
+        Ok(())
+    }
+
+    pub fn move_segment(&self, segment_id: i64, track_id: i64) -> Result<()> {
+        self.conn.execute("UPDATE track_segments SET track_id = ?1, state = 'assigned' WHERE id = ?2", params![track_id, segment_id])?;
+        Ok(())
+    }
+
+    pub fn set_action_done(&self, id: i64, done: bool) -> Result<()> {
+        self.conn.execute("UPDATE track_actions SET done = ?1, closed_hint = '' WHERE id = ?2", params![done as i64, id])?;
+        Ok(())
+    }
+
+    pub fn set_action_hint(&self, id: i64, hint: &str) -> Result<()> {
+        self.conn.execute("UPDATE track_actions SET closed_hint = ?1 WHERE id = ?2", params![hint, id])?;
+        Ok(())
+    }
+
+    pub fn add_track_segment(&self, track_id: Option<i64>, meeting_id: i64, start_ms: i64, end_ms: i64, excerpt: &str, words: u32, state: &str) -> Result<i64> {
+        self.conn.execute(
+            "INSERT INTO track_segments (track_id, meeting_id, start_ms, end_ms, excerpt, words, state) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![track_id, meeting_id, start_ms, end_ms, excerpt, words, state],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn add_track_action(&self, track_id: Option<i64>, meeting_id: i64, text: &str) -> Result<i64> {
+        self.conn.execute("INSERT INTO track_actions (track_id, meeting_id, text, done, closed_hint, created_at) VALUES (?1, ?2, ?3, 0, '', ?4)", params![track_id, meeting_id, text, now()])?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Forget what was automatically worked out for a meeting, ahead of working it out again. What the person decided
+    /// (segments they took out of a track, actions they ticked) stays.
+    pub fn clear_automatic_tracks(&self, meeting_id: i64) -> Result<()> {
+        self.conn.execute("DELETE FROM track_segments WHERE meeting_id = ?1 AND state IN ('assigned','candidate')", params![meeting_id])?;
+        self.conn.execute("DELETE FROM track_actions WHERE meeting_id = ?1 AND done = 0", params![meeting_id])?;
+        Ok(())
+    }
+
+    /// Tracks left with no segments (all their meetings were deleted or re-filed) are removed, unless the person named them.
+    pub fn drop_empty_tracks(&self) -> Result<()> {
+        self.conn.execute(
+            "DELETE FROM tracks WHERE name_source = 'auto' AND NOT EXISTS (SELECT 1 FROM track_segments WHERE track_id = tracks.id AND state = 'assigned')",
+            [],
+        )?;
+        Ok(())
+    }
+
+    pub fn tracks_snapshot(&self) -> Result<String> {
+        let tracks = self.conn.prepare("SELECT id, name, name_source, summary, created_at, updated_at FROM tracks")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        let segments = self.conn.prepare("SELECT id, track_id, meeting_id, start_ms, end_ms, excerpt, words, state, rejected_from FROM track_segments")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        let actions = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at FROM track_actions")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, i64>(4)? != 0, r.get(5)?, r.get(6)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        serde_json::to_string(&Snapshot { tracks, segments, actions }).map_err(|e| Error::Other(e.to_string()))
+    }
+
+    /// Put the tracks back as a `tracks_snapshot` had them (undo). Segments of meetings deleted since are skipped.
+    pub fn tracks_restore(&self, snapshot: &str) -> Result<()> {
+        let s: Snapshot = serde_json::from_str(snapshot).map_err(|e| Error::Other(e.to_string()))?;
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM track_actions", [])?;
+        tx.execute("DELETE FROM track_segments", [])?;
+        tx.execute("DELETE FROM tracks", [])?;
+        for t in &s.tracks {
+            tx.execute("INSERT INTO tracks (id, name, name_source, summary, created_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6)", params![t.0, t.1, t.2, t.3, t.4, t.5])?;
+        }
+        for g in &s.segments {
+            let exists: i64 = tx.query_row("SELECT COUNT(*) FROM meetings WHERE id = ?1", params![g.2], |r| r.get(0))?;
+            if exists == 0 {
+                continue;
+            }
+            tx.execute("INSERT INTO track_segments (id, track_id, meeting_id, start_ms, end_ms, excerpt, words, state, rejected_from) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)", params![g.0, g.1, g.2, g.3, g.4, g.5, g.6, g.7, g.8])?;
+        }
+        for a in &s.actions {
+            let exists: i64 = tx.query_row("SELECT COUNT(*) FROM meetings WHERE id = ?1", params![a.2], |r| r.get(0))?;
+            if exists == 0 {
+                continue;
+            }
+            tx.execute("INSERT INTO track_actions (id, track_id, meeting_id, text, done, closed_hint, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)", params![a.0, a.1, a.2, a.3, a.4 as i64, a.5, a.6])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+}

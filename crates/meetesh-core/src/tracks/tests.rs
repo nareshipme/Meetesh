@@ -1,0 +1,420 @@
+use super::*;
+use crate::TranscriptSegment;
+
+/// A tiny deterministic random source, so the synthetic meetings are the same on every run.
+pub struct Lcg(u64);
+impl Lcg {
+    pub fn new(seed: u64) -> Self {
+        Lcg(seed)
+    }
+    pub fn next(&mut self, n: usize) -> usize {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((self.0 >> 33) as usize) % n
+    }
+}
+
+pub const CONTRACT: &[&str] = &["vendor", "contract", "pricing", "renewal", "legal", "clause", "invoice", "negotiation", "discount", "signature", "procurement", "terms"];
+pub const LAUNCH: &[&str] = &["release", "rollout", "feature", "marketing", "beta", "changelog", "launch", "customers", "announcement", "landing", "waitlist", "pilot"];
+pub const HIRING: &[&str] = &["candidate", "interview", "offer", "recruiter", "headcount", "resume", "engineer", "onboarding", "salary", "referral", "panel", "shortlist"];
+pub const INFRA: &[&str] = &["database", "migration", "latency", "server", "deploy", "cluster", "backup", "outage", "replica", "index", "queue", "rollback"];
+pub const CHAT: &[&str] = &["weekend", "coffee", "weather", "holiday", "lunch", "traffic", "movie", "birthday", "football", "garden", "trip", "dinner"];
+const GLUE: &[&str] = &["we", "should", "talk", "about", "the", "and", "then", "it", "is", "for", "with", "that", "so", "on", "to", "a", "have", "can", "will", "of"];
+
+/// `n` lines about a topic: each line mixes the topic's words with everyday words, so topics overlap in the little words only.
+pub fn lines_about(topic: &[&str], n: usize, rng: &mut Lcg) -> Vec<String> {
+    (0..n)
+        .map(|_| {
+            let mut words: Vec<&str> = vec![];
+            for _ in 0..4 {
+                words.push(topic[rng.next(topic.len())]);
+            }
+            for _ in 0..7 {
+                words.push(GLUE[rng.next(GLUE.len())]);
+            }
+            for i in (1..words.len()).rev() {
+                words.swap(i, rng.next(i + 1));
+            }
+            words.join(" ")
+        })
+        .collect()
+}
+
+/// Small talk: different words every time (nobody chats about the same thing in the same words twice).
+pub fn chat_lines(n: usize, rng: &mut Lcg) -> Vec<String> {
+    let syll = ["ba", "ko", "ri", "mu", "tel", "san", "vor", "lin", "dek", "pa", "zun", "fo", "gar", "hel", "mik", "nor"];
+    (0..n)
+        .map(|_| {
+            let mut words: Vec<String> = (0..4).map(|_| format!("{}{}{}", syll[rng.next(16)], syll[rng.next(16)], syll[rng.next(16)])).collect();
+            for _ in 0..7 {
+                words.push(GLUE[rng.next(GLUE.len())].to_string());
+            }
+            words.join(" ")
+        })
+        .collect()
+}
+
+pub fn add_meeting(db: &Db, title: &str, lines: &[String], actions: &[&str]) -> i64 {
+    let m = db.create_meeting(Some(title)).unwrap();
+    for (i, l) in lines.iter().enumerate() {
+        db.append_transcript_segment(m.id, "test", &TranscriptSegment::new(i as i64 * 4000, i as i64 * 4000 + 3500, l.clone())).unwrap();
+    }
+    if !actions.is_empty() {
+        let notes = format!("## Summary\nTalked.\n\n## Action items\n{}", actions.iter().map(|a| format!("- {a}\n")).collect::<String>());
+        db.set_summary(m.id, &notes, "test").unwrap();
+    }
+    m.id
+}
+
+fn track_of(db: &Db, meeting: i64, ms: i64) -> Option<i64> {
+    db.track_segments_of_meeting(meeting).unwrap().into_iter().find(|s| s.start_ms <= ms && ms <= s.end_ms && s.state == seg_state::ASSIGNED).and_then(|s| s.track_id)
+}
+
+#[test]
+fn a_meeting_about_two_topics_is_cut_where_the_topic_changes() {
+    let mut r = Lcg::new(1);
+    let mut lines = lines_about(CONTRACT, 14, &mut r);
+    lines.extend(lines_about(LAUNCH, 14, &mut r));
+    let t: Vec<TranscriptSegment> = lines.iter().enumerate().map(|(i, l)| TranscriptSegment::new(i as i64 * 4000, i as i64 * 4000 + 3500, l.clone())).collect();
+    let parts = stretches(&t, &Config::default());
+    assert_eq!(parts.len(), 2, "{:?}", parts.iter().map(|p| (p.start_ms, p.words)).collect::<Vec<_>>());
+    let cut = parts[1].start_ms / 4000;
+    assert!((cut - 14).abs() <= 2, "cut at line {cut}");
+}
+
+#[test]
+fn one_topic_stays_one_stretch() {
+    let mut r = Lcg::new(2);
+    let lines = lines_about(INFRA, 30, &mut r);
+    let t: Vec<TranscriptSegment> = lines.iter().enumerate().map(|(i, l)| TranscriptSegment::new(i as i64 * 4000, i as i64 * 4000 + 3500, l.clone())).collect();
+    assert_eq!(stretches(&t, &Config::default()).len(), 1);
+}
+
+#[test]
+fn small_talk_and_a_one_off_meeting_make_no_track() {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(3);
+    let id = add_meeting(&db, "Chat", &chat_lines(12, &mut r), &[]);
+    let f = file_meeting(&db, &HeuristicModel, id, &Config::default()).unwrap();
+    assert_eq!((f.new_tracks, f.joined), (0, 0));
+    assert!(db.tracks().unwrap().is_empty());
+}
+
+#[test]
+fn a_topic_that_comes_back_becomes_a_track_and_the_third_meeting_joins_it() {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(4);
+    let a = add_meeting(&db, "Mon sync", &lines_about(CONTRACT, 12, &mut r), &[]);
+    assert_eq!(file_meeting(&db, &HeuristicModel, a, &Config::default()).unwrap().new_tracks, 0, "once is not a track");
+    let b = add_meeting(&db, "Wed sync", &lines_about(CONTRACT, 12, &mut r), &[]);
+    let fb = file_meeting(&db, &HeuristicModel, b, &Config::default()).unwrap();
+    assert_eq!(fb.new_tracks, 1);
+    let tracks = db.tracks().unwrap();
+    assert_eq!(tracks.len(), 1);
+    assert_eq!(tracks[0].meetings, 2, "the first meeting's stretch was brought in too");
+    let c = add_meeting(&db, "Fri sync", &lines_about(CONTRACT, 12, &mut r), &[]);
+    let fc = file_meeting(&db, &HeuristicModel, c, &Config::default()).unwrap();
+    assert_eq!((fc.joined, fc.new_tracks), (1, 0));
+    assert_eq!(db.tracks().unwrap()[0].meetings, 3);
+}
+
+#[test]
+fn one_meeting_can_touch_two_tracks_and_actions_follow_their_topic() {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(5);
+    for _ in 0..2 {
+        let c = add_meeting(&db, "contract", &lines_about(CONTRACT, 12, &mut r), &[]);
+        file_meeting(&db, &HeuristicModel, c, &Config::default()).unwrap();
+        let l = add_meeting(&db, "launch", &lines_about(LAUNCH, 12, &mut r), &[]);
+        file_meeting(&db, &HeuristicModel, l, &Config::default()).unwrap();
+    }
+    assert_eq!(db.tracks().unwrap().len(), 2);
+    let mut lines = lines_about(CONTRACT, 12, &mut r);
+    lines.extend(lines_about(LAUNCH, 12, &mut r));
+    let m = add_meeting(&db, "Big sync", &lines, &["Send the renewal invoice to the vendor", "Publish the beta changelog for customers"]);
+    let f = file_meeting(&db, &HeuristicModel, m, &Config::default()).unwrap();
+    assert_eq!(f.joined, 2);
+    let t1 = track_of(&db, m, 5_000).unwrap();
+    let t2 = track_of(&db, m, 20 * 4_000).unwrap();
+    assert_ne!(t1, t2);
+    let d1 = db.track_detail(t1).unwrap();
+    let d2 = db.track_detail(t2).unwrap();
+    assert!(d1.actions.iter().any(|a| a.text.contains("invoice")));
+    assert!(d2.actions.iter().any(|a| a.text.contains("changelog")));
+    assert!(!d1.actions.iter().any(|a| a.text.contains("changelog")));
+}
+
+#[test]
+fn filing_again_replaces_its_own_work_and_keeps_what_the_person_decided() {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(6);
+    let a = add_meeting(&db, "a", &lines_about(HIRING, 12, &mut r), &[]);
+    file_meeting(&db, &HeuristicModel, a, &Config::default()).unwrap();
+    let b = add_meeting(&db, "b", &lines_about(HIRING, 12, &mut r), &[]);
+    file_meeting(&db, &HeuristicModel, b, &Config::default()).unwrap();
+    let before = db.tracks().unwrap();
+    file_meeting(&db, &HeuristicModel, b, &Config::default()).unwrap();
+    assert_eq!(db.tracks().unwrap().len(), before.len(), "no duplicate track");
+    // "not this track" sticks across another filing
+    let t = db.tracks().unwrap()[0].id;
+    let seg = db.track_detail(t).unwrap().segments.into_iter().find(|s| s.meeting_id == b).unwrap();
+    db.reject_segment(seg.id).unwrap();
+    file_meeting(&db, &HeuristicModel, b, &Config::default()).unwrap();
+    assert!(db.track_detail(t).map(|d| d.segments.iter().all(|s| s.meeting_id != b)).unwrap_or(true));
+}
+
+#[test]
+fn corrections_work_and_can_be_undone() {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(7);
+    for _ in 0..2 {
+        let c = add_meeting(&db, "c", &lines_about(CONTRACT, 12, &mut r), &[]);
+        file_meeting(&db, &HeuristicModel, c, &Config::default()).unwrap();
+        let l = add_meeting(&db, "l", &lines_about(LAUNCH, 12, &mut r), &[]);
+        file_meeting(&db, &HeuristicModel, l, &Config::default()).unwrap();
+    }
+    let snap = db.tracks_snapshot().unwrap();
+    let ts = db.tracks().unwrap();
+    assert_eq!(ts.len(), 2);
+    db.rename_track(ts[0].id, "  Vendor   deal ").unwrap();
+    assert_eq!(db.tracks().unwrap().iter().find(|t| t.id == ts[0].id).unwrap().name, "Vendor deal");
+    db.merge_tracks(ts[0].id, ts[1].id).unwrap();
+    assert_eq!(db.tracks().unwrap().len(), 1);
+    assert_eq!(db.tracks().unwrap()[0].meetings, 4);
+    db.tracks_restore(&snap).unwrap();
+    assert_eq!(db.tracks().unwrap().len(), 2, "undo brings the merged track back");
+    assert_eq!(db.tracks().unwrap().iter().map(|t| t.meetings).sum::<u32>(), 4);
+    let t = db.tracks().unwrap()[0].id;
+    db.delete_track(t).unwrap();
+    assert_eq!(db.tracks().unwrap().len(), 1);
+}
+
+#[test]
+fn a_later_meeting_that_says_done_suggests_closing_an_open_action() {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(8);
+    let a = add_meeting(&db, "a", &lines_about(CONTRACT, 12, &mut r), &["Send the renewal invoice to the vendor"]);
+    file_meeting(&db, &HeuristicModel, a, &Config::default()).unwrap();
+    let mut lines = lines_about(CONTRACT, 12, &mut r);
+    lines[3] = "the renewal invoice for the vendor is done and sent".into();
+    let b = add_meeting(&db, "b", &lines, &[]);
+    file_meeting(&db, &HeuristicModel, b, &Config::default()).unwrap();
+    let t = db.tracks().unwrap()[0].id;
+    let actions = db.track_detail(t).unwrap().actions;
+    let a1 = actions.iter().find(|a| a.text.contains("invoice")).unwrap();
+    assert!(!a1.done, "never closed without the person");
+    assert!(a1.closed_hint.contains("done"), "{:?}", a1.closed_hint);
+}
+
+#[test]
+fn deleting_a_meeting_removes_its_stretches_and_an_emptied_track() {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(9);
+    let a = add_meeting(&db, "a", &lines_about(INFRA, 12, &mut r), &[]);
+    file_meeting(&db, &HeuristicModel, a, &Config::default()).unwrap();
+    let b = add_meeting(&db, "b", &lines_about(INFRA, 12, &mut r), &[]);
+    file_meeting(&db, &HeuristicModel, b, &Config::default()).unwrap();
+    assert_eq!(db.tracks().unwrap().len(), 1);
+    db.delete_meeting(a).unwrap();
+    db.delete_meeting(b).unwrap();
+    db.drop_empty_tracks().unwrap();
+    assert!(db.tracks().unwrap().is_empty());
+}
+
+#[test]
+fn action_items_are_read_from_the_notes() {
+    let notes = "## Summary\nx\n\n## Decisions\n- d\n\n## Action items\n- Alice sends the deck\n- Bob books the room\n\n## Other\n- not an action";
+    assert_eq!(action_items(notes), ["Alice sends the deck", "Bob books the room"]);
+    assert!(action_items("").is_empty());
+}
+
+/// Lines about a topic where each topic word is, with probability `noise`, a word from another topic instead
+/// (real meetings mix threads: the launch needs the contract signed, the hire needs the headcount approved).
+fn noisy_lines(topic: usize, n: usize, noise: f32, rng: &mut Lcg) -> Vec<String> {
+    let topics = [CONTRACT, LAUNCH, HIRING, INFRA];
+    (0..n)
+        .map(|_| {
+            let mut words: Vec<&str> = vec![];
+            for _ in 0..4 {
+                let t = if (rng.next(1000) as f32) < noise * 1000.0 { (topic + 1 + rng.next(3)) % 4 } else { topic };
+                words.push(topics[t][rng.next(12)]);
+            }
+            for _ in 0..7 {
+                words.push(GLUE[rng.next(GLUE.len())]);
+            }
+            for i in (1..words.len()).rev() {
+                words.swap(i, rng.next(i + 1));
+            }
+            words.join(" ")
+        })
+        .collect()
+}
+
+#[derive(Default, Debug)]
+struct Score {
+    stretches: usize,
+    boundary_hits: usize,
+    boundaries: usize,
+    assigned_right: usize,
+    assigned: usize,
+    recurring: usize,
+    recurring_filed: usize,
+    chat: usize,
+    chat_filed: usize,
+    tracks: usize,
+}
+
+/// Twelve meetings of one to three stretches each over four real topics, some small talk, and a one-off topic.
+fn simulate(seed: u64, noise: f32) -> Score {
+    simulate_with(seed, noise, &Config::default())
+}
+
+fn simulate_with(seed: u64, noise: f32, cfg: &Config) -> Score {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(seed);
+    let mut sc = Score::default();
+    // (meeting id, per-line truth: Some(topic) or None for chat), kept to judge the result at the end
+    let mut truth: Vec<(i64, Vec<Option<usize>>)> = vec![];
+    let mut seen = [0usize; 4];
+    for m in 0..12 {
+        let mut lines = vec![];
+        let mut lt: Vec<Option<usize>> = vec![];
+        let k = 1 + r.next(3);
+        let mut cuts = 0;
+        for j in 0..k {
+            let n = 10 + r.next(8);
+            // one in five stretches is small talk; topic 3 appears only once (a one-off)
+            let t = if r.next(5) == 0 { None } else { Some(if m == 5 && j == 0 { 3 } else { r.next(3) }) };
+            let l = match t {
+                Some(t) => noisy_lines(t, n, noise, &mut r),
+                None => chat_lines(n, &mut r),
+            };
+            if j > 0 {
+                cuts += 1;
+            }
+            lt.extend(std::iter::repeat(t).take(l.len()));
+            lines.extend(l);
+        }
+        let _ = cuts;
+        let id = add_meeting(&db, &format!("m{m}"), &lines, &[]);
+        file_meeting(&db, &HeuristicModel, id, cfg).unwrap();
+        truth.push((id, lt));
+        for t in truth.last().unwrap().1.iter().flatten().copied().collect::<std::collections::BTreeSet<_>>() {
+            seen[t] += 1;
+        }
+    }
+    // judge: for every true stretch (a run of one label), where did its middle end up?
+    let tracks = db.tracks().unwrap();
+    sc.tracks = tracks.len();
+    let mut majority: std::collections::HashMap<i64, usize> = Default::default();
+    {
+        let mut votes: std::collections::HashMap<i64, [usize; 5]> = Default::default();
+        for (id, lt) in &truth {
+            for s in db.track_segments_of_meeting(*id).unwrap() {
+                if let (Some(t), seg_state::ASSIGNED) = (s.track_id, s.state.as_str()) {
+                    let mid = ((s.start_ms + s.end_ms) / 2 / 4000) as usize;
+                    let label = lt.get(mid.min(lt.len() - 1)).copied().flatten().unwrap_or(4);
+                    votes.entry(t).or_default()[label] += 1;
+                }
+            }
+        }
+        for (t, v) in votes {
+            majority.insert(t, (0..5).max_by_key(|&i| v[i]).unwrap());
+        }
+    }
+    let mut counted = [0usize; 4];
+    for (id, lt) in &truth {
+        let mut runs: Vec<(usize, usize, Option<usize>)> = vec![];
+        for (i, l) in lt.iter().enumerate() {
+            match runs.last_mut() {
+                Some(r) if r.2 == *l => r.1 = i + 1,
+                _ => runs.push((i, i + 1, *l)),
+            }
+        }
+        sc.boundaries += runs.len() - 1;
+        let segs = db.track_segments_of_meeting(*id).unwrap();
+        let found: Vec<i64> = segs.iter().skip(1).map(|s| s.start_ms / 4000).collect();
+        for w in runs.windows(2) {
+            if found.iter().any(|f| (*f - w[1].0 as i64).abs() <= 2) {
+                sc.boundary_hits += 1;
+            }
+        }
+        sc.stretches += runs.len();
+        for (a, b, label) in runs {
+            let mid = (a + b) / 2;
+            let ms = mid as i64 * 4000;
+            let assigned = segs.iter().find(|s| s.start_ms <= ms && ms <= s.end_ms && s.state == seg_state::ASSIGNED).and_then(|s| s.track_id);
+            match label {
+                None => {
+                    sc.chat += 1;
+                    if assigned.is_some() {
+                        sc.chat_filed += 1;
+                    }
+                }
+                Some(t) => {
+                    counted[t] += 1;
+                    if counted[t] >= 2 && seen[t] >= 2 {
+                        sc.recurring += 1;
+                        if assigned.is_some() {
+                            sc.recurring_filed += 1;
+                        }
+                    }
+                    if let Some(tr) = assigned {
+                        sc.assigned += 1;
+                        if majority.get(&tr) == Some(&t) {
+                            sc.assigned_right += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    sc
+}
+
+/// `cargo test -p meetesh-core --lib tracks::tests::bench -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn bench() {
+    println!("noise | boundaries found | filed under the right track | recurring stretches filed | small talk wrongly filed | tracks made (3 real recurring topics)");
+    for noise in [0.0f32, 0.15, 0.3, 0.45] {
+        let mut t = Score::default();
+        let runs = 40;
+        let mut tracks = 0.0;
+        for seed in 0..runs {
+            let s = simulate(1000 + seed, noise);
+            t.stretches += s.stretches;
+            t.boundaries += s.boundaries;
+            t.boundary_hits += s.boundary_hits;
+            t.assigned += s.assigned;
+            t.assigned_right += s.assigned_right;
+            t.recurring += s.recurring;
+            t.recurring_filed += s.recurring_filed;
+            t.chat += s.chat;
+            t.chat_filed += s.chat_filed;
+            tracks += s.tracks as f32;
+        }
+        let pct = |a: usize, b: usize| if b == 0 { 0.0 } else { 100.0 * a as f32 / b as f32 };
+        println!(
+            "{:.2} | {:.0}% of {} | {:.0}% of {} | {:.0}% of {} | {:.0}% of {} | {:.1} per run",
+            noise, pct(t.boundary_hits, t.boundaries), t.boundaries, pct(t.assigned_right, t.assigned), t.assigned, pct(t.recurring_filed, t.recurring), t.recurring, pct(t.chat_filed, t.chat), t.chat, tracks / runs as f32
+        );
+    }
+}
+
+#[test]
+#[ignore]
+fn sweep() {
+    for (window, drop, join, margin) in [(6usize, 0.15f32, 0.22f32, 0.04f32), (6, 0.25, 0.22, 0.04), (6, 0.35, 0.22, 0.04), (8, 0.30, 0.22, 0.04), (6, 0.30, 0.30, 0.08), (6, 0.30, 0.35, 0.10)] {
+        let cfg = Config { window, drop_below: drop, join_at: join, join_margin: margin, ..Config::default() };
+        let mut line = format!("w{window} drop{drop} join{join} margin{margin}:");
+        for noise in [0.0f32, 0.15, 0.3] {
+            let (mut right, mut assigned, mut hits, mut bs, mut rf, mut rc, mut cf) = (0, 0, 0, 0, 0, 0, 0);
+            for seed in 0..30 {
+                let s = simulate_with(2000 + seed, noise, &cfg);
+                right += s.assigned_right; assigned += s.assigned; hits += s.boundary_hits; bs += s.boundaries; rf += s.recurring_filed; rc += s.recurring; cf += s.chat_filed;
+            }
+            line += &format!("  n{noise}: cut {}% right {}% filed {}% chat {}", 100 * hits / bs.max(1), 100 * right / assigned.max(1), 100 * rf / rc.max(1), cf);
+        }
+        println!("{line}");
+    }
+}

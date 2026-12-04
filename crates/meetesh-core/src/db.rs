@@ -143,6 +143,39 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         person_id  INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
         PRIMARY KEY (meeting_id, speaker, person_id)
      );",
+    // 15: tracks of work, found automatically across meetings (see `crate::tracks`). `track_segments` are topic
+    //     stretches of a meeting (in a track, or a candidate that may become one); `track_actions` are action items.
+    "CREATE TABLE tracks (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT    NOT NULL,
+        name_source TEXT    NOT NULL DEFAULT 'auto',
+        summary     TEXT    NOT NULL DEFAULT '',
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+     );
+     CREATE TABLE track_segments (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        track_id      INTEGER REFERENCES tracks(id) ON DELETE SET NULL,
+        meeting_id    INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+        start_ms      INTEGER NOT NULL,
+        end_ms        INTEGER NOT NULL,
+        excerpt       TEXT    NOT NULL,
+        words         INTEGER NOT NULL,
+        state         TEXT    NOT NULL,
+        rejected_from INTEGER
+     );
+     CREATE INDEX track_segments_meeting ON track_segments(meeting_id);
+     CREATE INDEX track_segments_track ON track_segments(track_id);
+     CREATE TABLE track_actions (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        track_id    INTEGER REFERENCES tracks(id) ON DELETE SET NULL,
+        meeting_id  INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+        text        TEXT    NOT NULL,
+        done        INTEGER NOT NULL DEFAULT 0,
+        closed_hint TEXT    NOT NULL DEFAULT '',
+        created_at  INTEGER NOT NULL
+     );
+     CREATE INDEX track_actions_track ON track_actions(track_id);",
 ];
 
 /// Values of `Meeting::title_source`.
@@ -202,6 +235,8 @@ pub struct Meeting {
 mod people;
 pub use people::{PersonInfo, Suggestion, MAX_SAMPLES_PER_PERSON};
 mod search;
+mod tracks;
+pub use tracks::{seg_state, Track, TrackAction, TrackDetail, TrackSegment};
 pub use search::{Match, MatchKind, SearchResult, HIT_END, HIT_START};
 
 pub struct Db {
