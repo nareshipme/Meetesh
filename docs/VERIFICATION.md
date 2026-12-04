@@ -66,4 +66,5 @@ Newest first. One line per report: date, who, what, result.
 - 2026-11-22: maintainer on Windows: a machine with a GPU showed "CPU" for live assist (cause: a normal build contains no GPU backend; label added, see PR #19); the transcript did not seem to follow new lines; the interface felt too bulky (redesign); asked for per-job model choice, speaker recognition, hints that use earlier meetings, readable default titles.
 - 2026-11-22: five features merged to `main` (#13 to #17). None of them has been run on real hardware yet.
 
+- Settings groups, search and automatic model list: mock UI checked by script with a screenshot. Real OpenRouter listing with a real key: **not yet tried**.
 - Continue recording: mock UI flow checked by script (button, consent, recording, stop, again). Real microphone and real audio append: **not yet tried on hardware**.

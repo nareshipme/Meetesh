@@ -7,6 +7,7 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 [Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.3)
 
+- **Settings are grouped and searchable.** Five groups (Models & notes, Features, Privacy & data, Other apps, About) as tabs, plus a search box that looks across all of them. The online model list now loads by itself once a key is saved (a small ↻ refreshes it); the "List models" button is gone.
 - **Continue recording.** A finished meeting has a "Continue recording" button (and the menu bar icon has "Continue last meeting…"): what is said now is added to the same meeting after the transcript so far, and the notes are written again. The consent notice is shown again.
 - **People is on by default.** It stays inert until you install the voice fingerprint model and name a speaker; turn it off or delete everything in Settings > People.
 - **Fixed: Meetesh stopped responding as soon as you started a recording** (seen on Windows and an Intel Mac with 0.1.2; it affected every system). The new menu bar icon asked for a lock the recording start was already holding, so the app waited on itself forever. Please skip 0.1.2.
