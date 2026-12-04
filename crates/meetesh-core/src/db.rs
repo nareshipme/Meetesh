@@ -555,6 +555,11 @@ impl Db {
         let mut out = vec![];
         for m in stuck {
             let ms = crate::audio::wav::duration_ms(Path::new(&m.audio_dir)).unwrap_or(0) as i64;
+            if ms == 0 {
+                // Nothing reached disk: an empty shell, not a meeting worth keeping.
+                self.delete_meeting(m.id)?;
+                continue;
+            }
             self.conn.execute(
                 "UPDATE meetings SET status = ?1, duration_ms = ?2 WHERE id = ?3",
                 params![status::RECOVERED, ms, m.id],

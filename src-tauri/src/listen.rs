@@ -285,18 +285,16 @@ fn run(me: &Arc<Listener>, app: &AppHandle, device: Option<String>, rx: std::syn
                 let st = app.state::<AppState>();
                 let sound = RecordingPreRoll { mic: m.pre_roll.snapshot(), system: sys.as_ref().map(|s| s.pre_roll.snapshot()).unwrap_or_default() };
                 let with_system = sys.is_some();
-                let started = st
-                    .db
-                    .lock()
-                    .unwrap()
-                    .create_meeting(None)
-                    .and_then(|meeting| match recording::start_recording_with(app, meeting.id, device.clone(), with_system, Some(sound), true) {
-                        Ok(_) => Ok(meeting.id),
-                        Err(e) => {
-                            let _ = st.db.lock().unwrap().delete_meeting(meeting.id);
-                            Err(e)
-                        }
-                    });
+                // Create the meeting in its own short lock: start_recording_with locks the db again,
+                // and a std Mutex is not re-entrant (holding it across the call deadlocked on Windows).
+                let created = st.db.lock().unwrap().create_meeting(None);
+                let started = created.and_then(|meeting| match recording::start_recording_with(app, meeting.id, device.clone(), with_system, Some(sound), true) {
+                    Ok(_) => Ok(meeting.id),
+                    Err(e) => {
+                        let _ = st.db.lock().unwrap().delete_meeting(meeting.id);
+                        Err(e)
+                    }
+                });
                 match started {
                     Ok(id) => {
                         log::info!("a meeting started by itself (id {id})");
