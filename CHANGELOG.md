@@ -7,6 +7,7 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 [Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.3)
 
+- **Continue recording.** A finished meeting has a "Continue recording" button (and the menu bar icon has "Continue last meeting…"): what is said now is added to the same meeting after the transcript so far, and the notes are written again. The consent notice is shown again.
 - **People is on by default.** It stays inert until you install the voice fingerprint model and name a speaker; turn it off or delete everything in Settings > People.
 - **Fixed: Meetesh stopped responding as soon as you started a recording** (seen on Windows and an Intel Mac with 0.1.2; it affected every system). The new menu bar icon asked for a lock the recording start was already holding, so the app waited on itself forever. Please skip 0.1.2.
 - **Fixed: a downloaded speaker model (or voice fingerprint model) showed "starting to load..." forever.** These models are not kept in memory; they load for a few seconds when a meeting is processed. The row now says so.

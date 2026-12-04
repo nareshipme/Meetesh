@@ -350,6 +350,8 @@ export const api = {
   listInputDevices: () => invoke<InputDevice[]>("list_input_devices"),
   activeRecording: () => invoke<number | null>("active_recording"),
   systemAudioSupport: () => invoke<SystemAudioSupport>("system_audio_support"),
+  resumeRecording: (meetingId: number, device?: string, systemAudio?: boolean) =>
+    invoke<StartedRecording>("resume_recording", { meetingId, device, systemAudio }),
   startRecording: (meetingId: number, device?: string, systemAudio?: boolean) =>
     invoke<StartedRecording>("start_recording", { meetingId, device, systemAudio }),
   stopRecording: () => invoke<Meeting>("stop_recording"),

@@ -37,6 +37,8 @@ pub struct ActiveRecording {
     pub live: Option<Arc<Mutex<LiveSettle>>>,
     /// Started by the listener (not by the Record button).
     pub by_listener: bool,
+    /// When this recording continues a finished meeting: how long that meeting already was.
+    pub base_ms: i64,
 }
 
 pub struct TranscriptionJob {

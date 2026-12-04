@@ -43,6 +43,8 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
   const [systemSupport, setSystemSupport] = useState<SystemAudioSupport | null>(null);
   const [systemAudio, setSystemAudio] = useState(savedSystemAudio);
   const [consent, setConsent] = useState(autoConsent && meeting.duration_ms === 0);
+  // A finished meeting can be carried on (Stop pressed by mistake, or more to say): same consent notice.
+  const resuming = meeting.duration_ms > 0;
   const confirmRef = useRef<HTMLButtonElement>(null);
   const [level, setLevel] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -116,7 +118,8 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
     closeConsent(true);
     setBusy(true);
     try {
-      const started = await api.startRecording(meeting.id, device || undefined, systemSupport?.available && systemAudio);
+      const withSystem = systemSupport?.available && systemAudio;
+      const started = resuming ? await api.resumeRecording(meeting.id, device || undefined, withSystem) : await api.startRecording(meeting.id, device || undefined, withSystem);
       // The microphone is recording; only the other participants could not be captured.
       if (started.system_audio_error) notify("error", `${started.system_audio_error} Recording your microphone only.`);
     } catch (e) {
@@ -152,8 +155,8 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
     );
   }
 
-  // One recording per meeting for now: once it has audio, recording controls give way to its status.
-  if (meeting.duration_ms > 0) return null;
+  // A meeting that has audio can be continued once it is finished; otherwise there is nothing to offer.
+  if (meeting.duration_ms > 0 && meeting.status !== "stopped" && meeting.status !== "recovered") return null;
 
   if (consent) {
     return (
@@ -180,7 +183,7 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
         {systemSupport && !systemSupport.available && <p className="muted small">{systemSupport.reason}</p>}
         <div className="row">
           <button ref={confirmRef} className="btn btn-danger" onClick={start} disabled={busy}>
-            ● Everyone knows, start recording
+            {resuming ? "● Everyone knows, continue recording" : "● Everyone knows, start recording"}
           </button>
           <button className="btn" onClick={() => closeConsent(false)}>
             Cancel
@@ -200,8 +203,8 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
 
   return (
     <div className="recorder">
-      <button className="btn btn-primary" onClick={() => setConsent(true)} disabled={busy}>
-        ● Record
+      <button className={resuming ? "btn" : "btn btn-primary"} onClick={() => setConsent(true)} disabled={busy} title={resuming ? "Add to this meeting: what is said now follows the transcript so far, and the notes are made again" : undefined}>
+        {resuming ? "● Continue recording" : "● Record"}
       </button>
       <select aria-label="Microphone" value={device} onChange={(e) => chooseDevice(e.target.value)}>
         <option value="">Default microphone</option>

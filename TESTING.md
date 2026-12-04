@@ -331,3 +331,5 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] Notes: choose Gemma 3 4B for notes while hints stay on Gemma 4 E2B. Write notes for a meeting: they are written by the 4B model (the Notes tab says which), and a hint asked during that time still works. Memory use rises while the 4B model is loaded and falls again after the notes are done.
 - [ ] "Same as hints" returns notes to the hints model. Restart the app: all three choices are remembered.
 - [ ] Delete a model that is currently selected: the sidebar status says what is missing, and nothing crashes.
+
+- [ ] **Continue recording.** Record 20 seconds, press Stop, then **Continue recording** in the meeting (or the menu bar icon > **Continue last meeting…**). Consent is asked again. Talk, stop: the transcript has both parts in order with the second part's times after the first, the duration is the sum, and the notes are rewritten. With "Keep audio" on, **Export audio** plays both parts.

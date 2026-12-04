@@ -80,6 +80,7 @@ pub fn run() {
             recording::active_recording,
             recording::system_audio_support,
             recording::start_recording,
+            recording::resume_recording,
             recording::stop_recording,
             recording::export_audio,
             models::list_models,

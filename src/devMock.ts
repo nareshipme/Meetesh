@@ -183,14 +183,16 @@ export function installMock(variant: string) {
 
   const find = (id: number) => meetings.find((m) => m.id === id)!;
 
-  function startRecordingSim(id: number, withSystem: boolean) {
+  let resumeBase = 0; // when a finished meeting is continued: how long it already was
+  function startRecordingSim(id: number, withSystem: boolean, resume = false) {
     recordingId = id;
+    resumeBase = resume ? find(id).duration_ms : 0;
     startPointsSim(id);
     find(id).has_system_audio = withSystem;
     find(id).status = "recording";
     const t0 = Date.now();
     let line = 0;
-    transcripts.set(id, []);
+    if (!resume) transcripts.set(id, []);
     timers.push(
       window.setInterval(() => {
         const speaking = Math.floor((Date.now() - t0) / 1500) % 3 !== 2;
@@ -198,7 +200,7 @@ export function installMock(variant: string) {
         emit("recording-level", rms);
       }, 100),
       window.setInterval(() => {
-        const seg = { start_ms: Date.now() - t0, end_ms: Date.now() - t0 + 2000, text: SAMPLE_LINES[line++ % SAMPLE_LINES.length], source: (withSystem && line % 2 === 0 ? "system" : "mic") as "mic" | "system" };
+        const seg = { start_ms: resumeBase + Date.now() - t0, end_ms: resumeBase + Date.now() - t0 + 2000, text: SAMPLE_LINES[line++ % SAMPLE_LINES.length], source: (withSystem && line % 2 === 0 ? "system" : "mic") as "mic" | "system" };
         // Every fourth line is a question from the other side.
         if (withSystem && line % 4 === 0) {
           seg.text = "Can you tell us when the release will be ready?";
@@ -318,7 +320,7 @@ export function installMock(variant: string) {
     timers = [];
     const m = find(recordingId!);
     m.status = "stopped";
-    m.duration_ms = 30_000;
+    m.duration_ms = resumeBase + 30_000;
     m.audio_dir = "/tmp/x";
     if (modelInstalled) m.transcript_model = "whisper-base.en";
     const id = recordingId!;
@@ -409,6 +411,9 @@ export function installMock(variant: string) {
             return { meeting: find(a.meetingId), system_audio_error: refusedWhy };
           }
           startRecordingSim(a.meetingId, !!a.systemAudio);
+          return { meeting: find(a.meetingId), system_audio_error: null };
+        case "resume_recording":
+          startRecordingSim(a.meetingId, !!a.systemAudio, true);
           return { meeting: find(a.meetingId), system_audio_error: null };
         case "system_audio_support":
           if (!perm.systemAudioOn) return { available: false, reason: "Recording the other participants is turned off in Settings > Permissions." };
