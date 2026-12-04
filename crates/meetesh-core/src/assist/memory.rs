@@ -20,7 +20,7 @@ pub struct Related {
     pub excerpt: String,
 }
 
-const STOPWORDS: &[&str] = &[
+pub(crate) const STOPWORDS: &[&str] = &[
     "about", "above", "after", "again", "against", "also", "always", "among", "another", "anyone", "anything", "around", "because",
     "been", "before", "being", "below", "between", "both", "bring", "call", "came", "cannot", "come", "could", "didn", "does",
     "doing", "done", "down", "during", "each", "either", "else", "enough", "even", "ever", "every", "everyone", "everything", "from",
