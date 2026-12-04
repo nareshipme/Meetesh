@@ -70,9 +70,9 @@ pub const FEATURES: &[Feature] = &[
         name: "Remember voices",
         description: "Recognise a voice you have named in an earlier meeting and suggest the name again (you confirm each time). Keeps a numeric voice fingerprint for each person you choose to remember, on this computer only.",
         group: Group::Privacy,
-        default_on: false,
+        default_on: true,
         needs: &["speaker_labels"],
-        setup: Some("Turn it on under Settings > People: it explains what is kept and asks you to confirm."),
+        setup: Some("On by default, but nothing is kept until you install the voice fingerprint model and name a speaker. Settings > People explains what is kept and lets you turn it off and delete everything."),
         privacy: Some("A voice fingerprint is biometric data in some places. It stays on this computer and can be deleted at any time; nothing is sent anywhere."),
     },
     Feature {
@@ -242,7 +242,7 @@ mod tests {
             assert!(!f.default_on);
         }
         // anything with a privacy note that is on by default is local recording, not sending
-        assert!(FEATURES.iter().filter(|f| f.privacy.is_some() && f.default_on).all(|f| f.id == "system_audio"));
+        assert!(FEATURES.iter().filter(|f| f.privacy.is_some() && f.default_on).all(|f| f.id == "system_audio" || f.id == "people"));
         // listening without start and stop is never on until the person confirms it
         let l = get("listen_mode").unwrap();
         assert!(!l.default_on && l.setup.is_some());
@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn defaults_match_how_the_app_behaved_before_the_list_existed() {
         let d = describe(&stored(&[]));
-        for (id, on) in [("speaker_labels", true), ("people", false), ("mcp", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
+        for (id, on) in [("speaker_labels", true), ("people", true), ("mcp", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
             assert_eq!(state(&d, id).on, on, "{id}");
         }
         // everything that is on and has no dependency problem is working

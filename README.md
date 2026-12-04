@@ -140,7 +140,7 @@ What a person has actually tried on real hardware, and what only has automated c
 | Then | Choosing where an export is saved (a file dialog), exporting several meetings, a Claude-with-your-own-key option for summaries (an idea, not a plan) |
 | Then | System audio on Linux (PipeWire/PulseAudio monitor), and capturing one app or window instead of everything |
 | Then | Settings and onboarding, signed installers and auto-update |
-| Next (continuing "listening") | Remembered voices you name once ("People", local only, opt-in, deletable), meetings grouped by who and what, and notes that add up across a series |
+| Next (continuing "listening") | Remembered voices you name once ("People", local only, on by default but inert until you install the voice model and name a speaker, deletable), meetings grouped by who and what, and notes that add up across a series |
 | Later | Mobile companion app, audio-file import |
 
 ## Known issues and planned work
