@@ -67,3 +67,4 @@ Newest first. One line per report: date, who, what, result.
 - 2026-11-22: five features merged to `main` (#13 to #17). None of them has been run on real hardware yet.
 
 - Settings groups, search and automatic model list: mock UI checked by script with a screenshot. Real OpenRouter listing with a real key: **not yet tried**.
+- Continue recording: mock UI flow checked by script (button, consent, recording, stop, again). Real microphone and real audio append: **not yet tried on hardware**.

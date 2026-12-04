@@ -333,3 +333,4 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] Delete a model that is currently selected: the sidebar status says what is missing, and nothing crashes.
 
 - [ ] **Settings groups and search.** Settings shows five tabs; typing "key" in the search box shows the group with the API key field; "zzzz" says nothing matches. In Models & notes, pick OpenRouter, paste a key, Save key: the model dropdown fills by itself (no "List models" button); ↻ reloads it; a wrong key shows its error plainly.
+- [ ] **Continue recording.** Record 20 seconds, press Stop, then **Continue recording** in the meeting (or the menu bar icon > **Continue last meeting…**). Consent is asked again. Talk, stop: the transcript has both parts in order with the second part's times after the first, the duration is the sum, and the notes are rewritten. With "Keep audio" on, **Export audio** plays both parts.

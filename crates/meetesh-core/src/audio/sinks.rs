@@ -18,6 +18,13 @@ impl WavSink {
     }
 }
 
+impl WavSink {
+    /// Append to the audio already in `dir` instead of starting at the first segment.
+    pub fn continuing(dir: impl Into<PathBuf>) -> Result<Self> {
+        Ok(WavSink { writer: SegmentWriter::continuing(dir)? })
+    }
+}
+
 impl FrameSink for WavSink {
     fn on_samples(&mut self, samples: &[f32], _start: u64) -> Result<()> {
         self.writer.push(samples)

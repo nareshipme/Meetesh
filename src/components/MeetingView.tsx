@@ -294,6 +294,7 @@ function ReviewView({ meeting, modelReady, assistReady, speakersReady, speakersA
 
   return (
     <div className="review">
+      <Recorder key={meeting.id} meeting={meeting} recording={false} notify={notify} autoConsent={false} onConsentClosed={onConsentClosed} onChange={onChange} />
       <Tabs
         label="Meeting sections"
         active={tab}

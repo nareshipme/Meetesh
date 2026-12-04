@@ -13,7 +13,7 @@ use crate::state::{get_transcriber, AppState};
 
 /// Build the live transcription sink for one track of a recording. Segments are saved as they
 /// arrive and pushed to the UI. Never logs transcript text.
-pub fn live_sink(app: &AppHandle, meeting_id: i64, model_id: String, source: Source, outcome: Arc<Mutex<LiveSettle>>) -> LiveTranscriber {
+pub fn live_sink(app: &AppHandle, meeting_id: i64, model_id: String, source: Source, outcome: Arc<Mutex<LiveSettle>>, offset_ms: i64) -> LiveTranscriber {
     let (load_app, seg_app, done_app) = (app.clone(), app.clone(), app.clone());
     let pending = app.state::<AppState>().asr_pending.clone();
     LiveTranscriber::start_track(
@@ -21,7 +21,12 @@ pub fn live_sink(app: &AppHandle, meeting_id: i64, model_id: String, source: Sou
         live_chunker_config(),
         8,
         Box::new(move || Ok(get_transcriber(&load_app)? as Arc<dyn Transcriber>)),
-        move |segments| {
+        move |mut segments| {
+            // A continued meeting: this part of the recording starts where the earlier part ended.
+            for s in &mut segments {
+                s.start_ms += offset_ms;
+                s.end_ms += offset_ms;
+            }
             let st = seg_app.state::<AppState>();
             {
                 let db = st.db.lock().unwrap();
