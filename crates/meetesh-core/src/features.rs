@@ -76,6 +76,16 @@ pub const FEATURES: &[Feature] = &[
         privacy: Some("A voice fingerprint is biometric data in some places. It stays on this computer and can be deleted at any time; nothing is sent anywhere."),
     },
     Feature {
+        id: "tracks",
+        name: "Tracks of work",
+        description: "After each meeting, work out which threads of work it touched (\"the vendor contract\", \"the launch\") and keep a running summary and open action items for each. Automatic; you can rename, merge, split, remove and undo. Runs on this computer.",
+        group: Group::Notes,
+        default_on: true,
+        needs: &[],
+        setup: None,
+        privacy: None,
+    },
+    Feature {
         id: "mcp",
         name: "Let other apps read my meetings",
         description: "Lets an AI app you set up (Claude Desktop, Cursor, ...) ask Meetesh for your meetings, live captions, notes and search through an MCP connection. Read-only: it cannot start or stop recording or change anything.",
@@ -251,7 +261,7 @@ mod tests {
     #[test]
     fn defaults_match_how_the_app_behaved_before_the_list_existed() {
         let d = describe(&stored(&[]));
-        for (id, on) in [("speaker_labels", true), ("people", true), ("mcp", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
+        for (id, on) in [("speaker_labels", true), ("people", true), ("mcp", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("tracks", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
             assert_eq!(state(&d, id).on, on, "{id}");
         }
         // everything that is on and has no dependency problem is working

@@ -388,3 +388,26 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .settings-search { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; }
 .settings-group { display: flex; flex-direction: column; gap: 18px; }
 .group-title { font-size: 14px; margin: 4px 0 0; }
+
+.tracks { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+.tracks-head { display: flex; align-items: center; gap: 12px; }
+.tracks-head h2 { flex: 1; font-size: 18px; margin: 0; }
+.back-on-mobile { display: none; }
+@media (max-width: 760px) { .back-on-mobile { display: inline-flex; } }
+.tracks-body { display: grid; grid-template-columns: 210px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 760px) { .tracks-body { grid-template-columns: 1fr; } }
+.track-list { display: flex; flex-direction: column; gap: 4px; }
+.track-item { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: inherit; cursor: pointer; font: inherit; }
+.track-item.active { border-color: var(--accent, #3b6fe0); background: var(--panel, rgb(59 111 224 / .08)); }
+.track-page h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 16px 0 6px; }
+.track-title { display: flex; flex-direction: column; gap: 8px; }
+.track-title h3 { margin: 0; font-size: 18px; }
+.track-title input { font: inherit; font-size: 16px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: inherit; }
+.track-title .row { flex-wrap: wrap; }
+.track-summary, .track-actions, .track-history { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.track-actions { list-style: none; padding-left: 0; }
+.track-actions li.done label { text-decoration: line-through; color: var(--muted); }
+.track-history { list-style: none; padding-left: 0; gap: 12px; }
+.track-history .excerpt { margin: 4px 0; color: var(--muted); font-size: 13px; }
+.btn-danger-text { color: #c0392b; }
+.tracks-empty { max-width: 56ch; }

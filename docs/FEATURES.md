@@ -104,3 +104,5 @@ Tracked as GitHub issues:
 - English-only speech models are in the manifest for now.
 - One recording per meeting.
 - Whisper can mishear words, especially with noise or accents. The transcript is editable data, not ground truth.
+
+| **Tracks of work** (Settings > Features, on by default): threads of work that come back across meetings are found by themselves after each meeting and shown under Tracks of work, with a running summary, open actions and history. Every correction can be undone. Local keyword statistics decide the filing; if online notes are on, the summary text goes to that provider | Core unit-tested and benchmarked on synthetic data; UI checked in the mock backend. Not yet seen on real meetings |

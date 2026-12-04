@@ -16,6 +16,8 @@ interface Props {
   onNewRecording: () => void;
   onNewNotes: () => void;
   onOpenSettings: () => void;
+  onOpenTracks: () => void;
+  tracksOpen: boolean;
   hidden: boolean; // on narrow screens only one pane shows at a time
 }
 
@@ -37,7 +39,7 @@ function modelStatus(ms: ModelsState): { dot: string; text: string } {
   return { dot: "dot-ok", text: "Models ready" };
 }
 
-export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onNewRecording, onNewNotes, onOpenSettings, hidden }: Props) {
+export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onNewRecording, onNewNotes, onOpenSettings, onOpenTracks, tracksOpen, hidden }: Props) {
   const status = modelStatus(models);
   const [query, setQuery] = useState("");
   const search = useSearch(query);
@@ -72,6 +74,9 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
         </button>
         <button className="link-btn" onClick={onNewNotes}>
           or a meeting for notes only
+        </button>
+        <button className={tracksOpen ? "btn btn-block active" : "btn btn-block"} onClick={onOpenTracks} title="Threads of work that come back across meetings">
+          Tracks of work
         </button>
       </div>
 

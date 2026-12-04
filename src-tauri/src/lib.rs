@@ -22,7 +22,7 @@ mod state;
 mod system_audio;
 mod tray;
 
-use commands::{about, assist, downloads, features, listen as listen_commands, meetings, retention, speakers, models, mcp as mcp_commands, online, people, permissions, recording, summary, transcription};
+use commands::{about, assist, downloads, features, listen as listen_commands, meetings, retention, speakers, models, mcp as mcp_commands, online, people, permissions, recording, summary, tracks, transcription};
 use state::AppState;
 use tauri::Manager;
 
@@ -128,6 +128,17 @@ pub fn run() {
             downloads::verify_model_files,
             speakers::label_speakers,
             speakers::rename_speaker,
+            tracks::tracks_list,
+            tracks::track_detail,
+            tracks::meeting_tracks,
+            tracks::track_rename,
+            tracks::track_merge,
+            tracks::track_delete,
+            tracks::track_split,
+            tracks::track_reject_segment,
+            tracks::track_set_action_done,
+            tracks::tracks_undo,
+            tracks::tracks_can_undo,
             mcp_commands::mcp_info,
             mcp_commands::set_mcp_enabled,
             people::people_state,

@@ -1,0 +1,170 @@
+import { useState } from "react";
+import type { Notify } from "../hooks/useToasts";
+import { useTracks } from "../hooks/useTracks";
+import { fmtWhen } from "../lib/format";
+
+interface Props {
+  notify: Notify;
+  onOpenMeeting: (id: number) => void;
+  onBack: () => void;
+}
+
+/** Threads of work that come back across meetings, found by themselves. Every change here can be undone. */
+export default function TracksView({ notify, onOpenMeeting, onBack }: Props) {
+  const t = useTracks(notify, true);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [picked, setPicked] = useState<number[]>([]);
+  const d = t.detail;
+
+  return (
+    <section className="tracks" aria-label="Tracks of work">
+      <header className="tracks-head">
+        <button className="btn btn-sm back-on-mobile" onClick={onBack}>
+          ← Back
+        </button>
+        <h2>Tracks of work</h2>
+        <button className="btn btn-sm" onClick={t.undo} disabled={!t.canUndo} title="Put the tracks back as they were before your last change">
+          ↶ Undo
+        </button>
+      </header>
+
+      {t.loaded && t.tracks.length === 0 ? (
+        <p className="muted tracks-empty">
+          No tracks yet. After each meeting, Meetesh looks for threads of work that come back (a contract, a launch, a hire). A track appears
+          once a topic has come up in two meetings, or one meeting spent a long stretch on it and left action items. Small talk never makes one.
+        </p>
+      ) : (
+        <div className="tracks-body">
+          <nav className="track-list" aria-label="Tracks">
+            {t.tracks.map((tr) => (
+              <button key={tr.id} className={tr.id === t.selected ? "track-item active" : "track-item"} onClick={() => t.select(tr.id)}>
+                <strong>{tr.name}</strong>
+                <span className="muted small">
+                  {tr.meetings} meeting{tr.meetings === 1 ? "" : "s"}
+                  {tr.open_actions > 0 && ` · ${tr.open_actions} open`}
+                </span>
+              </button>
+            ))}
+          </nav>
+
+          {d && (
+            <div className="track-page">
+              <div className="track-title">
+                {renaming === null ? (
+                  <h3>{d.track.name}</h3>
+                ) : (
+                  <input
+                    aria-label="Track name"
+                    value={renaming}
+                    autoFocus
+                    onChange={(e) => setRenaming(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        t.rename(d.track.id, renaming);
+                        setRenaming(null);
+                      }
+                      if (e.key === "Escape") setRenaming(null);
+                    }}
+                  />
+                )}
+                <div className="row">
+                  <button className="btn btn-sm" onClick={() => setRenaming(renaming === null ? d.track.name : null)}>
+                    {renaming === null ? "Rename" : "Cancel"}
+                  </button>
+                  {t.tracks.length > 1 && (
+                    <select
+                      aria-label="Merge into another track"
+                      value=""
+                      onChange={(e) => e.target.value && t.merge(d.track.id, Number(e.target.value))}
+                    >
+                      <option value="">Merge into…</option>
+                      {t.tracks
+                        .filter((x) => x.id !== d.track.id)
+                        .map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.name}
+                          </option>
+                        ))}
+                    </select>
+                  )}
+                  <button
+                    className="btn btn-sm"
+                    disabled={picked.length === 0 || picked.length === d.segments.length}
+                    onClick={() => {
+                      const name = window.prompt("Name for the new track");
+                      if (name?.trim()) {
+                        t.split(d.track.id, picked, name);
+                        setPicked([]);
+                      }
+                    }}
+                    title="Tick some meetings below, then move them into a new track"
+                  >
+                    Split ticked…
+                  </button>
+                  <button
+                    className="btn btn-sm btn-danger-text"
+                    onClick={() => {
+                      if (window.confirm(`Remove the track "${d.track.name}"? Your meetings are not changed. You can undo this.`)) t.remove(d.track.id);
+                    }}
+                  >
+                    Remove track
+                  </button>
+                </div>
+              </div>
+
+              <h4>Where it stands</h4>
+              <ul className="track-summary">
+                {d.track.summary
+                  .split("\n")
+                  .filter(Boolean)
+                  .map((line, i) => (
+                    <li key={i}>{line.replace(/^-\s*/, "")}</li>
+                  ))}
+                {!d.track.summary && <li className="muted">Nothing written yet.</li>}
+              </ul>
+
+              <h4>Open actions</h4>
+              {d.actions.length === 0 && <p className="muted small">No action items filed here.</p>}
+              <ul className="track-actions">
+                {d.actions.map((a) => (
+                  <li key={a.id} className={a.done ? "done" : ""}>
+                    <label className="check">
+                      <input type="checkbox" checked={a.done} onChange={(e) => t.setActionDone(a.id, e.target.checked)} />
+                      {a.text}
+                    </label>
+                    {a.closed_hint && !a.done && (
+                      <span className="chip chip-busy" title="A later meeting seems to say this is done. Tick it if so.">
+                        {a.closed_hint}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+
+              <h4>History</h4>
+              <ul className="track-history">
+                {d.segments.map((s) => (
+                  <li key={s.id}>
+                    <label className="check" title="Tick to move into a new track (Split ticked…)">
+                      <input type="checkbox" checked={picked.includes(s.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, s.id] : p.filter((x) => x !== s.id)))} />
+                      <strong>{s.meeting_title}</strong> <span className="muted small">{fmtWhen(s.meeting_at)}</span>
+                    </label>
+                    <p className="excerpt">{s.excerpt.length > 240 ? s.excerpt.slice(0, 240) + "…" : s.excerpt}</p>
+                    <div className="row">
+                      <button className="link-btn inline" onClick={() => onOpenMeeting(s.meeting_id)}>
+                        Open meeting
+                      </button>
+                      <button className="link-btn inline" onClick={() => t.reject(s.id)}>
+                        Not this track
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

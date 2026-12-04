@@ -1,0 +1,117 @@
+//! Tracks of work (see `meetesh_core::tracks`). Filing runs by itself after a meeting's notes are written; these
+//! commands show the tracks and apply the person's corrections. Every correction keeps a copy of the tracks as they
+//! were, so "Undo" can put them back. Filing and corrections only touch this computer's database.
+
+use meetesh_core::db::{Track, TrackDetail, TrackSegment};
+use meetesh_core::tracks::{file_meeting, Config, HeuristicModel};
+use meetesh_core::Result;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::state::AppState;
+
+/// The tracks changed; the window should read them again.
+pub const TRACKS_CHANGED: &str = "tracks-changed";
+
+/// Work out which tracks a meeting touched. Called after its notes are written; runs in the background and
+/// never blocks recording or transcription (it is a handful of quick queries, no model).
+pub fn file_in_background(app: &AppHandle, meeting_id: i64) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let st = app.state::<AppState>();
+        if !crate::commands::features::active(&st, "tracks") {
+            return;
+        }
+        let filed = {
+            let db = st.db.lock().unwrap();
+            file_meeting(&db, &HeuristicModel, meeting_id, &Config::default())
+        };
+        match filed {
+            // Counts only: never log what was said.
+            Ok(f) => {
+                log::info!(
+                    "tracks: meeting {meeting_id}: {} stretches, {} joined, {} new tracks, {} unfiled, {} actions",
+                    f.stretches, f.joined, f.new_tracks, f.unfiled, f.actions
+                );
+                let _ = app.emit(TRACKS_CHANGED, ());
+            }
+            Err(e) => log::warn!("tracks: could not file meeting {meeting_id}: {e}"),
+        }
+    });
+}
+
+/// Apply a correction: keep a copy of the tracks first (for Undo), then tell the window.
+fn correct<T>(app: &AppHandle, st: &AppState, f: impl FnOnce(&meetesh_core::Db) -> Result<T>) -> Result<T> {
+    let out = {
+        let db = st.db.lock().unwrap();
+        let before = db.tracks_snapshot()?;
+        let out = f(&db)?;
+        *st.tracks_undo.lock().unwrap() = Some(before);
+        out
+    };
+    let _ = app.emit(TRACKS_CHANGED, ());
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn tracks_list(state: State<AppState>) -> Result<Vec<Track>> {
+    state.db.lock().unwrap().tracks()
+}
+
+#[tauri::command]
+pub fn track_detail(state: State<AppState>, id: i64) -> Result<TrackDetail> {
+    state.db.lock().unwrap().track_detail(id)
+}
+
+/// The topic stretches of one meeting and where each was filed.
+#[tauri::command]
+pub fn meeting_tracks(state: State<AppState>, meeting_id: i64) -> Result<Vec<TrackSegment>> {
+    state.db.lock().unwrap().track_segments_of_meeting(meeting_id)
+}
+
+#[tauri::command]
+pub fn track_rename(app: AppHandle, state: State<AppState>, id: i64, name: String) -> Result<()> {
+    correct(&app, &state, |db| db.rename_track(id, &name))
+}
+
+#[tauri::command]
+pub fn track_merge(app: AppHandle, state: State<AppState>, from: i64, into: i64) -> Result<()> {
+    correct(&app, &state, |db| db.merge_tracks(from, into))
+}
+
+#[tauri::command]
+pub fn track_delete(app: AppHandle, state: State<AppState>, id: i64) -> Result<()> {
+    correct(&app, &state, |db| db.delete_track(id))
+}
+
+#[tauri::command]
+pub fn track_split(app: AppHandle, state: State<AppState>, id: i64, segment_ids: Vec<i64>, name: String) -> Result<i64> {
+    correct(&app, &state, |db| db.split_track(id, &segment_ids, &name))
+}
+
+/// "Not this track": the stretch leaves the track and is not put back.
+#[tauri::command]
+pub fn track_reject_segment(app: AppHandle, state: State<AppState>, segment_id: i64) -> Result<()> {
+    correct(&app, &state, |db| {
+        db.reject_segment(segment_id)?;
+        db.drop_empty_tracks()
+    })
+}
+
+#[tauri::command]
+pub fn track_set_action_done(app: AppHandle, state: State<AppState>, id: i64, done: bool) -> Result<()> {
+    correct(&app, &state, |db| db.set_action_done(id, done))
+}
+
+/// Put the tracks back as they were before the last correction. Returns whether there was anything to undo.
+#[tauri::command]
+pub fn tracks_undo(app: AppHandle, state: State<AppState>) -> Result<bool> {
+    let Some(before) = state.tracks_undo.lock().unwrap().take() else { return Ok(false) };
+    state.db.lock().unwrap().tracks_restore(&before)?;
+    let _ = app.emit(TRACKS_CHANGED, ());
+    Ok(true)
+}
+
+#[tauri::command]
+pub fn tracks_can_undo(state: State<AppState>) -> bool {
+    state.tracks_undo.lock().unwrap().is_some()
+}
