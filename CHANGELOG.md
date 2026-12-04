@@ -57,4 +57,4 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 - Search across meetings, Markdown export, readable default titles.
 - Settings: Features (a switch per feature), Permissions (what each needs, required or optional), Models, About.
 - A first-run setup card; app icon and logo.
-- Installers for macOS (Apple silicon and Intel), Windows and Linux. The Parakeet speech engine is left out on Intel Macs (no ONNX Runtime library exists for them). **Not code-signed**: see the README for the one-time steps.
+- Installers for macOS (Apple silicon and Intel), Windows and Linux. The Parakeet speech engine is left out on Intel Macs (no ONNX Runtime library exists for them). **Not code-signed**: see docs/INSTALL.md for the one-time steps.
