@@ -16,7 +16,7 @@ The first build takes several minutes: Whisper and llama.cpp compile from source
 2. Click **● New recording** (or press Ctrl/Cmd+N) and confirm the consent notice. Your OS may ask for microphone permission.
 3. Talk. Live text appears as you speak. Click **Stop** when done.
 
-See [TESTING.md](TESTING.md) for a full manual test checklist.
+See [TESTING.md](../TESTING.md) for a full manual test checklist.
 
 ## GPU acceleration
 
@@ -54,7 +54,7 @@ Each job picks its own model in **Settings**. What we measured on a 4-core CPU w
 
 Speed, measured separately with nothing else running (`report_speed` in the bench: 26 s of speech, one warm-up pass first): Parakeet **14 to 16 times faster than real time**, Whisper Tiny 7.2x, Whisper Base 3.5x, Whisper Small (compact) 0.9x, which is slower than real time on 4 cores, so while recording it could fall behind.
 
-How to read the Parakeet row: its mean is pulled up by one scenario. On the six ordinary scenarios (clean, quiet, noisy, rushed, trailing off, hum) it made about 9% word errors live and 9% on the whole file, against 12 to 29% for Whisper Base; it also adds punctuation and capital letters itself. On the very faint, distant microphone scenario (speech at -48 dB, noise at -58 dB) it did clearly worse: 69% live and 58% whole, against 24% and 21% for Whisper Base. So Parakeet looks better for normal laptop microphones and worse for a very quiet or far-away one. This is machine-made speech and one 62-word script, so the differences are indicative only; confirming on real voices is on the checklist in [docs/VERIFICATION.md](docs/VERIFICATION.md). It is not the default: Whisper Base stays the default until someone has tried both on real calls.
+How to read the Parakeet row: its mean is pulled up by one scenario. On the six ordinary scenarios (clean, quiet, noisy, rushed, trailing off, hum) it made about 9% word errors live and 9% on the whole file, against 12 to 29% for Whisper Base; it also adds punctuation and capital letters itself. On the very faint, distant microphone scenario (speech at -48 dB, noise at -58 dB) it did clearly worse: 69% live and 58% whole, against 24% and 21% for Whisper Base. So Parakeet looks better for normal laptop microphones and worse for a very quiet or far-away one. This is machine-made speech and one 62-word script, so the differences are indicative only; confirming on real voices is on the checklist in [docs/VERIFICATION.md](VERIFICATION.md). It is not the default: Whisper Base stays the default until someone has tried both on real calls.
 
 **Language models** (same scripted 11-line call and 176-line meeting for all):
 
@@ -106,7 +106,7 @@ prototype-web/         the original Python/browser prototype, kept for reference
 
 Meeting notes use the same on-device model: `crates/meetesh-core/src/assist/summary.rs` (prompts, parsing and the step-by-step plan for long meetings) is pure and tested with a scripted fake model; `src-tauri/src/commands/summary.rs` runs it in the background.
 
-Models are described in [`crates/meetesh-core/manifest.json`](crates/meetesh-core/manifest.json): id, URL, SHA-256, size, license and per-device defaults.
+Models are described in [`crates/meetesh-core/manifest.json`](../crates/meetesh-core/manifest.json): id, URL, SHA-256, size, license and per-device defaults.
 
 ## Development
 
