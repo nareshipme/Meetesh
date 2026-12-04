@@ -331,3 +331,5 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] Notes: choose Gemma 3 4B for notes while hints stay on Gemma 4 E2B. Write notes for a meeting: they are written by the 4B model (the Notes tab says which), and a hint asked during that time still works. Memory use rises while the 4B model is loaded and falls again after the notes are done.
 - [ ] "Same as hints" returns notes to the hints model. Restart the app: all three choices are remembered.
 - [ ] Delete a model that is currently selected: the sidebar status says what is missing, and nothing crashes.
+
+- [ ] **Settings groups and search.** Settings shows five tabs; typing "key" in the search box shows the group with the API key field; "zzzz" says nothing matches. In Models & notes, pick OpenRouter, paste a key, Save key: the model dropdown fills by itself (no "List models" button); ↻ reloads it; a wrong key shows its error plainly.

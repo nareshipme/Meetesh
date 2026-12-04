@@ -27,6 +27,22 @@ export default function OnlineNotes() {
     }
   }, [o.status?.enabled, o.status?.auto, o.status?.preset, o.status?.base_url, o.status?.auth_header, o.status?.model, o.status === null]);
 
+  // The model list loads by itself once there is a key (and, for a custom provider, an address).
+  const ready = !!o.status?.has_key && (form.preset !== "custom" || !!form.base_url.trim());
+  useEffect(() => {
+    if (!ready) {
+      setModels(null);
+      return;
+    }
+    let stale = false;
+    o.models(form).then((m) => {
+      if (!stale && m) setModels(m);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [ready, form.preset, form.base_url]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!o.status) return null;
   const st = o.status;
   const preset = st.presets.find((p) => p.id === form.preset) ?? st.presets[0];
@@ -146,9 +162,11 @@ export default function OnlineNotes() {
           ) : (
             <input aria-label="Online model" type="text" placeholder="model name" value={form.model} onChange={(e) => set({ model: e.target.value })} />
           )}
-          <button className="btn btn-sm" onClick={load} disabled={busy || !st.has_key} title="Ask the provider which models it offers">
-            List models
-          </button>
+          {st.has_key && (
+            <button className="btn btn-sm" onClick={load} disabled={busy} title="Ask the provider again which models it offers" aria-label="Refresh the model list">
+              ↻
+            </button>
+          )}
         </span>
       </label>
 

@@ -65,3 +65,5 @@ Newest first. One line per report: date, who, what, result.
 - 2026-12-04: maintainer on Windows and an Intel Mac, v0.1.2: Meetesh stopped responding when a recording started (cause: the menu bar icon re-took a lock that starting a recording held; fixed in 0.1.3); a downloaded speaker model showed "starting to load" forever (the row never expected a model that is loaded only when used; fixed). Lesson: the release now has a hand smoke test (start, speak, stop) in TESTING.md.
 - 2026-11-22: maintainer on Windows: a machine with a GPU showed "CPU" for live assist (cause: a normal build contains no GPU backend; label added, see PR #19); the transcript did not seem to follow new lines; the interface felt too bulky (redesign); asked for per-job model choice, speaker recognition, hints that use earlier meetings, readable default titles.
 - 2026-11-22: five features merged to `main` (#13 to #17). None of them has been run on real hardware yet.
+
+- Settings groups, search and automatic model list: mock UI checked by script with a screenshot. Real OpenRouter listing with a real key: **not yet tried**.
