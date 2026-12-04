@@ -1,0 +1,15 @@
+name: Idea or feature request
+description: Something Meetesh could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: The situation first, then the idea. Meetesh stays private and local by default, so say if your idea needs the network.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like it to do?

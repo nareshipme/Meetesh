@@ -90,7 +90,7 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 **Live assist** (needs the live-assist model)
 - [ ] While recording (or on any meeting that has a transcript), click **✦ Hint** or press Ctrl/Cmd+Shift+H. The first hint is as quick as the later ones, because the model is already loaded. Text streams into a blue panel above the transcript.
 - [ ] The hint is short (one or two sentences), relevant to what was just said, and shows how long it took and "GPU" or "CPU". Dismiss it with ×.
-- [ ] If the GPU fails, the hint should still appear, labelled "CPU (fallback)". If you see an error such as "llama decode failed", please send the details (see Troubleshooting in the README).
+- [ ] If the GPU fails, the hint should still appear, labelled "CPU (fallback)". If you see an error such as "llama decode failed", please send the details (see docs/TROUBLESHOOTING.md).
 - [ ] **Stop** while it is writing cancels it cleanly. Asking again right away works.
 - [ ] Open "Meeting goals" in the live assist column (or the Goals tab after recording), type a goal, click elsewhere, and ask for a hint: it should take the goal into account. Restart the app and check the goal was saved.
 - [ ] Ask for a hint repeatedly while you keep talking (live transcription running). The live text must keep up with your speech: it should stay a few seconds behind at most while hints are being generated. A hint may take a little longer to appear while you talk; that is expected, because it lets transcription go first. If live text still lags or the log says chunks were dropped, report it with your Mac model and whether the row says GPU or CPU.

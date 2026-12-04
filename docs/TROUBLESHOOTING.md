@@ -1,0 +1,30 @@
+# Troubleshooting
+
+## Models will not download
+
+Models come from huggingface.co. If your network blocks it (a company or school network, some countries) or inspects encrypted traffic, a download fails with a plain explanation (for example "Could not find huggingface.co" or "the security certificate was refused"). Open **Settings > Models > Cannot download models?**:
+
+1. **Download from somewhere else:** pick another download address (a community mirror, your company's own, or one on this computer) and/or a proxy, press **Test** to see whether it works and why not, then **Save**. Every file is checked against a fixed checksum, so any address is safe: a wrong or tampered file is rejected.
+2. **Download the files yourself:** each model lists its files with the exact name to give them, a link to copy, the size and the checksum. Download them on a network that allows it (or another computer), put them in the models folder (**Open the models folder** shows and opens it), then press **Check my files** for that model.
+
+Meetesh trusts the operating system's own certificates, so a company certificate installed in macOS or Windows is accepted. Online meeting notes, if you use them, need their own provider's address to be reachable.
+
+## Troubleshooting
+
+**The live-assist row says "CPU" or "CPU (GPU failed)", or a hint failed with "llama decode failed".** The GPU could not run the model (seen with Metal on macOS). Meetesh falls back to the CPU automatically, and llama.cpp's own error message is written to the log file, so nothing is lost. To find out which GPU setting works on your machine, run the probe. It tries the known workarounds, each in a fresh process, and prints which one works and the real error from the ones that fail:
+
+```bash
+cargo run -p meetesh-core --example gpu_probe --features metal      # macOS
+cargo run -p meetesh-core --example gpu_probe --features vulkan     # Windows / Linux (needs the Vulkan SDK)
+```
+It looks for the model in the app's models folder; or pass the path as the last argument. Paste the whole output into [#3](https://github.com/nareshipme/Meetesh/issues/3), together with your Mac model, chip, macOS version and memory.
+
+Other switches: `MEETESH_GPU=off` forces the CPU, and `MEETESH_LLAMA_LOGS=1` also writes llama.cpp's routine messages to the log (very chatty).
+
+**Where is the log file?** In the app's log folder, usually `~/Library/Logs/app.meetesh.desktop/` on macOS, `%LOCALAPPDATA%\app.meetesh.desktop\logs` on Windows and `~/.local/share/app.meetesh.desktop/logs` on Linux. The sidebar shows the exact folder when the GPU failed. Logs never contain transcript or audio content.
+
+**A model download is stuck or failed.** Use Pause, Resume, Retry or Discard in the model panel. A paused or failed download keeps what it already has, so Resume continues from there.
+
+**A model fails to load ("Could not load").** Press Retry in the model panel. If it keeps failing, there may not be enough free memory (the assist model needs about 4 GB).
+
+**Where is my data?** The database, recordings and models live in the app data folder (see [TESTING.md](TESTING.md)). Deleting a meeting deletes its audio.

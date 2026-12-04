@@ -1,0 +1,31 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not paste meeting transcripts or audio: the log never contains them, and neither should the report.
+  - type: input
+    id: version
+    attributes:
+      label: Meetesh version and system
+      description: "Shown in Settings > About. For example: 0.1.3, Windows 11 / macOS 14 Apple silicon / Intel Mac"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      description: "Settings > About > Open log folder. Paste the last lines around the problem."
+      render: text
