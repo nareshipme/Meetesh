@@ -250,6 +250,9 @@ Needs the speech model installed. Use a real microphone; a second person (or a v
 - [ ] Ask Claude to start or stop a recording or delete a meeting: it has no tool for that.
 - [ ] On Windows, the same with the installed path (this uses the program's standard input/output while it is a windowed app, not tried yet).
 
+## Before tagging a release: the smoke test
+On at least one Windows and one Mac build of the exact installer: open the app, start a recording, say a sentence, stop it. If the window stops responding at any step, do not publish (0.1.2 shipped a freeze at "start recording" that tests did not catch).
+
 ## 6h. Menu bar / tray icon
 - [ ] An icon appears (macOS: top menu bar, a waveform that follows light/dark; Windows: notification area, may be under the ^ arrow; Linux: needs a tray, GNOME needs the AppIndicator extension). Clicking it opens a menu starting with a status line ("Not recording").
 - [ ] **New recording…** brings the window forward on the consent notice; confirming starts recording; the status line says "● Recording" and **Stop recording** is now enabled and **New recording…** is not.

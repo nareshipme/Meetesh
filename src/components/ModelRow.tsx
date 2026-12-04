@@ -140,6 +140,10 @@ export default function ModelRow({ m, ms }: { m: ModelInfo; ms: ModelsState }) {
         )}
       </>
     );
+  } else if (m.role === "diarize" || m.role === "voiceprint") {
+    // These are not kept in memory: they load for a few seconds whenever a meeting is processed.
+    dot = "dot-ok";
+    status = <small className="muted">{KIND_LABEL[m.role]} · installed · loaded when a meeting is processed</small>;
   } else {
     dot = "dot-busy";
     status = <small className="muted">Installed · starting to load…</small>;
