@@ -208,6 +208,9 @@ mod tests {
         let live = db.start_recording_meeting(Some("Live"), &r).unwrap();
         assert!(!on_transcript_complete(&db, live.id).unwrap());
         assert!(Path::new(&live.audio_dir).exists());
+        let mut w = crate::audio::wav::SegmentWriter::with_segment_seconds(&live.audio_dir, 5).unwrap();
+        w.push(&vec![0.1; 16_000 * 2]).unwrap();
+        std::mem::forget(w); // killed mid-recording: audio reached disk
         let recovered = db.recover_interrupted().unwrap();
         assert_eq!(recovered.len(), 1);
         assert!(!on_transcript_complete(&db, live.id).unwrap(), "a recovered recording may be all there is");
