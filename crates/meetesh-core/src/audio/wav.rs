@@ -56,6 +56,18 @@ impl SegmentWriter {
         })
     }
 
+    /// Carry on after segments already in `dir` (a meeting that is being continued): new files are
+    /// numbered after the existing ones, which are left untouched.
+    pub fn continuing(dir: impl Into<PathBuf>) -> Result<Self> {
+        let mut w = Self::new(dir)?;
+        w.index = list_segments(&w.dir)?
+            .iter()
+            .filter_map(|p| p.file_stem()?.to_str()?.strip_prefix("seg-")?.parse::<u32>().ok())
+            .max()
+            .unwrap_or(0);
+        Ok(w)
+    }
+
     pub fn total_samples(&self) -> u64 {
         self.total
     }

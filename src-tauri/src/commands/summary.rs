@@ -91,6 +91,17 @@ fn emit(app: &AppHandle, meeting_id: i64, state: &'static str, position: usize, 
 
 /// After a meeting's transcript is complete: line up the notes by themselves if a notes model is
 /// installed and the meeting has enough in it. Quietly does nothing otherwise.
+/// Meetings that were continued after being stopped: their notes are out of date and are made again
+/// (once) even though notes already exist.
+static STALE_NOTES: std::sync::Mutex<Vec<i64>> = std::sync::Mutex::new(Vec::new());
+
+pub fn mark_notes_stale(meeting_id: i64) {
+    let mut v = STALE_NOTES.lock().unwrap();
+    if !v.contains(&meeting_id) {
+        v.push(meeting_id);
+    }
+}
+
 pub fn maybe_auto_summarize(app: &AppHandle, meeting_id: i64) {
     let st = app.state::<AppState>();
     if !crate::commands::features::active(&st, "auto_notes") {
@@ -110,10 +121,12 @@ pub fn maybe_auto_summarize(app: &AppHandle, meeting_id: i64) {
         Ok(t) => t.iter().map(|s| s.text.split_whitespace().count()).sum::<usize>(),
         Err(_) => return,
     };
+    let stale = STALE_NOTES.lock().unwrap().contains(&meeting_id);
     let has_notes = st.db.lock().unwrap().get_meeting(meeting_id).map(|m| !m.summary.is_empty()).unwrap_or(true);
-    if words < MIN_WORDS_FOR_AUTO || has_notes {
+    if words < MIN_WORDS_FOR_AUTO || (has_notes && !stale) {
         return;
     }
+    STALE_NOTES.lock().unwrap().retain(|i| *i != meeting_id);
     if let Err(e) = enqueue(app, meeting_id) {
         log::info!("not summarizing meeting {meeting_id} automatically: {e}");
     }

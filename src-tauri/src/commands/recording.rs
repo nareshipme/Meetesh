@@ -80,6 +80,25 @@ pub fn start_recording_with(
     preroll: Option<PreRoll>,
     by_listener: bool,
 ) -> Result<StartedRecording> {
+    start_inner(app, meeting_id, device, system_audio, preroll, by_listener, false)
+}
+
+/// Carry on recording a meeting that was stopped (by mistake, or because there was more to say). The
+/// transcript and audio so far stay; what is said now is added after them, and the notes are made again.
+#[tauri::command]
+pub fn resume_recording(app: AppHandle, meeting_id: i64, device: Option<String>, system_audio: Option<bool>) -> Result<StartedRecording> {
+    start_inner(&app, meeting_id, device, system_audio.unwrap_or(false), None, false, true)
+}
+
+fn start_inner(
+    app: &AppHandle,
+    meeting_id: i64,
+    device: Option<String>,
+    system_audio: bool,
+    preroll: Option<PreRoll>,
+    by_listener: bool,
+    resume: bool,
+) -> Result<StartedRecording> {
     let app = app.clone();
     let state = app.state::<AppState>();
     let mut active = state.active.lock().unwrap();
@@ -90,14 +109,20 @@ pub fn start_recording_with(
     if let Some(why) = meetesh_core::permissions::microphone_block(crate::os_permissions::platform(), crate::os_permissions::microphone()) {
         return Err(Error::Other(why));
     }
-    let meeting = state.db.lock().unwrap().begin_recording(meeting_id, &state.recordings_root)?;
+    let meeting = if resume {
+        state.db.lock().unwrap().resume_recording(meeting_id, &state.recordings_root)?
+    } else {
+        state.db.lock().unwrap().begin_recording(meeting_id, &state.recordings_root)?
+    };
+    // Where the new part starts on the meeting's clock (nothing for a new meeting).
+    let base_ms = if resume { meeting.duration_ms } else { 0 };
     // Notes for an earlier meeting are not cancelled: on a processor-bound machine they pause until
     // this recording is over, then carry on (see `ModelGate`).
     state.gate.set_recording(true);
 
     let level_app = app.clone();
     let mut sinks: Vec<Box<dyn FrameSink>> = vec![
-        Box::new(WavSink::new(&meeting.audio_dir)?),
+        Box::new(if resume { WavSink::continuing(&meeting.audio_dir)? } else { WavSink::new(&meeting.audio_dir)? }),
         Box::new(LevelSink::new(move |l| {
             let _ = level_app.emit(RECORDING_LEVEL, l);
         })),
@@ -108,7 +133,7 @@ pub fn start_recording_with(
     let live = match state.asr_model() {
         Ok(entry) if state.models.is_installed(entry) => {
             let outcome = Arc::new(Mutex::new(LiveSettle::default()));
-            sinks.push(Box::new(live_sink(&app, meeting.id, entry.id.clone(), Source::Mic, outcome.clone())));
+            sinks.push(Box::new(live_sink(&app, meeting.id, entry.id.clone(), Source::Mic, outcome.clone(), base_ms)));
             live_model = Some(entry.id.clone());
             Some(outcome)
         }
@@ -128,7 +153,12 @@ pub fn start_recording_with(
         Err(e) => {
             // Could not open the microphone: undo everything so no empty meeting is left behind.
             let _ = session.stop();
-            let _ = state.db.lock().unwrap().abort_recording(meeting.id);
+            if resume {
+                // Put the meeting back as it was; it must not be deleted.
+                let _ = state.db.lock().unwrap().finish_recording(meeting.id, base_ms);
+            } else {
+                let _ = state.db.lock().unwrap().abort_recording(meeting.id);
+            }
             state.gate.set_recording(false);
             // The usual cause is a blocked microphone; the permissions screen shows and fixes that.
             return Err(Error::Other(format!("{e} If the microphone is blocked, Settings > Permissions shows how to allow it.")));
@@ -145,7 +175,7 @@ pub fn start_recording_with(
         crate::system_audio::clear_refused();
     }
     if system_audio {
-        match start_system_track(&app, &state, &meeting, live.as_ref(), live_model, clock_start, preroll.as_ref().map(|p| p.system.as_slice())) {
+        match start_system_track(&app, &state, &meeting, live.as_ref(), live_model, clock_start, preroll.as_ref().map(|p| p.system.as_slice()), resume, base_ms) {
             Ok(track) => system = Some(track),
             Err(e) => {
                 log::warn!("system audio not recorded for meeting {}: {e}", meeting.id);
@@ -163,7 +193,7 @@ pub fn start_recording_with(
     state.auto_hints.begin(&app, meeting.id, system.is_some());
     state.live_points.begin(&app, meeting.id);
     log::info!("recording started for meeting {} (system audio: {})", meeting.id, system.is_some());
-    *active = Some(ActiveRecording { meeting_id: meeting.id, session, capture, system, live, by_listener });
+    *active = Some(ActiveRecording { meeting_id: meeting.id, session, capture, system, live, by_listener, base_ms });
     // `active` is still locked here: tell the menu without asking for that lock again (that froze the app).
     crate::tray::refresh_with(&app, true);
     Ok(StartedRecording { meeting, system_audio_error })
@@ -179,16 +209,19 @@ fn start_system_track(
     live_model: Option<String>,
     clock_start: Instant,
     preroll: Option<&[f32]>,
+    resume: bool,
+    base_ms: i64,
 ) -> std::result::Result<SystemTrack, String> {
     let support = system_audio_support_for(state);
     if !support.available {
         return Err(support.reason);
     }
     let dir = system_dir(Path::new(&meeting.audio_dir));
-    let mut sinks: Vec<Box<dyn FrameSink>> = vec![Box::new(WavSink::new(&dir).map_err(|e| e.to_string())?)];
+    let wav = if resume { WavSink::continuing(&dir) } else { WavSink::new(&dir) };
+    let mut sinks: Vec<Box<dyn FrameSink>> = vec![Box::new(wav.map_err(|e| e.to_string())?)];
     if let (Some(outcome), Some(model)) = (live, live_model) {
         outcome.lock().unwrap().expect_another_worker();
-        sinks.push(Box::new(live_sink(app, meeting.id, model, Source::System, outcome.clone())));
+        sinks.push(Box::new(live_sink(app, meeting.id, model, Source::System, outcome.clone(), base_ms)));
     }
     let session = RecordingSession::start(sinks, 256);
     let factory = session.pusher_factory();
@@ -199,7 +232,9 @@ fn start_system_track(
         Ok(capture) => Ok(SystemTrack { session, capture }),
         Err(e) => {
             let _ = session.stop(); // its live worker reports an empty result, so settling still completes
-            let _ = std::fs::remove_dir_all(&dir);
+            if !resume {
+                let _ = std::fs::remove_dir_all(&dir); // when continuing, the earlier track stays
+            }
             Err(e)
         }
     }
@@ -244,9 +279,13 @@ pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
             report.errors
         );
     }
-    let duration_ms = (report.samples * 1000 / TARGET_RATE as u64) as i64;
+    let duration_ms = rec.base_ms + (report.samples * 1000 / TARGET_RATE as u64) as i64;
     log::info!("recording stopped for meeting {} ({} ms)", rec.meeting_id, duration_ms);
     let meeting = state.db.lock().unwrap().finish_recording(rec.meeting_id, duration_ms)?;
+    crate::tray::set_last_stopped(meeting.id);
+    if rec.base_ms > 0 {
+        crate::commands::summary::mark_notes_stale(meeting.id); // what was said now belongs in the notes
+    }
     match rec.live {
         // Live transcription is finishing in the background; it decides whether a full pass is needed.
         Some(outcome) => {

@@ -3,7 +3,7 @@
 //! Schema version is tracked in `PRAGMA user_version`. Add new migrations to the
 //! end of `MIGRATIONS`; never edit an existing entry.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -530,6 +530,23 @@ impl Db {
         self.get_meeting(id)
     }
 
+    /// Carry on recording a finished meeting (the person pressed Stop by mistake). Its transcript and audio
+    /// stay; new audio is added after the existing segments. Returns the meeting with its old duration, which
+    /// is where the new part starts. If the audio was already deleted the meeting continues with new audio only.
+    pub fn resume_recording(&self, id: i64, recordings_root: &Path) -> Result<Meeting> {
+        let m = self.get_meeting(id)?;
+        if m.status != status::STOPPED && m.status != status::RECOVERED {
+            return Err(Error::Other("Only a finished meeting can be continued".into()));
+        }
+        let dir = if m.audio_dir.is_empty() { recordings_root.join(id.to_string()) } else { PathBuf::from(&m.audio_dir) };
+        std::fs::create_dir_all(&dir)?;
+        self.conn.execute(
+            "UPDATE meetings SET status = ?1, audio_dir = ?2 WHERE id = ?3",
+            params![status::RECORDING, dir.to_string_lossy(), id],
+        )?;
+        self.get_meeting(id)
+    }
+
     /// Abort a recording that failed to start: remove the meeting and anything written.
     pub fn abort_recording(&self, id: i64) -> Result<()> {
         self.delete_meeting(id)
@@ -788,6 +805,28 @@ mod tests {
         assert!(std::path::Path::new(&m.audio_dir).is_dir());
         let m = db.finish_recording(m.id, 12_000).unwrap();
         assert_eq!((m.status.as_str(), m.duration_ms), (status::STOPPED, 12_000));
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn a_stopped_meeting_can_be_continued_and_new_audio_follows_the_old() {
+        use crate::audio::wav::SegmentWriter;
+        let root = tmp_root("resume");
+        let db = Db::open_in_memory().unwrap();
+        let m = db.start_recording_meeting(Some("Oops"), &root).unwrap();
+        let mut w = SegmentWriter::with_segment_seconds(&m.audio_dir, 5).unwrap();
+        w.push(&vec![0.1; 16_000 * 7]).unwrap();
+        w.finish().unwrap();
+        db.finish_recording(m.id, 7_000).unwrap();
+        let again = db.resume_recording(m.id, &root).unwrap();
+        assert_eq!((again.status.as_str(), again.duration_ms), (status::RECORDING, 7_000));
+        let mut w = SegmentWriter::continuing(&again.audio_dir).unwrap();
+        w.push(&vec![0.1; 16_000 * 3]).unwrap();
+        w.finish().unwrap();
+        assert_eq!(crate::audio::wav::list_segments(Path::new(&again.audio_dir)).unwrap().len(), 3);
+        assert_eq!(crate::audio::wav::duration_ms(Path::new(&again.audio_dir)).unwrap(), 10_000);
+        // a meeting being recorded cannot be continued
+        assert!(db.resume_recording(m.id, &root).is_err());
         std::fs::remove_dir_all(root).ok();
     }
 

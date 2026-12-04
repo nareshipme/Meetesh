@@ -2,6 +2,7 @@
 //! listening, open the window, quit. It only calls what the window's own buttons call; starting a recording
 //! opens the window on the consent notice, because the consent step is never skipped.
 
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Mutex;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -25,10 +26,18 @@ struct Items {
     status: MenuItem<tauri::Wry>,
     new: MenuItem<tauri::Wry>,
     live: MenuItem<tauri::Wry>,
+    cont: MenuItem<tauri::Wry>,
     stop: MenuItem<tauri::Wry>,
     pause: MenuItem<tauri::Wry>,
     resume: MenuItem<tauri::Wry>,
     listen_off: MenuItem<tauri::Wry>,
+}
+
+/// The meeting that was stopped last, so "Continue last meeting" can open it (0: none yet).
+static LAST_STOPPED: AtomicI64 = AtomicI64::new(0);
+
+pub fn set_last_stopped(id: i64) {
+    LAST_STOPPED.store(id, Ordering::Relaxed);
 }
 
 static ITEMS: Mutex<Option<Items>> = Mutex::new(None);
@@ -46,6 +55,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let status = MenuItem::with_id(app, "status", "Meetesh", false, None::<&str>)?;
     let new = MenuItem::with_id(app, "new", "New recording…", true, None::<&str>)?;
     let live = MenuItem::with_id(app, "live", "Watch live captions", false, None::<&str>)?;
+    let cont = MenuItem::with_id(app, "continue", "Continue last meeting…", false, None::<&str>)?;
     let stop = MenuItem::with_id(app, "stop", "Stop recording", false, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", "Pause listening for 30 minutes", false, None::<&str>)?;
     let resume = MenuItem::with_id(app, "resume", "Resume listening", false, None::<&str>)?;
@@ -56,7 +66,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     let sep = |a: &AppHandle| PredefinedMenuItem::separator(a);
     let menu = Menu::with_items(
         app,
-        &[&status, &sep(app)?, &new, &live, &stop, &sep(app)?, &pause, &resume, &listen_off, &sep(app)?, &open, &settings, &sep(app)?, &quit],
+        &[&status, &sep(app)?, &new, &cont, &live, &stop, &sep(app)?, &pause, &resume, &listen_off, &sep(app)?, &open, &settings, &sep(app)?, &quit],
     )?;
     let mut builder = TrayIconBuilder::with_id("main")
         .menu(&menu)
@@ -74,7 +84,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         builder = builder.icon(icon.clone());
     }
     let tray = builder.build(app)?;
-    *ITEMS.lock().unwrap() = Some(Items { tray, status, new, live, stop, pause, resume, listen_off });
+    *ITEMS.lock().unwrap() = Some(Items { tray, status, new, live, cont, stop, pause, resume, listen_off });
     refresh(app);
     Ok(())
 }
@@ -90,6 +100,14 @@ fn on_menu(app: &AppHandle, id: &str) {
             let id = st.active.lock().unwrap().as_ref().map(|r| r.meeting_id);
             show_window(app);
             if let Some(id) = id {
+                let _ = app.emit(TRAY_OPEN_MEETING, id);
+            }
+        }
+        "continue" => {
+            // The meeting opens on its "Continue recording" button, which asks for consent as usual.
+            let id = LAST_STOPPED.load(Ordering::Relaxed);
+            show_window(app);
+            if id > 0 {
                 let _ = app.emit(TRAY_OPEN_MEETING, id);
             }
         }
@@ -143,6 +161,7 @@ pub fn refresh_with(app: &AppHandle, recording: bool) {
     let _ = it.status.set_text(status);
     let _ = it.new.set_enabled(!recording);
     let _ = it.live.set_enabled(recording);
+    let _ = it.cont.set_enabled(!recording && LAST_STOPPED.load(Ordering::Relaxed) > 0);
     let _ = it.stop.set_enabled(recording);
     let _ = it.pause.set_enabled(mode == "listening");
     let _ = it.resume.set_enabled(mode == "paused");
