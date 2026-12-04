@@ -117,9 +117,17 @@ fn on_menu(app: &AppHandle, id: &str) {
 }
 
 /// Bring the menu in line with what is happening. Cheap; called whenever recording or listening changes.
+/// Reads whether a recording is active, which takes the `active` lock: never call this while holding that lock
+/// (use `refresh_with`), or the app freezes on its own lock.
 pub fn refresh(app: &AppHandle) {
     let Some(st) = app.try_state::<AppState>() else { return };
     let recording = st.active.lock().unwrap().is_some();
+    refresh_with(app, recording);
+}
+
+/// Like `refresh`, for a caller that already knows (or holds the lock that says) whether a recording is active.
+pub fn refresh_with(app: &AppHandle, recording: bool) {
+    let Some(st) = app.try_state::<AppState>() else { return };
     let mode = st.listener.view().mode;
     let guard = ITEMS.lock().unwrap();
     let Some(it) = guard.as_ref() else { return };

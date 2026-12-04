@@ -250,6 +250,9 @@ Needs the speech model installed. Use a real microphone; a second person (or a v
 - [ ] Ask Claude to start or stop a recording or delete a meeting: it has no tool for that.
 - [ ] On Windows, the same with the installed path (this uses the program's standard input/output while it is a windowed app, not tried yet).
 
+## Before tagging a release: the smoke test
+On at least one Windows and one Mac build of the exact installer: open the app, start a recording, say a sentence, stop it. If the window stops responding at any step, do not publish (0.1.2 shipped a freeze at "start recording" that tests did not catch).
+
 ## 6h. Menu bar / tray icon
 - [ ] An icon appears (macOS: top menu bar, a waveform that follows light/dark; Windows: notification area, may be under the ^ arrow; Linux: needs a tray, GNOME needs the AppIndicator extension). Clicking it opens a menu starting with a status line ("Not recording").
 - [ ] **New recording…** brings the window forward on the consent notice; confirming starts recording; the status line says "● Recording" and **Stop recording** is now enabled and **New recording…** is not.
@@ -268,7 +271,7 @@ Needs the speech model and, for the real thing, two or three people talking (or 
 - [ ] With the default audio setting (not kept), the labels are there after the audio is gone (labelling ran before it was deleted). Switch to "keep until I delete", record, and **⋯ > Tell the speakers apart again** works; with the audio deleted the entry is not offered.
 - [ ] Switch **Tell the speakers apart** off in Settings > Features: a new meeting is not labelled and the menu entry is gone.
 - [ ] Click **Speaker 2** in the Transcript tab: a box opens; type a name and press Enter: every line of that speaker now shows the name, and **Copy transcript** and **Export Markdown** use it. Escape cancels; clearing the box and pressing Enter goes back to "Speaker 2". Other meetings are not named. After **Tell the speakers apart again** the names are gone (the numbers may have changed).
-- [ ] **People (voice memory).** Settings > People says it is off; **Remember voices…** shows what is kept (a voice fingerprint, on this computer, biometric) and **Turn on** / **Cancel**. Download "Voice fingerprints" (25 MB) under Models. With People on, record a meeting with two other voices, name one speaker, then choose **Remember this voice**: that person appears in Settings > People with "1 meeting".
+- [ ] **People (voice memory).** Settings > People is on by default and explains what is kept (a voice fingerprint, on this computer, biometric); **Turn off** works and deleting everything works. Download "Voice fingerprints" (25 MB) under Models. With People on, record a meeting with two other voices, name one speaker, then choose **Remember this voice**: that person appears in Settings > People with "1 meeting".
 - [ ] Record another meeting with the same person: the Transcript tab offers "Speaker N sounds like <name>" with Yes / No. Yes names every line; No hides it and names nobody. Say whether the suggestion was right, and whether a different person was ever suggested wrongly.
 - [ ] Settings > People: Rename, Forget (one person) and **Delete all voice data** work; afterwards nothing is suggested. Turn People off: no fingerprints are made for new meetings and no suggestions appear.
 - [ ] Time a one-hour meeting: the labelling takes about a minute on a normal laptop and the app stays usable.

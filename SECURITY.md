@@ -26,7 +26,7 @@ Only the latest release.
 
 ## Voice fingerprints (People)
 
-If you turn on People (Settings > People, off by default), Meetesh stores a numeric voice fingerprint for each person you choose to remember, and per-meeting fingerprints so later meetings can be matched after the audio is deleted. This is biometric data. It is made and kept on this computer in the meetings database, never sent anywhere, and never used to name someone without your click. Deleting a meeting removes that meeting's own fingerprints, but a fingerprint already added to a remembered person stays with that person until you forget them; Settings > People deletes one person or everything.
+People (Settings > People) is on by default but inert until you install the voice fingerprint model and name a speaker; you can turn it off at any time. When it is active, Meetesh stores a numeric voice fingerprint for each person you choose to remember, and per-meeting fingerprints so later meetings can be matched after the audio is deleted. This is biometric data. It is made and kept on this computer in the meetings database, never sent anywhere, and never used to name someone without your click. Deleting a meeting removes that meeting's own fingerprints, but a fingerprint already added to a remembered person stays with that person until you forget them; Settings > People deletes one person or everything.
 
 ## Letting other apps read meetings (MCP)
 
