@@ -268,6 +268,8 @@ fn run_one(app: &AppHandle, meeting_id: i64, cancel: &Arc<AtomicBool>) {
         Ok(md) => {
             // Sizes and timing only: never log the notes themselves.
             log::info!("summary for meeting {meeting_id}: {} chars in {} ms", md.len(), started.elapsed().as_millis());
+            // With the notes written, work out which tracks of work this meeting touched.
+            crate::commands::tracks::file_in_background(app, meeting_id);
             emit(app, meeting_id, "finished", 0, None, 1, 1, false, None)
         }
         Err(Error::Cancelled) => emit(app, meeting_id, "finished", 0, None, 0, 1, true, None),

@@ -68,3 +68,5 @@ Newest first. One line per report: date, who, what, result.
 
 - Settings groups, search and automatic model list: mock UI checked by script with a screenshot. Real OpenRouter listing with a real key: **not yet tried**.
 - Continue recording: mock UI flow checked by script (button, consent, recording, stop, again). Real microphone and real audio append: **not yet tried on hardware**.
+
+- Tracks of work: core measured on a synthetic benchmark (docs/bench/tracks); Tracks page checked in the mock-backend UI by script with a screenshot (open, tick action, rename, split, undo, not this track, open meeting). Real meetings, real quality of the filing and summaries: **not yet tried**.

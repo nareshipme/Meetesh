@@ -339,7 +339,57 @@ export interface McpInfo {
   config: string;
 }
 
+export interface Track {
+  id: number;
+  name: string;
+  name_source: "auto" | "user";
+  summary: string;
+  created_at: number;
+  updated_at: number;
+  meetings: number;
+  open_actions: number;
+}
+export interface TrackSegment {
+  id: number;
+  track_id: number | null;
+  meeting_id: number;
+  meeting_title: string;
+  meeting_at: number;
+  start_ms: number;
+  end_ms: number;
+  excerpt: string;
+  words: number;
+  state: "assigned" | "candidate" | "unfiled";
+  rejected_from: number | null;
+}
+export interface TrackAction {
+  id: number;
+  track_id: number | null;
+  meeting_id: number;
+  text: string;
+  done: boolean;
+  closed_hint: string;
+  created_at: number;
+}
+export interface TrackDetail {
+  track: Track;
+  segments: TrackSegment[];
+  actions: TrackAction[];
+}
+
 export const api = {
+  tracksList: () => invoke<Track[]>("tracks_list"),
+  trackDetail: (id: number) => invoke<TrackDetail>("track_detail", { id }),
+  meetingTracks: (meetingId: number) => invoke<TrackSegment[]>("meeting_tracks", { meetingId }),
+  trackRename: (id: number, name: string) => invoke<void>("track_rename", { id, name }),
+  trackMerge: (from: number, into: number) => invoke<void>("track_merge", { from, into }),
+  trackDelete: (id: number) => invoke<void>("track_delete", { id }),
+  trackSplit: (id: number, segmentIds: number[], name: string) => invoke<number>("track_split", { id, segmentIds, name }),
+  trackRejectSegment: (segmentId: number) => invoke<void>("track_reject_segment", { segmentId }),
+  trackSetActionDone: (id: number, done: boolean) => invoke<void>("track_set_action_done", { id, done }),
+  tracksUndo: () => invoke<boolean>("tracks_undo"),
+  tracksCanUndo: () => invoke<boolean>("tracks_can_undo"),
+  onTracksChanged: (cb: () => void) => listen("tracks-changed", () => cb()),
   listMeetings: () => invoke<Meeting[]>("list_meetings"),
   createMeeting: (title?: string) => invoke<Meeting>("create_meeting", { title }),
   renameMeeting: (id: number, title: string) => invoke<Meeting>("rename_meeting", { id, title }),

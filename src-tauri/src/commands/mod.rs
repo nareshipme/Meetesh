@@ -15,4 +15,5 @@ pub mod recording;
 pub mod retention;
 pub mod speakers;
 pub mod summary;
+pub mod tracks;
 pub mod transcription;

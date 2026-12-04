@@ -372,6 +372,36 @@ export function installMock(variant: string) {
     if (assistInstalled) startLoad(ASSIST_ID);
   }, 400);
 
+  // Tracks of work: a few threads across the sample meetings, with corrections that can be undone.
+  const day = 86400;
+  const mkSeg = (id: number, track: number | null, mid: number, title: string, ago: number, excerpt: string): any => ({ id, track_id: track, meeting_id: mid, meeting_title: title, meeting_at: Math.floor(Date.now() / 1000) - ago * day, start_ms: 0, end_ms: 600000, excerpt, words: 180, state: track ? "assigned" : "unfiled", rejected_from: null });
+  let tTracks: any[] = [
+    { id: 1, name: "Acme contract renewal", name_source: "auto", summary: "- Legal sent a redline on the liability cap; Priya is reviewing it.\n- Acme wants a 12-month term with a 60-day exit.\n- Signature slipped from the 14th to the 21st.", created_at: 0, updated_at: 0, meetings: 3, open_actions: 2 },
+    { id: 2, name: "Spring launch", name_source: "auto", summary: "- Launch date holds for 4 April.\n- Pricing page copy still needs a final pass.", created_at: 0, updated_at: 0, meetings: 2, open_actions: 1 },
+  ];
+  let tSegs: any[] = [
+    mkSeg(1, 1, 1, "Weekly product sync", 9, "We got the redline back from Acme's counsel, mostly the liability cap. Priya will go through it before Thursday and we ask for a 60-day exit."),
+    mkSeg(2, 1, 2, "Customer call: Acme", 5, "They want twelve months, not twenty-four. We said fine if the price holds. They asked about signing the week of the fourteenth."),
+    mkSeg(3, 1, 3, "Legal check-in", 1, "Signature moves to the twenty-first because their finance lead is away. Liability cap is agreed in principle."),
+    mkSeg(4, 2, 1, "Weekly product sync", 9, "Launch stays on April fourth. Marketing needs the pricing page copy locked by Friday."),
+    mkSeg(5, 2, 3, "Legal check-in", 1, "Pricing page disclaimer wording agreed with legal for the spring launch."),
+  ];
+  let tActions: any[] = [
+    { id: 1, track_id: 1, meeting_id: 1, text: "Priya to review Acme's redline", done: false, closed_hint: "Legal check-in: \"liability cap is agreed\"", created_at: 0 },
+    { id: 2, track_id: 1, meeting_id: 3, text: "Send Acme the updated signature date", done: false, closed_hint: "", created_at: 0 },
+    { id: 3, track_id: 2, meeting_id: 1, text: "Lock pricing page copy", done: false, closed_hint: "", created_at: 0 },
+  ];
+  let tUndo: string[] = [];
+  const tSnap = () => tUndo.push(JSON.stringify([tTracks, tSegs, tActions]));
+  const tCount = () => {
+    for (const t of tTracks) {
+      t.meetings = new Set(tSegs.filter((x) => x.track_id === t.id).map((x) => x.meeting_id)).size;
+      t.open_actions = tActions.filter((x) => x.track_id === t.id && !x.done).length;
+    }
+    tTracks = tTracks.filter((t) => t.meetings > 0);
+    emit("tracks-changed", null);
+  };
+
   mockIPC(
     (cmd, args) => {
       const a = (args ?? {}) as Record<string, any>;
@@ -412,6 +442,57 @@ export function installMock(variant: string) {
           }
           startRecordingSim(a.meetingId, !!a.systemAudio);
           return { meeting: find(a.meetingId), system_audio_error: null };
+        case "tracks_list":
+          return tTracks.map((t) => ({ ...t }));
+        case "track_detail":
+          if (!tTracks.some((t) => t.id === a.id)) throw "That track no longer exists.";
+          return { track: { ...tTracks.find((t) => t.id === a.id) }, segments: tSegs.filter((x) => x.track_id === a.id).map((x) => ({ ...x })), actions: tActions.filter((x) => x.track_id === a.id).map((x) => ({ ...x })) };
+        case "meeting_tracks":
+          return tSegs.filter((x) => x.meeting_id === a.meetingId && x.track_id).map((x) => ({ ...x }));
+        case "track_rename":
+          tSnap();
+          Object.assign(tTracks.find((t) => t.id === a.id), { name: a.name, name_source: "user" });
+          tCount();
+          return null;
+        case "track_merge":
+          tSnap();
+          tSegs.forEach((x) => x.track_id === a.from && (x.track_id = a.into));
+          tActions.forEach((x) => x.track_id === a.from && (x.track_id = a.into));
+          tCount();
+          return null;
+        case "track_delete":
+          tSnap();
+          tSegs.forEach((x) => x.track_id === a.id && (x.track_id = null, x.state = "unfiled"));
+          tActions.forEach((x) => x.track_id === a.id && (x.track_id = null));
+          tCount();
+          return null;
+        case "track_split": {
+          tSnap();
+          const id = Math.max(0, ...tTracks.map((t) => t.id)) + 1;
+          tTracks.push({ id, name: a.name, name_source: "user", summary: "", created_at: 0, updated_at: 0, meetings: 0, open_actions: 0 });
+          tSegs.forEach((x) => a.segmentIds.includes(x.id) && (x.track_id = id));
+          tCount();
+          return id;
+        }
+        case "track_reject_segment":
+          tSnap();
+          tSegs.forEach((x) => x.id === a.segmentId && (x.rejected_from = x.track_id, x.track_id = null, x.state = "unfiled"));
+          tCount();
+          return null;
+        case "track_set_action_done":
+          tSnap();
+          tActions.forEach((x) => x.id === a.id && (x.done = a.done));
+          tCount();
+          return null;
+        case "tracks_can_undo":
+          return tUndo.length > 0;
+        case "tracks_undo": {
+          const last = tUndo.pop();
+          if (!last) return false;
+          [tTracks, tSegs, tActions] = JSON.parse(last);
+          emit("tracks-changed", null);
+          return true;
+        }
         case "resume_recording":
           startRecordingSim(a.meetingId, !!a.systemAudio, true);
           return { meeting: find(a.meetingId), system_audio_error: null };

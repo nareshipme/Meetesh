@@ -24,7 +24,9 @@ pub fn delete_meeting(state: State<AppState>, id: i64) -> Result<()> {
     if state.active.lock().unwrap().as_ref().map(|a| a.meeting_id) == Some(id) {
         return Err(Error::Other("Stop the recording before deleting this meeting".into()));
     }
-    state.db.lock().unwrap().delete_meeting(id)
+    let db = state.db.lock().unwrap();
+    db.delete_meeting(id)?;
+    db.drop_empty_tracks() // a track that only this meeting made goes with it
 }
 
 #[tauri::command]

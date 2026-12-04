@@ -92,6 +92,8 @@ pub struct AppState {
     /// Explicit model choices per slot (see `models::selection`), mirrored in the settings table.
     pub selection: Mutex<HashMap<Role, String>>,
     pub hint_job: Mutex<Option<HintJob>>,
+    /// The tracks as they were before the last correction (for Undo).
+    pub tracks_undo: Mutex<Option<String>>,
     pub notes: Mutex<NotesQueue>,
     /// Who gets the processor: hints before notes, and notes wait while a recording runs (on a CPU).
     pub gate: Arc<meetesh_core::assist::gate::ModelGate>,
@@ -142,6 +144,7 @@ impl AppState {
             assistants: Mutex::new(HashMap::new()),
             selection: Mutex::new(stored_selection),
             hint_job: Mutex::new(None),
+            tracks_undo: Mutex::new(None),
             notes: Mutex::new(NotesQueue::default()),
             gate: meetesh_core::assist::gate::ModelGate::new(),
             asr_pending: Arc::new(AtomicUsize::new(0)),
