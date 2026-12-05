@@ -14,6 +14,7 @@ import { useModels } from "./hooks/useModels";
 import { useToasts } from "./hooks/useToasts";
 import { errorText } from "./lib/format";
 import TracksView from "./components/TracksView";
+import { useTrackSummaries } from "./hooks/useTrackSummaries";
 
 export default function App() {
   const { toasts, notify, dismiss } = useToasts();
@@ -25,6 +26,8 @@ export default function App() {
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const [selectedId, setSelectedIdRaw] = useState<number | null>(null);
   const [tracksOpen, setTracksOpen] = useState(false);
+  const [trackFocus, setTrackFocus] = useState<number | null>(null);
+  const trackSummaries = useTrackSummaries();
   // Opening a meeting leaves the tracks page.
   const setSelectedId = useCallback((v: number | null | ((cur: number | null) => number | null)) => {
     setSelectedIdRaw(v);
@@ -145,15 +148,18 @@ export default function App() {
         recordingId={recordingId}
         transcribingId={transcribingId}
         models={models}
-        onSelect={setSelectedId}
+        onSelect={(id) => (id < 0 ? (setSelectedId(null), undefined) : setSelectedId(id))}
         onNewRecording={newRecording}
         onNewNotes={newNotes}
         onOpenSettings={openSettings}
-        onOpenTracks={() => {
+        onOpenTracks={(id) => {
           setSelectedIdRaw(null);
           setTracksOpen(true);
+          setTrackFocus(id ?? null);
         }}
         tracksOpen={tracksOpen}
+        tracks={trackSummaries}
+        listenMode={listening.state.mode}
         hidden={selected !== null || showSetup || tracksOpen}
       />
       <main className={selected || showSetup || tracksOpen ? "main" : "main hide-on-mobile"}>
@@ -168,7 +174,7 @@ export default function App() {
           viewingId={selectedId}
         />
         {tracksOpen ? (
-          <TracksView notify={notify} onOpenMeeting={setSelectedId} onBack={() => setTracksOpen(false)} />
+          <TracksView focusId={trackFocus} notify={notify} onOpenMeeting={setSelectedId} onBack={() => setTracksOpen(false)} />
         ) : selected ? (
           <MeetingView
             meeting={selected}

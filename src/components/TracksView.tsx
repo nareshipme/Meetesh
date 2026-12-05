@@ -1,17 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Notify } from "../hooks/useToasts";
 import { useTracks } from "../hooks/useTracks";
 import { fmtWhen } from "../lib/format";
 
 interface Props {
   notify: Notify;
+  /** Open this track (chosen in the sidebar). */
+  focusId?: number | null;
   onOpenMeeting: (id: number) => void;
   onBack: () => void;
 }
 
 /** Threads of work that come back across meetings, found by themselves. Every change here can be undone. */
-export default function TracksView({ notify, onOpenMeeting, onBack }: Props) {
+export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: Props) {
   const t = useTracks(notify, true);
+  const { select } = t;
+  useEffect(() => {
+    if (focusId != null) select(focusId);
+  }, [focusId, select]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
   const d = t.detail;
