@@ -70,3 +70,5 @@ Newest first. One line per report: date, who, what, result.
 - Continue recording: mock UI flow checked by script (button, consent, recording, stop, again). Real microphone and real audio append: **not yet tried on hardware**.
 
 - Tracks of work: core measured on a synthetic benchmark (docs/bench/tracks); Tracks page checked in the mock-backend UI by script with a screenshot (open, tick action, rename, split, undo, not this track, open meeting). Real meetings, real quality of the filing and summaries: **not yet tried**.
+
+- MCP track tools (`list_tracks`, `get_track`, `open_actions`, track-limited search): unit-tested against a real database file (7 MCP tests). Used from a real AI app with real tracks: **not yet tried**.
