@@ -336,3 +336,5 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] **Continue recording.** Record 20 seconds, press Stop, then **Continue recording** in the meeting (or the menu bar icon > **Continue last meeting…**). Consent is asked again. Talk, stop: the transcript has both parts in order with the second part's times after the first, the duration is the sum, and the notes are rewritten. With "Keep audio" on, **Export audio** plays both parts.
 
 - [ ] **Tracks of work.** After 3 or 4 real meetings on the same project, wait for the notes, then open Tracks of work in the sidebar: is there a track for it, with a sensible name, summary and open actions, and no track for small talk? Try Rename, Merge, Split, Not this track, Remove, and Undo after each. Delete a meeting: its excerpts disappear from the track.
+
+- [ ] **Status on demand.** After a few real meetings: on the Tracks page each track shows a Status block and action items say who they are for, who asked and when due. Count how many are right, missing and wrong (wrong matters most). Set Now/Next/Later; Undo reverts it; the app never changes it by itself.

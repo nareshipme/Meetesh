@@ -12,6 +12,7 @@
 //!
 //! Matching is keyword statistics (`text`); the model only writes the track's name and running summary (`TrackModel`).
 
+pub mod commitments;
 pub mod text;
 
 use crate::db::{seg_state, Db, TrackSegment};
@@ -247,10 +248,16 @@ pub fn file_meeting(db: &Db, model: &dyn TrackModel, meeting_id: i64, cfg: &Conf
     }
 
     // actions: to the track of the stretch they are closest to, otherwise unfiled
+    let mut new_actions: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
     for (a, ac) in action_list.iter().zip(&action_counts) {
         let best = parts.iter().enumerate().filter(|(i, _)| placed[*i].is_some()).map(|(i, _)| (i, cosine(ac, &part_counts[i], &idf))).max_by(|x, y| x.1.partial_cmp(&y.1).unwrap());
         let track = best.filter(|b| b.1 >= cfg.action_at).and_then(|b| placed[b.0]);
-        db.add_track_action(track, meeting_id, a)?;
+        let id = db.add_track_action(track, meeting_id, a)?;
+        let d = commitments::details(a, meeting.created_at, &transcript);
+        db.set_action_details(id, &d.owner, &d.asker, d.due_at)?;
+        if let Some(t) = track {
+            *new_actions.entry(t).or_insert(0) += 1;
+        }
         filed.actions += 1;
     }
 
@@ -269,7 +276,29 @@ pub fn file_meeting(db: &Db, model: &dyn TrackModel, meeting_id: i64, cfg: &Conf
         }
     }
     db.drop_empty_tracks()?;
+
+    // the status line of every track this meeting touched
+    let mut touched: Vec<i64> = placed.iter().flatten().copied().chain(new_actions.keys().copied()).collect();
+    touched.sort_unstable();
+    touched.dedup();
+    for id in touched {
+        refresh_status(db, id, new_actions.get(&id).copied().unwrap_or(0))?;
+    }
     Ok(filed)
+}
+
+/// Rewrite one track's five-line status from its actions and its newest excerpts. `new_items` is how many action
+/// items the meeting just filed brought. Rules only (see `commitments`), so it is instant and can run any time.
+pub fn refresh_status(db: &Db, track_id: i64, new_items: usize) -> Result<()> {
+    let d = db.track_detail(track_id)?;
+    let items: Vec<commitments::Item> = d
+        .actions
+        .iter()
+        .map(|a| commitments::Item { text: a.text.clone(), done: a.done, owner: a.owner.clone(), due_at: a.due_at, closed_hint: !a.closed_hint.is_empty() })
+        .collect();
+    let excerpts: Vec<(String, String)> = d.segments.iter().map(|s| (s.meeting_title.clone(), s.excerpt.clone())).collect();
+    let newest = d.segments.first().map(|s| s.meeting_title.clone()).unwrap_or_default();
+    db.set_track_status(track_id, &commitments::status(&items, &excerpts, new_items, &newest).to_text())
 }
 
 #[cfg(test)]

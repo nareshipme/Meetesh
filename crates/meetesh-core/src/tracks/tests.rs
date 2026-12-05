@@ -418,3 +418,217 @@ fn sweep() {
         println!("{line}");
     }
 }
+
+mod commitments_tests {
+    use crate::asr::Source;
+    use crate::tracks::commitments::*;
+    use crate::TranscriptSegment;
+
+    /// Friday 4 December 2026, 10:00 UTC.
+    const FRI: i64 = 1_796_378_400;
+
+    fn day(y: i64, m: i64, d: i64) -> i64 {
+        // via the public helper: parse an ISO date
+        parse_due(&format!("{y}-{m:02}-{d:02}"), 0).unwrap()
+    }
+
+    #[test]
+    fn due_dates_from_everyday_words() {
+        assert_eq!(parse_due("send it by Friday", FRI), Some(day(2026, 12, 4)), "today is Friday: by Friday is today");
+        assert_eq!(parse_due("send it by Monday", FRI), Some(day(2026, 12, 7)));
+        assert_eq!(parse_due("review next Tuesday", FRI), Some(day(2026, 12, 8)), "next Tuesday is the one of next week");
+        assert_eq!(parse_due("before the 21st", FRI), Some(day(2026, 12, 21)));
+        assert_eq!(parse_due("on 21 December", FRI), Some(day(2026, 12, 21)));
+        assert_eq!(parse_due("December 3rd", FRI), Some(day(2027, 12, 3)), "a date already gone means next year");
+        assert_eq!(parse_due("the 2nd please, by the 2nd", FRI), Some(day(2026, 12, 2).max(day(2027, 1, 2))));
+        assert_eq!(parse_due("in 3 days", FRI), Some(day(2026, 12, 7)));
+        assert_eq!(parse_due("in 2 weeks", FRI), Some(day(2026, 12, 18)));
+        assert_eq!(parse_due("tomorrow", FRI), Some(day(2026, 12, 5)));
+        assert_eq!(parse_due("by end of the week", FRI), Some(day(2026, 12, 4)));
+        assert_eq!(parse_due("by end of next week", FRI), Some(day(2026, 12, 11)));
+        assert_eq!(parse_due("by end of the month", FRI), Some(day(2026, 12, 31)));
+        assert_eq!(parse_due("due 2027-01-15", FRI), Some(day(2027, 1, 15)));
+    }
+
+    #[test]
+    fn no_date_when_there_is_none() {
+        for t in ["Send Acme the signature date", "Friday's notes were good", "call it a day", "reach 21 customers", "the may release", ""] {
+            assert_eq!(parse_due(t, FRI), None, "{t}");
+        }
+    }
+
+    #[test]
+    fn dates_are_shown_plainly() {
+        assert_eq!(show_day(day(2026, 12, 21)), "Mon 21 Dec");
+    }
+
+    #[test]
+    fn owners_are_named_only_when_the_words_say_so() {
+        assert_eq!(owner_of("Priya to review the redline"), "Priya");
+        assert_eq!(owner_of("- Dan will send the brief by Friday"), "Dan");
+        assert_eq!(owner_of("Owner: Sam"), "Sam");
+        assert_eq!(owner_of("Update the footer. Owner: Sam"), "Sam");
+        assert_eq!(owner_of("Send the brief (Dan)"), "Dan");
+        assert_eq!(owner_of("Ping @maria about the invoice"), "Maria");
+        assert_eq!(owner_of("I will check with legal"), "You");
+        assert_eq!(owner_of("Send Acme the signature date"), "", "a verb at the start is not a name");
+        assert_eq!(owner_of("Legal to confirm the cap"), "", "a team is not a person");
+        assert_eq!(owner_of("We should book the panel"), "");
+    }
+
+    fn seg(start: i64, text: &str, name: Option<&str>, source: Source) -> TranscriptSegment {
+        TranscriptSegment { start_ms: start, end_ms: start + 4000, text: text.into(), source, speaker: None, speaker_name: name.map(String::from) }
+    }
+
+    #[test]
+    fn the_asker_is_whoever_asked_in_the_meeting() {
+        let t = vec![
+            seg(0, "morning everyone, how was the weekend", Some("Dan"), Source::System),
+            seg(5000, "Priya, can you get the redline reviewed before Friday please", Some("Meera"), Source::System),
+            seg(10_000, "sure, I will review the redline", Some("Priya"), Source::System),
+            seg(15_000, "could you also book the panel for Thursday", None, Source::Mic),
+        ];
+        let d = details("Priya to review the redline", FRI, &t);
+        assert_eq!((d.owner.as_str(), d.asker.as_str()), ("Priya", "Meera"));
+        assert_eq!(d.due_at, Some(day(2026, 12, 4)), "the date is in the request line, not in the action");
+        let d = details("Book the panel for Thursday", FRI, &t);
+        assert_eq!(d.asker, "You", "a request from the recording person with no name");
+        assert_eq!(d.due_at, Some(day(2026, 12, 10)));
+        let d = details("Send Acme the signature date", FRI, &t);
+        assert_eq!((d.asker.as_str(), d.owner.as_str(), d.due_at), ("", "", None), "nothing is guessed");
+    }
+
+    fn item(text: &str, done: bool, owner: &str, due: Option<i64>, closing: bool) -> Item {
+        Item { text: text.into(), done, owner: owner.into(), due_at: due, closed_hint: closing }
+    }
+
+    #[test]
+    fn the_status_line_has_a_fixed_shape_grounded_in_the_items() {
+        let items = vec![
+            item("Send the redline", true, "Priya", None, false),
+            item("Confirm the signature date", false, "Dan", Some(day(2026, 12, 21)), false),
+            item("Update the footer", false, "", Some(day(2026, 12, 8)), true),
+            item("Waiting on Acme finance for the PO number", false, "", None, false),
+        ];
+        let ex = vec![("Legal check-in".to_string(), "The cap is agreed. We are still blocked on the signer.".to_string())];
+        let s = status(&items, &ex, 2, "Legal check-in");
+        assert_eq!(s.done, vec!["Send the redline (Priya)"]);
+        assert_eq!(s.in_progress.len(), 2);
+        assert_eq!(s.blocked_on.len(), 1, "the item that says waiting on, not a second copy from the excerpt");
+        assert!(s.blocked_on[0].contains("Acme finance"));
+        assert_eq!(s.next_step, "Update the footer due Tue 8 Dec", "the earliest date");
+        assert_eq!(s.changed, "discussed in Legal check-in, 2 new action items, 1 may be done");
+        let text = s.to_text();
+        assert_eq!(text.lines().count(), 5);
+        assert!(text.starts_with("Done: Send the redline (Priya)\nIn progress:"));
+    }
+
+    #[test]
+    fn an_empty_track_says_dashes_not_inventions() {
+        let s = status(&[], &[], 0, "");
+        assert_eq!(s.to_text(), "Done: -\nIn progress: -\nBlocked on: -\nNext step: -\nChanged: -");
+    }
+
+    #[test]
+    fn blocked_is_read_from_the_newest_excerpt_when_no_item_says_it() {
+        let ex = vec![("Sync".to_string(), "Design is fine. We are waiting on legal for the final wording.".to_string())];
+        let s = status(&[item("Ship the page", false, "", None, false)], &ex, 0, "");
+        assert_eq!(s.blocked_on, vec!["We are waiting on legal for the final wording (Sync)"]);
+    }
+}
+
+#[test]
+fn filing_stores_owner_due_date_status_and_priority_survives_undo() {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(11);
+    for _ in 0..2 {
+        let c = add_meeting(&db, "contract", &lines_about(CONTRACT, 12, &mut r), &[]);
+        file_meeting(&db, &HeuristicModel, c, &Config::default()).unwrap();
+    }
+    let m = add_meeting(&db, "Sync", &lines_about(CONTRACT, 12, &mut r), &["Priya to send the renewal invoice to the vendor by 21 December", "Review the contract terms with legal, waiting on procurement"]);
+    file_meeting(&db, &HeuristicModel, m, &Config::default()).unwrap();
+    let t = db.tracks().unwrap().remove(0);
+    let d = db.track_detail(t.id).unwrap();
+    let a = d.actions.iter().find(|a| a.text.starts_with("Priya")).expect("filed under the contract track");
+    assert_eq!(a.owner, "Priya");
+    assert!(a.due_at.is_some());
+    assert!(t.status.starts_with("Done: -\nIn progress: "), "{}", t.status);
+    assert!(t.status.contains("Blocked on: Review the contract terms"), "{}", t.status);
+    assert!(t.status.contains("Next step: Priya to send the renewal invoice to the vendor by 21 December (Priya) due "), "{}", t.status);
+    assert_eq!(t.priority, "none");
+    db.set_track_priority(t.id, "now").unwrap();
+    assert!(db.set_track_priority(t.id, "urgent").is_err());
+    let snap = db.tracks_snapshot().unwrap();
+    db.delete_track(t.id).unwrap();
+    db.tracks_restore(&snap).unwrap();
+    let back = db.tracks().unwrap().remove(0);
+    assert_eq!((back.priority.as_str(), back.status.as_str()), ("now", t.status.as_str()));
+    let a2 = db.track_detail(back.id).unwrap().actions.into_iter().find(|a| a.text.starts_with("Priya")).unwrap();
+    assert_eq!((a2.owner.as_str(), a2.due_at), ("Priya", a.due_at));
+}
+
+/// Hand-written action items as people actually phrase them, with what a person would say owner and due date are
+/// (`None` = nothing to find). Run with `cargo test -p meetesh-core --lib commitments_bench -- --nocapture`.
+#[test]
+fn commitments_bench() {
+    use crate::tracks::commitments::{details, parse_due};
+    const FRI: i64 = 1_796_378_400; // Friday 4 Dec 2026
+    let d = |y, m, dd| parse_due(&format!("{y}-{m:02}-{dd:02}"), 0);
+    let cases: Vec<(&str, &str, Option<i64>)> = vec![
+        ("Priya to review the redline by Friday", "Priya", d(2026, 12, 4)),
+        ("Dan will send the brief before the 21st", "Dan", d(2026, 12, 21)),
+        ("Send the signature date to Acme (Dan) by next Tuesday", "Dan", d(2026, 12, 8)),
+        ("Book the panel for Thursday", "", d(2026, 12, 10)),
+        ("I'll draft the status update tomorrow", "You", d(2026, 12, 5)),
+        ("Owner: Sam. Update the footer by end of the week", "Sam", d(2026, 12, 4)),
+        ("Follow up with legal on 21 December", "", d(2026, 12, 21)),
+        ("Maria to confirm the headcount in 2 weeks", "Maria", d(2026, 12, 18)),
+        ("Share the take-home brief", "", None),
+        ("Check the invoice numbers", "", None),
+        ("Meera should file the expense report by the end of the month", "Meera", d(2026, 12, 31)),
+        ("Ping @arjun about the staging deploy", "Arjun", None),
+        ("Review Friday's notes", "", None),
+        ("Legal to confirm the liability cap", "", None),
+        ("Finish the pricing page copy on Monday", "", d(2026, 12, 7)),
+        ("We need to decide on the vendor before December 15", "", d(2026, 12, 15)),
+        ("Raj will schedule the interviews next week", "Raj", d(2026, 12, 11)),
+        ("Follow-up call with Acme, due 2026-12-18", "", d(2026, 12, 18)),
+        ("Prepare the demo for the customer", "", None),
+        ("Sneha to send the offer letter today", "Sneha", d(2026, 12, 4)),
+        ("Look into the latency spike on the database", "", None),
+        ("Dan to fix the rollback script by Wed", "Dan", d(2026, 12, 9)),
+        ("Update the roadmap deck in 3 days", "", d(2026, 12, 7)),
+        ("Anil: rotate the API keys", "Anil", None),
+        ("Collect feedback from the beta users on the 12th", "", d(2026, 12, 12)),
+    ];
+    let (mut owner_ok, mut owner_has, mut owner_wrong, mut due_ok, mut due_has, mut due_wrong) = (0, 0, 0, 0, 0, 0);
+    for (text, owner, due) in &cases {
+        let got = details(text, FRI, &[]);
+        if !owner.is_empty() {
+            owner_has += 1;
+            if got.owner == *owner {
+                owner_ok += 1;
+            }
+        }
+        if got.owner != *owner && !got.owner.is_empty() {
+            owner_wrong += 1;
+            println!("WRONG OWNER  {text:?}: got {:?}, wanted {:?}", got.owner, owner);
+        }
+        if due.is_some() {
+            due_has += 1;
+            if got.due_at == *due {
+                due_ok += 1;
+            } else {
+                println!("MISSED DUE   {text:?}: got {:?}, wanted {:?}", got.due_at, due);
+            }
+        }
+        if got.due_at.is_some() && got.due_at != *due && due.is_none() {
+            due_wrong += 1;
+            println!("INVENTED DUE {text:?}: got {:?}", got.due_at);
+        }
+    }
+    println!("owners found {owner_ok}/{owner_has}, wrong or invented {owner_wrong}; due dates right {due_ok}/{due_has}, invented {due_wrong}; {} actions", cases.len());
+    assert_eq!(owner_wrong, 0, "never name the wrong person");
+    assert_eq!(due_wrong, 0, "never invent a date");
+    assert!(owner_ok * 10 >= owner_has * 8 && due_ok * 10 >= due_has * 8, "at least 80% of what is there is found");
+}
