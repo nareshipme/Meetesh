@@ -74,3 +74,4 @@ Newest first. One line per report: date, who, what, result.
 - Status on demand (owner, asker, due date, five-line status, priority): rules unit-tested and measured on 25 hand-written action items (all owners and dates found, none invented; written by the same author as the rules, so optimistic); Tracks page checked in the mock-backend UI with a screenshot. Real meetings: **not yet tried**.
 
 - New sidebar: mock-UI checked by script (10 checks) with a screenshot; keyboard shortcut Ctrl+K, nav, pinned tracks. Real app on Windows/macOS: **not yet looked at**.
+- MCP track tools (`list_tracks`, `get_track`, `open_actions`, track-limited search): unit-tested against a real database file (7 MCP tests). Used from a real AI app with real tracks: **not yet tried**.
