@@ -72,3 +72,5 @@ Newest first. One line per report: date, who, what, result.
 - Tracks of work: core measured on a synthetic benchmark (docs/bench/tracks); Tracks page checked in the mock-backend UI by script with a screenshot (open, tick action, rename, split, undo, not this track, open meeting). Real meetings, real quality of the filing and summaries: **not yet tried**.
 
 - Status on demand (owner, asker, due date, five-line status, priority): rules unit-tested and measured on 25 hand-written action items (all owners and dates found, none invented; written by the same author as the rules, so optimistic); Tracks page checked in the mock-backend UI with a screenshot. Real meetings: **not yet tried**.
+
+- New sidebar: mock-UI checked by script (10 checks) with a screenshot; keyboard shortcut Ctrl+K, nav, pinned tracks. Real app on Windows/macOS: **not yet looked at**.
