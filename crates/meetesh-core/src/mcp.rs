@@ -25,11 +25,17 @@ fn tools() -> Value {
         {"name": "list_meetings", "description": "The most recent meetings (newest first): id, title, date, length and whether it is being recorded now.",
          "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "description": "How many (default 20, at most 100)"}}}},
         {"name": "search_meetings", "description": "Search titles, notes and transcripts of all meetings. Every word must appear; words match as prefixes.",
-         "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
+         "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}, "track_id": {"type": "integer", "description": "Only meetings that touched this track"}}, "required": ["query"]}},
         {"name": "get_meeting", "description": "One meeting as Markdown: goals, notes (summary, decisions, action items) and the transcript with who spoke.",
          "inputSchema": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]}},
         {"name": "get_live_meeting", "description": "The meeting being recorded right now (including one that listening mode started) with its most recent transcript lines. Says so if nothing is being recorded.",
-         "inputSchema": {"type": "object", "properties": {"lines": {"type": "integer", "description": "How many recent lines (default 40, at most 400)"}}}}
+         "inputSchema": {"type": "object", "properties": {"lines": {"type": "integer", "description": "How many recent lines (default 40, at most 400)"}}}},
+        {"name": "list_tracks", "description": "The tracks of work Meetesh found across meetings (a contract, a launch, a hire): id, name, how many meetings, how many open action items, and a one-line summary. Use it first to answer 'what am I working on' or to find a track by name.",
+         "inputSchema": {"type": "object", "properties": {}}},
+        {"name": "get_track", "description": "One track: where it stands (summary), its open action items, and a history of excerpts from the meetings that touched it, newest first. Give an id, or part of the name.",
+         "inputSchema": {"type": "object", "properties": {"id": {"type": "integer"}, "name": {"type": "string", "description": "Part of the track name, any case"}, "history": {"type": "integer", "description": "How many excerpts (default 5, at most 30)"}}}},
+        {"name": "open_actions", "description": "Open action items across all tracks (or one), each with the track and the meeting it came from. Use it for 'what is still open' or 'what did we promise'.",
+         "inputSchema": {"type": "object", "properties": {"track_id": {"type": "integer", "description": "Only this track"}}}}
     ])
 }
 
@@ -72,10 +78,82 @@ fn call(db: &Db, name: &str, args: &Value) -> std::result::Result<String, String
             }
             Ok(if out.is_empty() { "No meetings yet.".into() } else { out })
         }
+        "list_tracks" => {
+            let tracks = db.tracks().map_err(e)?;
+            if tracks.is_empty() {
+                return Ok("No tracks yet. Tracks appear after a topic comes up in two meetings, or fills a long stretch of one with action items.".into());
+            }
+            let mut out = String::new();
+            for t in tracks {
+                out += &format!("{} | {} | {} meeting{} | {} open action{}\n", t.id, t.name, t.meetings, if t.meetings == 1 { "" } else { "s" }, t.open_actions, if t.open_actions == 1 { "" } else { "s" });
+                if let Some(first) = t.summary.lines().find(|l| !l.trim().is_empty()) {
+                    out += &format!("    {}\n", first.trim().trim_start_matches('-').trim());
+                }
+            }
+            Ok(out)
+        }
+        "get_track" => {
+            let tracks = db.tracks().map_err(e)?;
+            let found = match (arg_i64(args, "id"), args.get("name").and_then(Value::as_str)) {
+                (Some(id), _) => tracks.iter().find(|t| t.id == id),
+                (None, Some(n)) if !n.trim().is_empty() => {
+                    let n = n.trim().to_lowercase();
+                    tracks.iter().find(|t| t.name.to_lowercase() == n).or_else(|| tracks.iter().find(|t| t.name.to_lowercase().contains(&n)))
+                }
+                _ => return Err("Give an id or part of the track name. list_tracks shows them.".into()),
+            };
+            let Some(t) = found else { return Err("No such track. list_tracks shows the ones there are.".into()) };
+            let d = db.track_detail(t.id).map_err(e)?;
+            let n = arg_i64(args, "history").unwrap_or(5).clamp(1, 30) as usize;
+            let mut out = format!("# {} (track {})\n{} meeting{}, {} open action{}\n\n## Where it stands\n", d.track.name, d.track.id, d.track.meetings, if d.track.meetings == 1 { "" } else { "s" }, d.track.open_actions, if d.track.open_actions == 1 { "" } else { "s" });
+            out += &(if d.track.summary.trim().is_empty() { "Nothing written yet.\n".to_string() } else { format!("{}\n", d.track.summary.trim()) });
+            out += "\n## Open actions\n";
+            let open: Vec<_> = d.actions.iter().filter(|a| !a.done).collect();
+            if open.is_empty() {
+                out += "None.\n";
+            }
+            for a in open {
+                out += &format!("- {} (from meeting {})", a.text, a.meeting_id);
+                if !a.closed_hint.is_empty() {
+                    out += &format!(" [may be done: {}]", a.closed_hint);
+                }
+                out += "\n";
+            }
+            out += "\n## History, newest first\n";
+            let mut segs = d.segments.clone();
+            segs.sort_by(|a, b| b.meeting_at.cmp(&a.meeting_at));
+            for sg in segs.iter().take(n) {
+                let when = db.local_time(sg.meeting_at).map_err(e)?;
+                out += &format!("### {} (meeting {}, {}, from {})\n{}\n", sg.meeting_title, sg.meeting_id, when, clock(sg.start_ms), sg.excerpt.trim());
+            }
+            Ok(out)
+        }
+        "open_actions" => {
+            let only = arg_i64(args, "track_id");
+            let mut out = String::new();
+            for t in db.tracks().map_err(e)? {
+                if only.is_some_and(|id| id != t.id) {
+                    continue;
+                }
+                let open: Vec<_> = db.track_actions_open(t.id).map_err(e)?;
+                if open.is_empty() {
+                    continue;
+                }
+                out += &format!("{} (track {})\n", t.name, t.id);
+                for a in open {
+                    out += &format!("  - {} (meeting {})\n", a.text, a.meeting_id);
+                }
+            }
+            Ok(if out.is_empty() { "No open action items on any track.".into() } else { out })
+        }
         "search_meetings" => {
             let q = args.get("query").and_then(Value::as_str).unwrap_or("");
+            let in_track: Option<Vec<i64>> = match arg_i64(args, "track_id") {
+                Some(id) => Some(db.track_detail(id).map_err(e)?.segments.iter().map(|s| s.meeting_id).collect()),
+                None => None,
+            };
             let mut out = String::new();
-            for r in db.search(q).map_err(e)?.into_iter().take(20) {
+            for r in db.search(q).map_err(e)?.into_iter().filter(|r| in_track.as_ref().map_or(true, |ids| ids.contains(&r.meeting_id))).take(20) {
                 out += &format!("{} | {}\n", r.meeting_id, r.title);
                 for m in r.matches.iter().take(3) {
                     let snip: String = m.snippet.chars().filter(|c| *c != '\u{1}' && *c != '\u{2}').collect();
@@ -213,7 +291,7 @@ mod tests {
         ]);
         assert_eq!(out.len(), 3, "the notification gets no reply");
         assert_eq!(out[0]["result"]["protocolVersion"], "2024-11-05");
-        assert_eq!(out[1]["result"]["tools"].as_array().unwrap().len(), 4);
+        assert_eq!(out[1]["result"]["tools"].as_array().unwrap().len(), 7);
         assert_eq!(out[2]["error"]["code"], -32601);
     }
 
@@ -244,6 +322,43 @@ mod tests {
         assert!(text(&out[2]).contains("we agreed the pineapple budget"));
         let liveText = text(&out[3]);
         assert!(liveText.contains("second live line") && !liveText.contains("first live line"), "only the last line asked for");
+    }
+
+    #[test]
+    fn tracks_and_open_actions_can_be_read_and_searched_by_track() {
+        let (path, id, _) = fixture(true);
+        {
+            let db = Db::open(&path).unwrap();
+            let t = db.create_track("Acme contract", false).unwrap();
+            db.add_track_segment(Some(t), id, 0, 60_000, "liability cap agreed with Acme", 5, "assigned").unwrap();
+            db.add_track_action(Some(t), id, "Send Acme the signature date").unwrap();
+            db.set_track_summary(t, "- Cap agreed\n- Signature slipped").unwrap();
+        }
+        let out = rpc(&path, &[
+            tool(1, "list_tracks", json!({})),
+            tool(2, "get_track", json!({"name": "acme"})),
+            tool(3, "open_actions", json!({})),
+            tool(4, "search_meetings", json!({"query": "pineapple", "track_id": 1})),
+            tool(5, "search_meetings", json!({"query": "pineapple", "track_id": 999})),
+            tool(6, "get_track", json!({"name": "nothing like it"})),
+        ]);
+        assert!(text(&out[0]).contains("Acme contract") && text(&out[0]).contains("1 open action") && text(&out[0]).contains("Cap agreed"));
+        let t = text(&out[1]);
+        assert!(t.contains("Signature slipped") && t.contains("Send Acme the signature date") && t.contains("liability cap agreed"));
+        assert!(text(&out[2]).contains("Send Acme the signature date") && text(&out[2]).contains("Acme contract"));
+        assert!(text(&out[3]).contains("Budget review"));
+        assert_eq!(out[4]["result"]["isError"], true, "an unknown track is an error, not an empty search");
+        assert_eq!(out[5]["result"]["isError"], true);
+    }
+
+    #[test]
+    fn track_tools_say_nothing_while_the_switch_is_off() {
+        let (path, _, _) = fixture(false);
+        let out = rpc(&path, &[tool(1, "list_tracks", json!({})), tool(2, "open_actions", json!({}))]);
+        for r in &out {
+            assert_eq!(r["result"]["isError"], true);
+            assert!(text(r).contains("Let other apps read my meetings"));
+        }
     }
 
     #[test]
