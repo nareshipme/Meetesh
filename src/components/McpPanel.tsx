@@ -79,7 +79,7 @@ export default function McpPanel() {
             </button>
           </div>
           <p className="muted small">
-            Tools it gets: list_meetings, search_meetings, get_meeting, get_live_meeting (the meeting being recorded, with its latest lines). If you
+            Tools it gets: list_meetings, search_meetings, get_meeting, get_live_meeting (the meeting being recorded, with its latest lines), list_tracks, get_track and open_actions (your tracks of work: where each stands and what is still open). The other app reads Meetesh only when you ask it something. If you
             move or reinstall Meetesh, copy this again, because it contains the program's location.
           </p>
         </>
