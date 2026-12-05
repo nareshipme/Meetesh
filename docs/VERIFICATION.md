@@ -72,3 +72,5 @@ Newest first. One line per report: date, who, what, result.
 - Tracks of work: core measured on a synthetic benchmark (docs/bench/tracks); Tracks page checked in the mock-backend UI by script with a screenshot (open, tick action, rename, split, undo, not this track, open meeting). Real meetings, real quality of the filing and summaries: **not yet tried**.
 
 - MCP track tools (`list_tracks`, `get_track`, `open_actions`, track-limited search): unit-tested against a real database file (7 MCP tests). Used from a real AI app with real tracks: **not yet tried**.
+
+- Audio import, step 1 (decoder in the core): unit-tested with generated WAV files (44.1 kHz stereo, 48 kHz, 8 kHz, 24-bit), an empty file, a text file, a cut-off file, cancel and progress. **MP3, M4A/AAC, FLAC and Ogg decoding has not been tried with real files**: no encoder was available to make test files.

@@ -338,3 +338,5 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] **Tracks of work.** After 3 or 4 real meetings on the same project, wait for the notes, then open Tracks of work in the sidebar: is there a track for it, with a sensible name, summary and open actions, and no track for small talk? Try Rename, Merge, Split, Not this track, Remove, and Undo after each. Delete a meeting: its excerpts disappear from the track.
 
 - [ ] **MCP tracks.** Turn on Settings > Other apps, add Meetesh to Claude Desktop with the line shown there, and ask "list my Meetesh tracks", "what is the status of <a track>?" and "what is still open?". The answers match the Tracks page. Turn the switch off: the next question says Meetesh is not sharing.
+
+- [ ] **Audio import decoder** (only when the import menu item exists). Import a short voice memo from a phone (m4a), an mp3, a flac and an ogg file: each becomes a meeting with a sensible duration and a transcript. A text file renamed to .mp3 says it is not audio.
