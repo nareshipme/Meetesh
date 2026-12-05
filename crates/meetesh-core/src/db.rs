@@ -176,6 +176,14 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         created_at  INTEGER NOT NULL
      );
      CREATE INDEX track_actions_track ON track_actions(track_id);",
+    // 16: status on demand. Who asked for an action, who owns it and when it is due (found from the words, see
+    //     `tracks::commitments`); each track's priority (`none`, `now`, `next`, `later`: set by the person, only ever
+    //     suggested by the app) and its fixed-shape status line.
+    "ALTER TABLE track_actions ADD COLUMN owner  TEXT NOT NULL DEFAULT '';
+     ALTER TABLE track_actions ADD COLUMN asker  TEXT NOT NULL DEFAULT '';
+     ALTER TABLE track_actions ADD COLUMN due_at INTEGER;
+     ALTER TABLE tracks ADD COLUMN priority TEXT NOT NULL DEFAULT 'none';
+     ALTER TABLE tracks ADD COLUMN status   TEXT NOT NULL DEFAULT '';",
 ];
 
 /// Values of `Meeting::title_source`.
