@@ -13,11 +13,14 @@ import { useListening } from "./hooks/useListening";
 import { useModels } from "./hooks/useModels";
 import { useToasts } from "./hooks/useToasts";
 import { errorText } from "./lib/format";
+import { useFeatures } from "./hooks/useFeatures";
+import Home from "./components/Home";
 import TracksView from "./components/TracksView";
 import { useTrackSummaries } from "./hooks/useTrackSummaries";
 
 export default function App() {
   const { toasts, notify, dismiss } = useToasts();
+  const tracksOn = useFeatures().isActive("tracks");
   const { meetings, recordingId, transcribingId, refresh } = useMeetings(notify);
   const models = useModels(notify);
   const autoHints = useAutoHints(notify);
@@ -211,19 +214,19 @@ export default function App() {
               onSkip={finishSetup}
             />
           ) : (
-            <div className="welcome">
-              <h2>Welcome back</h2>
-              <p className="muted">Private meeting notes. Everything runs on this device.</p>
-              <div className="row">
-                <button className="btn btn-primary" onClick={newRecording}>
-                  ● New recording
-                </button>
-                <button className="btn" onClick={newNotes}>
-                  Notes only
-                </button>
-              </div>
-              <small className="muted">Shortcut: Ctrl/Cmd+N</small>
-            </div>
+            <Home
+              meetings={meetings}
+              tracksOn={tracksOn}
+              onOpenMeeting={setSelectedId}
+              onOpenTrack={(id) => {
+                setSelectedIdRaw(null);
+                setTracksOpen(true);
+                setTrackFocus(id);
+              }}
+              onNewRecording={newRecording}
+              onNewNotes={newNotes}
+              notify={notify}
+            />
           )
         )}
       </main>

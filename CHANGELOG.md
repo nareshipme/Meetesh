@@ -3,6 +3,10 @@
 All notable changes to Meetesh. Dates are when a version was released. What has been tried by hand on real
 machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
+## Unreleased
+
+- **Home page.** When nothing is open, the main area now shows Home: where you left off (the latest meeting, with a button to open it), your open actions grouped by track with tick boxes (and the "looks done" hint when a later meeting seems to close one), and recent meetings with the tracks each touched. The actions and chips need Settings > Features > Tracks; without it Home shows the resume card and recent meetings only. "Continue recording" from Home and the Now/Next/Later status lines come later.
+
 ## 0.1.3 (2026-12-04)
 
 [Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.3)

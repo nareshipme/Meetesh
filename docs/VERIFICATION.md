@@ -57,6 +57,8 @@ Rule: when someone reports a manual result, update this table in the same change
 
 Newest first. One line per report: date, who, what, result.
 
+- 2026-12-06: Claude (night shift): Home page checked in the mock UI with Playwright (resume card, 3 actions, tick removes one, track chips, opens a meeting, no page errors). Real app not tried.
+
 - 2026-12-02: maintainer: models could not be downloaded (Hugging Face blocked on their network). Added a download address (mirror), a proxy, system certificates, a connection test and a download-by-hand path with checksum check. Not yet tried on that network.
 
 - 2026-12-02: v0.1.0 tagged by the maintainer; installers built for macOS (Apple silicon, Intel), Windows and Linux and attached to the draft release. Not yet installed or run by anyone.

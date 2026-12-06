@@ -435,3 +435,28 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .pin-now { background: #3b4bdb; }
 .pin-next { background: #b4690e; }
 .sidebar-privacy { font-size: 12px; color: var(--muted); padding: 6px 14px; border-top: 1px solid var(--line); }
+
+/* Home */
+.home { padding: 28px 32px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; max-width: 1100px; }
+.home-head { display: flex; align-items: baseline; justify-content: space-between; }
+.home-head h2 { margin: 0; }
+.home h3 { margin: 0 0 8px; font-size: 1rem; display: flex; gap: 8px; align-items: baseline; }
+.home-resume { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 1px solid var(--border, #dedcd6); border-radius: 12px; background: var(--panel, #fff); }
+.home-resume-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.home-kicker { font-size: .75rem; font-weight: 600; letter-spacing: .04em; color: var(--muted, #6b6a66); }
+.home-cols { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.home-actions { flex: 3 1 340px; min-width: 0; }
+.home-recent { flex: 2 1 260px; min-width: 0; }
+.home-card { border: 1px solid var(--border, #dedcd6); border-radius: 12px; background: var(--panel, #fff); display: flex; flex-direction: column; }
+.home-group { padding: 6px 0; border-top: 1px solid var(--border, #efeeea); }
+.home-group:first-child { border-top: 0; }
+.home-group-name { all: unset; cursor: pointer; padding: 6px 18px 2px; font-weight: 600; display: block; }
+.home-group-name:focus-visible, .home-meeting:focus-visible { outline: 2px solid var(--accent, #3b4bdb); outline-offset: -2px; }
+.home-action { display: flex; align-items: center; gap: 12px; padding: 6px 18px; cursor: pointer; }
+.home-action-text { flex: 1; }
+.home-meeting { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 6px; padding: 10px 18px; border-top: 1px solid var(--border, #efeeea); }
+.home-meeting:first-child { border-top: 0; }
+.home-meeting-row { display: flex; gap: 8px; justify-content: space-between; }
+.home-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: #e6e9fb; color: #2a36a8; }
+.chip-warm { background: #fcefd9; color: #7a4a06; }

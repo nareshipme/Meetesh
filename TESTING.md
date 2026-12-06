@@ -341,3 +341,5 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 - [ ] **New sidebar.** Ctrl/Cmd+K focuses search; "Recording now" appears while recording and opens that meeting; Meetings and Tracks switch the main area; tracks you mark Now or Next on the Tracks page appear under "Now and next" and open that track; the narrow-window layout still shows one pane at a time.
 - [ ] **MCP tracks.** Turn on Settings > Other apps, add Meetesh to Claude Desktop with the line shown there, and ask "list my Meetesh tracks", "what is the status of <a track>?" and "what is still open?". The answers match the Tracks page. Turn the switch off: the next question says Meetesh is not sharing.
+
+- [ ] **Home page** (real app): with no meeting open, Home shows the latest meeting, open actions grouped by track and recent meetings with track chips. Ticking an action removes it and it shows as done on the Tracks page; Undo is not offered here. Turn Tracks off in Settings: actions and chips disappear, the rest stays.
