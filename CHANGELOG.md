@@ -3,6 +3,10 @@
 All notable changes to Meetesh. Dates are when a version was released. What has been tried by hand on real
 machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
+## Unreleased
+
+- **Import an audio file.** Sidebar > "or import an audio file" (or drop a file on the window) turns a voice memo or call recording (WAV, MP3, M4A/AAC, FLAC, Ogg, up to 8 hours) into a meeting and transcribes it with the usual speech model. The file is read on this computer and never uploaded; a file that is not audio gives a plain error and leaves nothing behind. Tried only against the mock UI so far, see TESTING.md.
+
 ## 0.1.3 (2026-12-04)
 
 [Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.3)

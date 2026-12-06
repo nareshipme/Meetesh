@@ -15,6 +15,7 @@ interface Props {
   onSelect: (id: number) => void;
   onNewRecording: () => void;
   onNewNotes: () => void;
+  onImport: () => void;
   onOpenSettings: () => void;
   onOpenTracks: () => void;
   tracksOpen: boolean;
@@ -39,7 +40,7 @@ function modelStatus(ms: ModelsState): { dot: string; text: string } {
   return { dot: "dot-ok", text: "Models ready" };
 }
 
-export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onNewRecording, onNewNotes, onOpenSettings, onOpenTracks, tracksOpen, hidden }: Props) {
+export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onNewRecording, onNewNotes, onImport, onOpenSettings, onOpenTracks, tracksOpen, hidden }: Props) {
   const status = modelStatus(models);
   const [query, setQuery] = useState("");
   const search = useSearch(query);
@@ -74,6 +75,9 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
         </button>
         <button className="link-btn" onClick={onNewNotes}>
           or a meeting for notes only
+        </button>
+        <button className="link-btn" onClick={onImport}>
+          or import an audio file
         </button>
         <button className={tracksOpen ? "btn btn-block active" : "btn btn-block"} onClick={onOpenTracks} title="Threads of work that come back across meetings">
           Tracks of work

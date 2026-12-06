@@ -1,0 +1,69 @@
+//! Bring in an audio file (a voice memo, a recording made elsewhere) as a meeting. Decoding happens on a
+//! background thread without holding the database lock; the transcript then comes from the normal pipeline.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+
+use meetesh_core::audio::import::decode_to_dir;
+use meetesh_core::{Error, Meeting, Result};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::commands::transcription::start_transcription;
+use crate::state::AppState;
+
+pub const IMPORT_PROGRESS: &str = "import-progress";
+
+#[derive(Serialize, Clone)]
+pub struct ImportEvent {
+    pub meeting_id: i64,
+    pub progress: f32,
+    pub done: bool,
+    pub error: Option<String>,
+}
+
+fn title_of(path: &Path) -> String {
+    path.file_stem().and_then(|s| s.to_str()).filter(|s| !s.trim().is_empty()).unwrap_or("Imported audio").to_string()
+}
+
+/// Import `path` as a new meeting. Returns at once with the meeting; progress arrives as `import-progress`.
+#[tauri::command]
+pub fn import_audio(app: AppHandle, path: String) -> Result<Meeting> {
+    let path = PathBuf::from(path.trim().trim_matches('"'));
+    if !path.is_file() {
+        return Err(Error::Other("That file was not found.".into()));
+    }
+    let st = app.state::<AppState>();
+    let meeting = st.db.lock().unwrap().start_import(&title_of(&path), &st.recordings_root)?;
+    let id = meeting.id;
+    let dir = PathBuf::from(&meeting.audio_dir);
+    std::thread::spawn(move || {
+        let emit = |progress, done, error| {
+            let _ = app.emit(IMPORT_PROGRESS, ImportEvent { meeting_id: id, progress, done, error });
+        };
+        let cancel = AtomicBool::new(false);
+        let result = decode_to_dir(&path, &dir, &cancel, |p| emit(p, false, None));
+        let st = app.state::<AppState>();
+        match result {
+            Ok(imported) => {
+                let finished = st.db.lock().unwrap().finish_recording(id, imported.duration_ms as i64);
+                match finished {
+                    Ok(_) => {
+                        emit(1.0, true, None);
+                        if let Err(e) = start_transcription(&app, id) {
+                            log::info!("imported meeting {id} not transcribed automatically: {e}");
+                        }
+                    }
+                    Err(e) => emit(1.0, true, Some(e.to_string())),
+                }
+            }
+            Err(e) => {
+                // Nothing usable was made: remove the empty meeting and what was written.
+                let _ = st.db.lock().unwrap().abort_recording(id);
+                let _ = std::fs::remove_dir_all(&dir);
+                emit(1.0, true, Some(e.to_string()));
+            }
+        }
+    });
+    Ok(meeting)
+}

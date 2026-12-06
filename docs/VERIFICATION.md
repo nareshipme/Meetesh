@@ -57,6 +57,8 @@ Rule: when someone reports a manual result, update this table in the same change
 
 Newest first. One line per report: date, who, what, result.
 
+- 2026-12-06: Claude (night shift): audio import dialog, error for a non-audio path and the progress/listing flow checked in the mock UI with Playwright. The shell command, real decoding of m4a/mp3/flac/ogg and drag-and-drop are not tried in the real app.
+
 - 2026-12-02: maintainer: models could not be downloaded (Hugging Face blocked on their network). Added a download address (mirror), a proxy, system certificates, a connection test and a download-by-hand path with checksum check. Not yet tried on that network.
 
 - 2026-12-02: v0.1.0 tagged by the maintainer; installers built for macOS (Apple silicon, Intel), Windows and Linux and attached to the draft release. Not yet installed or run by anyone.
