@@ -339,4 +339,5 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 - [ ] **MCP tracks.** Turn on Settings > Other apps, add Meetesh to Claude Desktop with the line shown there, and ask "list my Meetesh tracks", "what is the status of <a track>?" and "what is still open?". The answers match the Tracks page. Turn the switch off: the next question says Meetesh is not sharing.
 
+- [ ] **Import vs live timing** (PC-1): follow the plan in `docs/bench/phone/README.md` with a real speech model and a real m4a/mp3.
 - [ ] **Audio import** (sidebar > or import an audio file, and drag-and-drop of a file onto the window; the path box is used because the app has no file picker yet). Import a short voice memo from a phone (m4a), an mp3, a flac and an ogg file: each becomes a meeting with a sensible duration and a transcript. A text file renamed to .mp3 says it is not audio.
