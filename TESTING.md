@@ -343,3 +343,5 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] **MCP tracks.** Turn on Settings > Other apps, add Meetesh to Claude Desktop with the line shown there, and ask "list my Meetesh tracks", "what is the status of <a track>?" and "what is still open?". The answers match the Tracks page. Turn the switch off: the next question says Meetesh is not sharing.
 
 - [ ] **Home page** (real app): with no meeting open, Home shows the latest meeting, open actions grouped by track and recent meetings with track chips. Ticking an action removes it and it shows as done on the Tracks page; Undo is not offered here. Turn Tracks off in Settings: actions and chips disappear, the rest stays.
+
+- [ ] **Tracks a meeting touched** (real app): open a finished meeting that belongs to a track: the panel above the notes names it with its time range; the name opens the track page; "Not this track" removes the meeting from it (Undo on the Tracks page brings it back). A meeting with no track shows no panel.

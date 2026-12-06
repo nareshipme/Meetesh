@@ -16,6 +16,7 @@ import Menu, { type MenuItem } from "./Menu";
 import Recorder from "./Recorder";
 import SummaryPanel from "./SummaryPanel";
 import Tabs from "./Tabs";
+import MeetingTracks from "./MeetingTracks";
 import TranscriptList from "./TranscriptList";
 
 interface Props {
@@ -37,6 +38,8 @@ interface Props {
   onOpenSettings: () => void;
   /** Open another meeting (used by hints that point at an earlier one). */
   onOpenMeeting: (id: number) => void;
+  /** Open a track's page (from the tracks this meeting touched). */
+  onOpenTrack: (id: number) => void;
 }
 
 type TabId = "notes" | "transcript" | "goals";
@@ -254,7 +257,7 @@ function LiveView({ meeting, modelReady, assistReady, assistLoad, notify, onChan
 }
 
 /** After (or before) recording: tabs for the notes, the transcript and the goals. */
-function ReviewView({ meeting, modelReady, assistReady, speakersReady, speakersAvailable, notify, onChange, onOpenSettings, autoConsent, onConsentClosed, transcript, labelled, twoSided, hasAudio, audioKept }: Props & { transcript: TranscriptState; labelled: boolean; twoSided: boolean; hasAudio: boolean; audioKept: boolean }) {
+function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersReady, speakersAvailable, notify, onChange, onOpenSettings, autoConsent, onConsentClosed, transcript, labelled, twoSided, hasAudio, audioKept }: Props & { transcript: TranscriptState; labelled: boolean; twoSided: boolean; hasAudio: boolean; audioKept: boolean }) {
   const { isActive } = useFeatures(); // a hook: it must run before any early return below
   const [tab, setTab] = useState<TabId>(meeting.summary ? "notes" : "transcript");
   const [writing, setWriting] = useState(false); // notes are being written
@@ -308,6 +311,7 @@ function ReviewView({ meeting, modelReady, assistReady, speakersReady, speakersA
           { id: "goals", label: "Goals", badge: meeting.agenda ? <span className="tab-dot" aria-label="has text" /> : undefined },
         ]}
       />
+      {isActive("tracks") && <MeetingTracks meetingId={meeting.id} notify={notify} onOpenTrack={onOpenTrack} />}
       <div className="tab-panel" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === "notes" && <SummaryPanel meeting={meeting} assistReady={assistReady} notify={notify} onChange={onChange} onOpenSettings={onOpenSettings} />}
         {tab === "transcript" && (

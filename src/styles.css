@@ -460,3 +460,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .home-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: #e6e9fb; color: #2a36a8; }
 .chip-warm { background: #fcefd9; color: #7a4a06; }
+
+/* Tracks a finished meeting touched */
+.meeting-tracks { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--border, #dedcd6); border-radius: 12px; background: var(--panel, #fff); display: flex; flex-direction: column; gap: 10px; }
+.meeting-tracks h3 { margin: 0; font-size: .75rem; letter-spacing: .04em; color: var(--muted, #6b6a66); }
+.meeting-track { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.meeting-track-name { all: unset; cursor: pointer; font-weight: 600; }
+.meeting-track-name:focus-visible { outline: 2px solid var(--accent, #3b4bdb); outline-offset: 2px; }
+.meeting-track-status { color: var(--muted, #4a4944); font-size: .875rem; }

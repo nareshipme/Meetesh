@@ -143,6 +143,12 @@ export default function App() {
     [pendingConsent, meetings, refresh],
   );
 
+  const openTrack = (id: number) => {
+    setSelectedIdRaw(null);
+    setTracksOpen(true);
+    setTrackFocus(id);
+  };
+
   return (
     <div className="app">
       <Sidebar
@@ -193,6 +199,7 @@ export default function App() {
             onChange={refresh}
             onOpenSettings={openSettings}
             onOpenMeeting={setSelectedId}
+            onOpenTrack={openTrack}
             onBack={() => setSelectedId(null)}
             onDeleted={() => {
               setSelectedId(null);
@@ -218,11 +225,7 @@ export default function App() {
               meetings={meetings}
               tracksOn={tracksOn}
               onOpenMeeting={setSelectedId}
-              onOpenTrack={(id) => {
-                setSelectedIdRaw(null);
-                setTracksOpen(true);
-                setTrackFocus(id);
-              }}
+              onOpenTrack={openTrack}
               onNewRecording={newRecording}
               onNewNotes={newNotes}
               notify={notify}
