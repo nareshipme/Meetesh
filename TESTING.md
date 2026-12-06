@@ -339,3 +339,5 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 - [ ] **Status on demand.** After a few real meetings: on the Tracks page each track shows a Status block and action items say who they are for, who asked and when due. Count how many are right, missing and wrong (wrong matters most). Set Now/Next/Later; Undo reverts it; the app never changes it by itself.
 - [ ] **MCP tracks.** Turn on Settings > Other apps, add Meetesh to Claude Desktop with the line shown there, and ask "list my Meetesh tracks", "what is the status of <a track>?" and "what is still open?". The answers match the Tracks page. Turn the switch off: the next question says Meetesh is not sharing.
+
+- [ ] **Hints use tracks** (needs a downloaded hint model and a few meetings with tracks). In a new recording, talk about a topic that has a track: the hint should use the track's status and open actions and the chip should name an earlier meeting. Talk about something unrelated: no track details. Note any wrong-track hint.

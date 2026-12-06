@@ -3,6 +3,10 @@
 All notable changes to Meetesh. Dates are when a version was released. What has been tried by hand on real
 machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
+## Unreleased
+
+- **Hints know your tracks.** When the live conversation is clearly about a track of work (its name, summary, status, open actions or recent excerpts share at least two distinctive words with what was just said), the hint is also given that track's status lines, open actions and latest excerpts, and the source chips name the meetings they came from. If two tracks fit about equally, or only one word matches, nothing from tracks is used. Follows Settings > Features > Tracks and "Hints remember earlier meetings". Measured only on a small synthetic set (9 of 9 right, 0 wrong, 4 of 4 correctly silent; written by the same author as the rules, so optimistic); not tried with a real model yet.
+
 ## 0.1.3 (2026-12-04)
 
 [Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.3)
