@@ -45,3 +45,19 @@ Read from the raw `LICENSE` file of each GitHub repo and the `license` field of 
 Still unchecked: Fish Speech, Sesame CSM, OmniVoice (sources disagreed on the last). A permissive licence is not the end of it: some model cards add use restrictions in their text (for example about impersonation) that a metadata field does not show; read each model card before any download is offered in the app.
 
 Still not measured: latency, memory and voice similarity on CPU. The smallest permissive cloning candidates to measure first are Chatterbox and OpenVoice V2 (needs a PyTorch install, so it is a separate, large step and not done tonight).
+
+## Night 2: tried to measure Chatterbox on CPU (blocked, nothing measured)
+
+What was tried, in the cloud container used for night work (4 CPUs, 15 GB RAM, no GPU):
+
+- `pip install chatterbox-tts` into an isolated virtualenv worked (from PyPI; `download.pytorch.org` is not reachable from the container, so the larger PyPI torch build with CUDA libraries was installed, which only matters for disk space).
+- Loading the model failed while downloading the weights: the Hugging Face file host for large files (`cas-server.xethub.hf.co`) is refused by the container's network policy ("no rule or network setting allows this host"). Smaller files and the model's page itself download fine.
+
+So there are still **no numbers** for time to first audio, real-time factor, memory or voice similarity. The measurement script is simple (three sentences, default voice, no real person's voice) and can be run as-is wherever the weights can be fetched, including on the maintainer's own laptop, which is also the machine that matters for the answer:
+
+```
+python -m venv venv && . venv/bin/activate && pip install chatterbox-tts
+python measure.py   # prints load time, per-sentence generation time, real-time factor, peak memory
+```
+
+To run it in the night environment instead, the environment's network allow-list would need that one host added (a settings change for the maintainer to approve, so it was not done unattended). Until then the spike stays at: licences verified, speed unmeasured.
