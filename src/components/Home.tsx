@@ -1,4 +1,4 @@
-import { Meeting } from "../api";
+import { Meeting, Track } from "../api";
 import type { Notify } from "../hooks/useToasts";
 import { useHome } from "../hooks/useHome";
 import { fmtDuration, fmtWhen } from "../lib/format";
@@ -15,7 +15,7 @@ interface Props {
 
 /** The page shown when nothing is open: where you left off, what is still to do, and what happened lately. */
 export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, onNewRecording, onNewNotes, notify }: Props) {
-  const { groups, chips, setDone } = useHome(meetings, tracksOn);
+  const { groups, tracks, chips, setDone } = useHome(meetings, tracksOn);
   const finished = meetings.filter((m) => m.status !== "recording");
   const last = finished[0];
   const total = groups.reduce((n, g) => n + g.actions.length, 0);
@@ -56,6 +56,8 @@ export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, o
           </button>
         </section>
       )}
+
+      {tracksOn && <HomeTracks tracks={tracks} onOpenTrack={onOpenTrack} />}
 
       <div className="home-cols">
         {tracksOn && (
@@ -119,5 +121,51 @@ export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, o
         </section>
       </div>
     </div>
+  );
+}
+
+const LANES: { id: "now" | "next" | "later"; label: string }[] = [
+  { id: "now", label: "Now" },
+  { id: "next", label: "Next" },
+  { id: "later", label: "Later" },
+];
+
+/** The lines of a track's status that answer "where are we?": what blocks it, what is next, what changed. */
+function keyLines(status: string): string[] {
+  return status
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => /^(Blocked on|Next step|Changed)/i.test(l) && !/:\s*-?\s*$/.test(l));
+}
+
+/** Tracks the person marked Now, Next or Later, each with the status lines that matter. Nothing is shown until they mark one. */
+function HomeTracks({ tracks, onOpenTrack }: { tracks: Track[]; onOpenTrack: (id: number) => void }) {
+  const marked = tracks.filter((t) => t.priority !== "none");
+  if (marked.length === 0) return null;
+  return (
+    <section className="home-lanes" aria-label="Your tracks by priority">
+      <h3>Where things stand</h3>
+      <div className="home-lanes-grid">
+        {LANES.map((lane) => {
+          const mine = marked.filter((t) => t.priority === lane.id);
+          if (mine.length === 0) return null;
+          return (
+            <div key={lane.id} className="home-lane">
+              <span className="home-kicker">{lane.label.toUpperCase()}</span>
+              {mine.map((t) => (
+                <button key={t.id} className="home-track" onClick={() => onOpenTrack(t.id)}>
+                  <strong>{t.name}</strong>
+                  {keyLines(t.status).map((l) => (
+                    <span key={l} className="muted small">
+                      {l}
+                    </span>
+                  ))}
+                </button>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

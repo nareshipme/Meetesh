@@ -5,6 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Home shows where things stand.** Tracks you marked Now, Next or Later appear on Home in three lanes, each with its blocker, next step and what changed at the last meeting; click one to open it. Open actions are listed Now first. Nothing is added to the lanes by the app: only tracks you marked appear.
+
 - **A finished meeting shows the tracks it touched.** Above the notes, with the stretch of the meeting (such as 0:00–10:00), the track's first status line, a link to the track's page and "Not this track" (undo it from the Tracks page). Hidden when Tracks is off or the meeting touched none.
 
 - **Home page.** When nothing is open, the main area now shows Home: where you left off (the latest meeting, with a button to open it), your open actions grouped by track with tick boxes (and the "looks done" hint when a later meeting seems to close one), and recent meetings with the tracks each touched. The actions and chips need Settings > Features > Tracks; without it Home shows the resume card and recent meetings only. "Continue recording" from Home and the Now/Next/Later status lines come later.

@@ -57,6 +57,8 @@ Rule: when someone reports a manual result, update this table in the same change
 
 Newest first. One line per report: date, who, what, result.
 
+- 2026-12-06: Claude (night shift): Home Now/Next/Later lanes checked in the mock UI (lanes by priority, empty "Blocked on" hidden, opens the track, no page errors). Real app not tried.
+
 - 2026-12-06: Claude (night shift): the "tracks this meeting touched" panel checked in the mock UI (shown, names the track, "Not this track" removes it, no page errors). Real app not tried.
 
 - 2026-12-06: Claude (night shift): Home page checked in the mock UI with Playwright (resume card, 3 actions, tick removes one, track chips, opens a meeting, no page errors). Real app not tried.

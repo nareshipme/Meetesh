@@ -9,6 +9,7 @@ export interface HomeGroup {
 /** What the Home page shows: open actions grouped by track, and which tracks each recent meeting touched. */
 export function useHome(meetings: Meeting[], enabled: boolean) {
   const [groups, setGroups] = useState<HomeGroup[]>([]);
+  const [tracks, setTracks] = useState<Track[]>([]);
   const [chips, setChips] = useState<Record<number, string[]>>({});
   const recentIds = meetings
     .filter((m) => m.status !== "recording")
@@ -20,8 +21,15 @@ export function useHome(meetings: Meeting[], enabled: boolean) {
     if (!enabled) return;
     try {
       const tracks = await api.tracksList();
+      setTracks(tracks);
       const details = await Promise.all(tracks.filter((t) => t.open_actions > 0).map((t) => api.trackDetail(t.id)));
-      setGroups(details.map((d) => ({ track: d.track, actions: d.actions.filter((a) => !a.done) })).filter((g) => g.actions.length > 0));
+      const rank = (p: Track["priority"]) => ({ now: 0, next: 1, later: 2, none: 3 })[p] ?? 3;
+      setGroups(
+        details
+          .map((d) => ({ track: d.track, actions: d.actions.filter((a) => !a.done) }))
+          .filter((g) => g.actions.length > 0)
+          .sort((a, b) => rank(a.track.priority) - rank(b.track.priority)),
+      );
       const next: Record<number, string[]> = {};
       for (const id of recentIds ? recentIds.split(",").map(Number) : []) {
         const segs = await api.meetingTracks(id);
@@ -36,6 +44,7 @@ export function useHome(meetings: Meeting[], enabled: boolean) {
     } catch {
       // Home is a convenience: the meeting list still works without it.
       setGroups([]);
+      setTracks([]);
       setChips({});
     }
   }, [enabled, recentIds]);
@@ -55,5 +64,5 @@ export function useHome(meetings: Meeting[], enabled: boolean) {
     },
     [load],
   );
-  return { groups, chips, setDone };
+  return { groups, tracks, chips, setDone };
 }

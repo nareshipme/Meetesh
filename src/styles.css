@@ -468,3 +468,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .meeting-track-name { all: unset; cursor: pointer; font-weight: 600; }
 .meeting-track-name:focus-visible { outline: 2px solid var(--accent, #3b4bdb); outline-offset: 2px; }
 .meeting-track-status { color: var(--muted, #4a4944); font-size: .875rem; }
+
+/* Where things stand (Now / Next / Later) */
+.home-lanes-grid { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.home-lane { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.home-track { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; border: 1px solid var(--border, #dedcd6); border-radius: 10px; background: var(--panel, #fff); }
+.home-track:focus-visible { outline: 2px solid var(--accent, #3b4bdb); outline-offset: 2px; }

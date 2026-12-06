@@ -345,3 +345,5 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] **Home page** (real app): with no meeting open, Home shows the latest meeting, open actions grouped by track and recent meetings with track chips. Ticking an action removes it and it shows as done on the Tracks page; Undo is not offered here. Turn Tracks off in Settings: actions and chips disappear, the rest stays.
 
 - [ ] **Tracks a meeting touched** (real app): open a finished meeting that belongs to a track: the panel above the notes names it with its time range; the name opens the track page; "Not this track" removes the meeting from it (Undo on the Tracks page brings it back). A meeting with no track shows no panel.
+
+- [ ] **Home lanes** (real app): mark two tracks Now and Later on the Tracks page: Home shows them in their lanes with Blocked on / Next step / Changed lines (no line for an empty one); un-mark them: the section disappears. Open actions are ordered Now, Next, Later, unmarked.
