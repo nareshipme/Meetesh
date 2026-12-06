@@ -27,19 +27,3 @@ download, even if the app itself is free.
 2. Pick one permissive model and measure on CPU: time to first audio, real-time factor, memory, and similarity to a reference voice.
 3. Only if that is workable: a design for consent (voice enrolment with an on-screen statement read aloud, a visible
    "speaking as you" indicator, per-utterance approval, a local log) before any code.
-
-## Night 2: tried to measure Chatterbox on CPU (blocked, nothing measured)
-
-What was tried, in the cloud container used for night work (4 CPUs, 15 GB RAM, no GPU):
-
-- `pip install chatterbox-tts` into an isolated virtualenv worked (from PyPI; `download.pytorch.org` is not reachable from the container, so the larger PyPI torch build with CUDA libraries was installed, which only matters for disk space).
-- Loading the model failed while downloading the weights: the Hugging Face file host for large files (`cas-server.xethub.hf.co`) is refused by the container's network policy ("no rule or network setting allows this host"). Smaller files and the model's page itself download fine.
-
-So there are still **no numbers** for time to first audio, real-time factor, memory or voice similarity. The measurement script is simple (three sentences, default voice, no real person's voice) and can be run as-is wherever the weights can be fetched, including on the maintainer's own laptop, which is also the machine that matters for the answer:
-
-```
-python -m venv venv && . venv/bin/activate && pip install chatterbox-tts
-python measure.py   # prints load time, per-sentence generation time, real-time factor, peak memory
-```
-
-To run it in the night environment instead, the environment's network allow-list would need that one host added (a settings change for the maintainer to approve, so it was not done unattended). Until then the spike stays at: licences verified, speed unmeasured.
