@@ -189,6 +189,18 @@ fn call(db: &Db, name: &str, args: &Value) -> std::result::Result<String, String
     }
 }
 
+/// Run one read-only tool against the database file, exactly as the MCP server does (same tools, same
+/// "Let other apps read my meetings" switch, same read-only connection). `Err(text)` is a message for the caller.
+/// The local skill (`examples/meetesh_read.rs`) uses this, so an organisation without MCP gets the same answers.
+pub fn read_tool(db_path: &Path, name: &str, args: &Value) -> std::result::Result<String, String> {
+    Db::open_read_only(db_path).map_err(|e| e.to_string()).and_then(|db| call(&db, name, args))
+}
+
+/// The names of the tools, for the skill's help text and tests.
+pub fn tool_names() -> Vec<String> {
+    tools().as_array().map(|a| a.iter().filter_map(|t| t.get("name").and_then(Value::as_str).map(String::from)).collect()).unwrap_or_default()
+}
+
 /// Answer one JSON-RPC message; `None` for notifications (nothing is sent back).
 pub fn handle(db_path: &Path, msg: &Value) -> Option<Value> {
     let id = msg.get("id")?.clone();
@@ -206,7 +218,7 @@ pub fn handle(db_path: &Path, msg: &Value) -> Option<Value> {
         "tools/call" => {
             let name = msg.pointer("/params/name").and_then(Value::as_str).unwrap_or("");
             let args = msg.pointer("/params/arguments").cloned().unwrap_or(json!({}));
-            let result: std::result::Result<String, String> = Db::open_read_only(db_path).map_err(|e| e.to_string()).and_then(|db| call(&db, name, &args));
+            let result = read_tool(db_path, name, &args);
             let (text, is_error) = match result {
                 Ok(t) => (t, false),
                 Err(t) => (t, true),
@@ -378,5 +390,61 @@ mod tests {
         let out = rpc(&path, &[tool(1, "list_meetings", json!({}))]);
         assert_eq!(out[0]["result"]["isError"], true);
         assert!(!path.exists());
+    }
+
+    /// The local skill's guarantee: reading never changes the database file, whatever the question.
+    #[test]
+    fn reading_never_writes_the_database() {
+        let (path, _, _) = fixture(true);
+        let copy = path.with_file_name("copy.db");
+        std::fs::copy(&path, &copy).unwrap();
+        let before = std::fs::read(&copy).unwrap();
+        let asks = [
+            ("list_meetings", json!({})),
+            ("search_meetings", json!({"query": "pineapple"})),
+            ("get_meeting", json!({"id": 1})),
+            ("get_live_meeting", json!({})),
+            ("list_tracks", json!({})),
+            ("get_track", json!({"name": "nobody"})),
+            ("open_actions", json!({})),
+            ("no_such_tool", json!({})),
+        ];
+        for (tool, args) in asks {
+            let _ = read_tool(&copy, tool, &args);
+        }
+        assert_eq!(std::fs::read(&copy).unwrap(), before, "a read changed the database file");
+        let _ = std::fs::remove_file(&copy);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// "What is the status of the pineapple budget?" answered from a copy of the database, through the same tool the skill uses.
+    #[test]
+    fn skill_finds_a_meeting_from_a_copy() {
+        let (path, _, _) = fixture(true);
+        let copy = path.with_file_name("copy.db");
+        std::fs::copy(&path, &copy).unwrap();
+        let found = read_tool(&copy, "search_meetings", &json!({"query": "pineapple"})).unwrap();
+        assert!(found.contains("Budget review"), "{found}");
+        let _ = std::fs::remove_file(&copy);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// A database from another schema version is refused with a reason, not read with guessed columns.
+    #[test]
+    fn a_newer_schema_is_refused_with_a_message() {
+        let (path, _, _) = fixture(true);
+        rusqlite::Connection::open(&path).unwrap().execute_batch("PRAGMA user_version = 999;").unwrap();
+        let err = read_tool(&path, "list_meetings", &json!({})).unwrap_err();
+        assert!(err.contains("version 999") && err.contains("Open the Meetesh app once"), "{err}");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// Off by default: the same read is refused until the user turns the switch on.
+    #[test]
+    fn off_switch_refuses_the_skill_too() {
+        let (path, _, _) = fixture(false);
+        let err = read_tool(&path, "list_meetings", &json!({})).unwrap_err();
+        assert!(err.contains("not sharing meetings"), "{err}");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }

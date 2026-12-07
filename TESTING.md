@@ -338,3 +338,8 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] **Tracks of work.** After 3 or 4 real meetings on the same project, wait for the notes, then open Tracks of work in the sidebar: is there a track for it, with a sensible name, summary and open actions, and no track for small talk? Try Rename, Merge, Split, Not this track, Remove, and Undo after each. Delete a meeting: its excerpts disappear from the track.
 
 - [ ] **MCP tracks.** Turn on Settings > Other apps, add Meetesh to Claude Desktop with the line shown there, and ask "list my Meetesh tracks", "what is the status of <a track>?" and "what is still open?". The answers match the Tracks page. Turn the switch off: the next question says Meetesh is not sharing.
+
+## 6j. Meetesh read skill (no MCP)
+- [ ] Settings > Other apps is off. Run `cargo run -q -p meetesh-core --example meetesh_read -- "<meetesh.db>" list_meetings` on a copy of the database: it prints "Meetesh is not sharing meetings". Turn the switch on and run it again: the list appears.
+- [ ] With the switch on, ask an assistant that has `skills/meetesh-read` "what is the status of <a track>?" on a copy of the database: the answer matches the Tracks page.
+- [ ] Copy the database, note its size and modification time, ask three questions, and check it is unchanged.

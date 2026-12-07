@@ -3,6 +3,10 @@
 All notable changes to Meetesh. Dates are when a version was released. What has been tried by hand on real
 machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
+## Unreleased
+
+- **A skill for reading Meetesh without MCP.** `skills/meetesh-read/` lets an AI assistant answer questions from your meetings (notes, transcripts, tracks, open actions, search) for organisations that do not allow MCP servers. It runs a small helper, `crates/meetesh-core/examples/meetesh_read.rs`, that opens the database read-only and uses the same tools as the MCP server, so the Settings > Other apps switch still applies. A test checks that reading never changes the database file, that a newer schema is refused with a message, and that the switch off refuses it. Audio is never read.
+
 ## 0.1.3 (2026-12-04)
 
 [Download](https://github.com/nareshipme/Meetesh/releases/tag/v0.1.3)

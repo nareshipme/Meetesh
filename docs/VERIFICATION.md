@@ -72,3 +72,4 @@ Newest first. One line per report: date, who, what, result.
 - Tracks of work: core measured on a synthetic benchmark (docs/bench/tracks); Tracks page checked in the mock-backend UI by script with a screenshot (open, tick action, rename, split, undo, not this track, open meeting). Real meetings, real quality of the filing and summaries: **not yet tried**.
 
 - MCP track tools (`list_tracks`, `get_track`, `open_actions`, track-limited search): unit-tested against a real database file (7 MCP tests). Used from a real AI app with real tracks: **not yet tried**.
+- Read skill (`meetesh-read`, no MCP): the helper uses the MCP tools on a read-only connection. Tested: reads never change the database file (byte-compared), a newer schema is refused, the switch off refuses it, and a track/word question is answered from a copy (4 tests). Used from a real assistant with a real database: **not yet tried**.
