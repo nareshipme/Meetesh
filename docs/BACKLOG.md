@@ -30,9 +30,23 @@ Open questions (decide before building):
 Done when: the skill answers "status of Acme?" and "what did my manager ask for this week?" from a copy of the database,
 with a test that the database is never written, and the docs say what it can and cannot read.
 
+### B2. Notes follow speaker names
+
+Why: notes are written right after the transcript, before anyone has named a speaker, so they keep "Speaker 1" and
+"Speaker 2" until someone writes them again. Naming or renaming a speaker only changes the transcript.
+
+What to build:
+- Naming, renaming or confirming a speaker marks that meeting's notes as stale, the same way "Continue recording" does.
+- Show a "Notes use old names: Write again" prompt on the meeting. Do not rewrite the notes silently, since the person
+  may have edited them.
+- Keep the transcript as the source, so a wrong name can be corrected by writing the notes again.
+- Core test: a named speaker appears by name in the summary's transcript lines.
+
+Open question: whether a name should be used in action items and decisions only, or throughout the notes.
+
 ## Later
 
-- B2. Connect Teams, Outlook and Confluence inside Meetesh (decide with the maintainer; Graph needs admin consent in many companies).
-- B3. Phone companion, slices P4 to P9 (waiting for the decisions in `docs/design/phone-companion.md`).
-- B4. Qwen3-ASR as a speech engine (task #54).
-- B5. Voice agent spike, measurement (task #58; see `docs/bench/voice/README.md`).
+- B3. Connect Teams, Outlook and Confluence inside Meetesh (decide with the maintainer; Graph needs admin consent in many companies).
+- B4. Phone companion, slices P4 to P9 (waiting for the decisions in `docs/design/phone-companion.md`).
+- B5. Qwen3-ASR as a speech engine (task #54).
+- B6. Voice agent spike, measurement (task #58; see `docs/bench/voice/README.md`).
