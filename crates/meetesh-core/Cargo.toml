@@ -25,6 +25,7 @@ log = { version = "0.4", optional = true }
 ureq = { version = "2", features = ["native-certs"] }
 sha2 = "0.11.1"
 serde_json = "1.0.154"
+symphonia = { version = "0.5.4", features = ["mp3", "aac", "isomp4", "ogg", "vorbis", "flac", "wav", "pcm", "alac"] }
 
 # NVIDIA Parakeet speech recognition on ONNX Runtime. Which ONNX Runtime is picked by the features below.
 # Not on Intel Macs: ONNX Runtime ships no prebuilt library for them, so the build would fail there.
