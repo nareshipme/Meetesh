@@ -27,7 +27,7 @@ fn call() -> Vec<TranscriptSegment> {
 }
 
 fn hint(a: &LlamaAssistant, related: Vec<Related>) -> (String, f32) {
-    let ctx = HintContext { agenda: String::new(), recent: call(), related };
+    let ctx = HintContext { agenda: String::new(), recent: call(), related, track: None };
     let t = Instant::now();
     let c = a
         .complete(&build_hint_messages(&ctx, Budget::default()), &GenOptions::hint(Arc::new(AtomicBool::new(false))), &mut |_| true)
