@@ -3,6 +3,7 @@
 //! The capture side (cpal, system audio, mobile APIs) lives in the platform shells and only
 //! needs a `Pusher`. Everything here is pure Rust and testable without hardware.
 
+pub mod import;
 pub mod pipeline;
 pub mod resample;
 pub mod sinks;
