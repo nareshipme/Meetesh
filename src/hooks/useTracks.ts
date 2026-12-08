@@ -73,6 +73,7 @@ export function useTracks(notify: Notify, open: boolean) {
         await api.trackMerge(from, into);
         setSelected(into);
       }),
+    setPriority: (id: number, p: Track["priority"]) => act(() => api.trackSetPriority(id, p)),
     remove: (id: number) => act(() => api.trackDelete(id)),
     split: (id: number, segmentIds: number[], name: string) =>
       act(async () => {

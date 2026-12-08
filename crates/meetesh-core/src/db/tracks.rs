@@ -27,6 +27,10 @@ pub struct Track {
     pub updated_at: i64,
     pub meetings: u32,
     pub open_actions: u32,
+    /// "none", "now", "next" or "later". Set by the person; the app only suggests.
+    pub priority: String,
+    /// Done / In progress / Blocked on / Next step / Changed, five lines (see `tracks::commitments`).
+    pub status: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -54,6 +58,11 @@ pub struct TrackAction {
     /// A later meeting seems to say this is done; the person decides.
     pub closed_hint: String,
     pub created_at: i64,
+    /// Who it is for and who asked, when the words said so; empty otherwise.
+    pub owner: String,
+    pub asker: String,
+    /// The day it is due (midnight UTC), when the words gave one.
+    pub due_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -65,9 +74,9 @@ pub struct TrackDetail {
 
 #[derive(Serialize, Deserialize)]
 pub struct Snapshot {
-    tracks: Vec<(i64, String, String, String, i64, i64)>,
+    tracks: Vec<(i64, String, String, String, i64, i64, String, String)>,
     segments: Vec<(i64, Option<i64>, i64, i64, i64, String, u32, String, Option<i64>)>,
-    actions: Vec<(i64, Option<i64>, i64, String, bool, String, i64)>,
+    actions: Vec<(i64, Option<i64>, i64, String, bool, String, i64, String, String, Option<i64>)>,
 }
 
 const SEG_COLS: &str = "s.id, s.track_id, s.meeting_id, m.title, m.created_at, s.start_ms, s.end_ms, s.excerpt, s.words, s.state, s.rejected_from";
@@ -89,7 +98,7 @@ fn seg_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackSegment> {
 }
 
 fn action_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackAction> {
-    Ok(TrackAction { id: r.get(0)?, track_id: r.get(1)?, meeting_id: r.get(2)?, text: r.get(3)?, done: r.get::<_, i64>(4)? != 0, closed_hint: r.get(5)?, created_at: r.get(6)? })
+    Ok(TrackAction { id: r.get(0)?, track_id: r.get(1)?, meeting_id: r.get(2)?, text: r.get(3)?, done: r.get::<_, i64>(4)? != 0, closed_hint: r.get(5)?, created_at: r.get(6)?, owner: r.get(7)?, asker: r.get(8)?, due_at: r.get(9)? })
 }
 
 impl Db {
@@ -97,11 +106,12 @@ impl Db {
         let mut stmt = self.conn.prepare(
             "SELECT t.id, t.name, t.name_source, t.summary, t.created_at, t.updated_at,
                     (SELECT COUNT(DISTINCT meeting_id) FROM track_segments WHERE track_id = t.id AND state = 'assigned'),
-                    (SELECT COUNT(*) FROM track_actions WHERE track_id = t.id AND done = 0)
+                    (SELECT COUNT(*) FROM track_actions WHERE track_id = t.id AND done = 0),
+                    t.priority, t.status
                FROM tracks t ORDER BY t.updated_at DESC, t.id DESC",
         )?;
         let rows = stmt.query_map([], |r| {
-            Ok(Track { id: r.get(0)?, name: r.get(1)?, name_source: r.get(2)?, summary: r.get(3)?, created_at: r.get(4)?, updated_at: r.get(5)?, meetings: r.get(6)?, open_actions: r.get(7)? })
+            Ok(Track { id: r.get(0)?, name: r.get(1)?, name_source: r.get(2)?, summary: r.get(3)?, created_at: r.get(4)?, updated_at: r.get(5)?, meetings: r.get(6)?, open_actions: r.get(7)?, priority: r.get(8)?, status: r.get(9)? })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -113,7 +123,7 @@ impl Db {
               WHERE s.track_id = ?1 AND s.state = 'assigned' ORDER BY m.created_at DESC, s.start_ms"
         ))?;
         let segments = stmt.query_map(params![id], seg_row)?.collect::<std::result::Result<_, _>>()?;
-        let mut stmt = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at FROM track_actions WHERE track_id = ?1 ORDER BY done, created_at DESC, id DESC")?;
+        let mut stmt = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at FROM track_actions WHERE track_id = ?1 ORDER BY done, created_at DESC, id DESC")?;
         let actions = stmt.query_map(params![id], action_row)?.collect::<std::result::Result<_, _>>()?;
         Ok(TrackDetail { track, segments, actions })
     }
@@ -132,7 +142,7 @@ impl Db {
     }
 
     pub fn track_actions_open(&self, track_id: i64) -> Result<Vec<TrackAction>> {
-        let mut stmt = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at FROM track_actions WHERE track_id = ?1 AND done = 0")?;
+        let mut stmt = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at FROM track_actions WHERE track_id = ?1 AND done = 0")?;
         let rows: Vec<_> = stmt.query_map(params![track_id], action_row)?.collect::<std::result::Result<_, _>>()?;
         Ok(rows)
     }
@@ -219,6 +229,27 @@ impl Db {
         Ok(self.conn.last_insert_rowid())
     }
 
+    /// Who owns an action, who asked for it and when it is due (what the words said; the person can correct it).
+    pub fn set_action_details(&self, id: i64, owner: &str, asker: &str, due_at: Option<i64>) -> Result<()> {
+        self.conn.execute("UPDATE track_actions SET owner = ?2, asker = ?3, due_at = ?4 WHERE id = ?1", params![id, owner, asker, due_at])?;
+        Ok(())
+    }
+
+    /// The priority of a track: `none`, `now`, `next` or `later`. Only the person sets it.
+    pub fn set_track_priority(&self, id: i64, priority: &str) -> Result<()> {
+        if !["none", "now", "next", "later"].contains(&priority) {
+            return Err(Error::Other("Priority is none, now, next or later".into()));
+        }
+        self.conn.execute("UPDATE tracks SET priority = ?2 WHERE id = ?1", params![id, priority])?;
+        Ok(())
+    }
+
+    /// The five-line status of a track (does not count as a change of the track).
+    pub fn set_track_status(&self, id: i64, status: &str) -> Result<()> {
+        self.conn.execute("UPDATE tracks SET status = ?2 WHERE id = ?1", params![id, status])?;
+        Ok(())
+    }
+
     pub fn add_track_action(&self, track_id: Option<i64>, meeting_id: i64, text: &str) -> Result<i64> {
         self.conn.execute("INSERT INTO track_actions (track_id, meeting_id, text, done, closed_hint, created_at) VALUES (?1, ?2, ?3, 0, '', ?4)", params![track_id, meeting_id, text, now()])?;
         Ok(self.conn.last_insert_rowid())
@@ -242,12 +273,12 @@ impl Db {
     }
 
     pub fn tracks_snapshot(&self) -> Result<String> {
-        let tracks = self.conn.prepare("SELECT id, name, name_source, summary, created_at, updated_at FROM tracks")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        let tracks = self.conn.prepare("SELECT id, name, name_source, summary, created_at, updated_at, priority, status FROM tracks")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
         let segments = self.conn.prepare("SELECT id, track_id, meeting_id, start_ms, end_ms, excerpt, words, state, rejected_from FROM track_segments")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
-        let actions = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at FROM track_actions")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, i64>(4)? != 0, r.get(5)?, r.get(6)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        let actions = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at FROM track_actions")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, i64>(4)? != 0, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
         serde_json::to_string(&Snapshot { tracks, segments, actions }).map_err(|e| Error::Other(e.to_string()))
     }
 
@@ -259,7 +290,7 @@ impl Db {
         tx.execute("DELETE FROM track_segments", [])?;
         tx.execute("DELETE FROM tracks", [])?;
         for t in &s.tracks {
-            tx.execute("INSERT INTO tracks (id, name, name_source, summary, created_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6)", params![t.0, t.1, t.2, t.3, t.4, t.5])?;
+            tx.execute("INSERT INTO tracks (id, name, name_source, summary, created_at, updated_at, priority, status) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)", params![t.0, t.1, t.2, t.3, t.4, t.5, t.6, t.7])?;
         }
         for g in &s.segments {
             let exists: i64 = tx.query_row("SELECT COUNT(*) FROM meetings WHERE id = ?1", params![g.2], |r| r.get(0))?;
@@ -273,7 +304,7 @@ impl Db {
             if exists == 0 {
                 continue;
             }
-            tx.execute("INSERT INTO track_actions (id, track_id, meeting_id, text, done, closed_hint, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)", params![a.0, a.1, a.2, a.3, a.4 as i64, a.5, a.6])?;
+            tx.execute("INSERT INTO track_actions (id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)", params![a.0, a.1, a.2, a.3, a.4 as i64, a.5, a.6, a.7, a.8, a.9])?;
         }
         tx.commit()?;
         Ok(())

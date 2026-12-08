@@ -73,6 +73,12 @@ pub fn track_rename(app: AppHandle, state: State<AppState>, id: i64, name: Strin
     correct(&app, &state, |db| db.rename_track(id, &name))
 }
 
+/// Now / Next / Later (or none). Only the person sets it; the app never changes it by itself.
+#[tauri::command]
+pub fn track_set_priority(app: AppHandle, state: State<AppState>, id: i64, priority: String) -> Result<()> {
+    correct(&app, &state, |db| db.set_track_priority(id, &priority))
+}
+
 #[tauri::command]
 pub fn track_merge(app: AppHandle, state: State<AppState>, from: i64, into: i64) -> Result<()> {
     correct(&app, &state, |db| db.merge_tracks(from, into))

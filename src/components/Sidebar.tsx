@@ -1,6 +1,6 @@
 import Logo from "./Logo";
 import { useEffect, useRef, useState } from "react";
-import type { Meeting } from "../api";
+import type { ListenState, Meeting, Track } from "../api";
 import { useSearch } from "../hooks/useSearch";
 import SearchResults from "./SearchResults";
 import type { ModelsState } from "../hooks/useModels";
@@ -17,8 +17,10 @@ interface Props {
   onNewNotes: () => void;
   onImport: () => void;
   onOpenSettings: () => void;
-  onOpenTracks: () => void;
+  onOpenTracks: (id?: number) => void;
   tracksOpen: boolean;
+  tracks: Track[];
+  listenMode: ListenState["mode"];
   hidden: boolean; // on narrow screens only one pane shows at a time
 }
 
@@ -40,11 +42,14 @@ function modelStatus(ms: ModelsState): { dot: string; text: string } {
   return { dot: "dot-ok", text: "Models ready" };
 }
 
-export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onNewRecording, onNewNotes, onImport, onOpenSettings, onOpenTracks, tracksOpen, hidden }: Props) {
+export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onNewRecording, onNewNotes, onImport, onOpenSettings, onOpenTracks, tracksOpen, tracks, listenMode, hidden }: Props) {
   const status = modelStatus(models);
   const [query, setQuery] = useState("");
   const search = useSearch(query);
   const searchRef = useRef<HTMLInputElement>(null);
+  const openActions = tracks.reduce((n, t) => n + t.open_actions, 0);
+  // The ones the person marked: Now first, then Next (the app never marks any by itself).
+  const focus = tracks.filter((t) => t.priority === "now" || t.priority === "next").sort((a, b) => (a.priority === b.priority ? 0 : a.priority === "now" ? -1 : 1));
 
   // Ctrl/Cmd+K jumps to the search box.
   useEffect(() => {
@@ -70,32 +75,63 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
             ⚙
           </button>
         </div>
-        <button className="btn btn-primary btn-block" onClick={onNewRecording} title="Start a new recording (Ctrl/Cmd+N)">
-          ● New recording
-        </button>
+        <div className="search">
+          <input
+            ref={searchRef}
+            type="search"
+            placeholder="Search everything (Ctrl/Cmd+K)"
+            aria-label="Search meetings"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setQuery("");
+            }}
+          />
+        </div>
+        {recordingId !== null ? (
+          <button className="btn btn-recording btn-block" onClick={() => onSelect(recordingId)} title="Go to the meeting being recorded">
+            ● Recording now
+          </button>
+        ) : (
+          <button className="btn btn-primary btn-block" onClick={onNewRecording} title="Start a new recording (Ctrl/Cmd+N)">
+            ● New recording
+          </button>
+        )}
         <button className="link-btn" onClick={onNewNotes}>
           or a meeting for notes only
         </button>
         <button className="link-btn" onClick={onImport}>
           or import an audio file
         </button>
-        <button className={tracksOpen ? "btn btn-block active" : "btn btn-block"} onClick={onOpenTracks} title="Threads of work that come back across meetings">
-          Tracks of work
-        </button>
-      </div>
-
-      <div className="search">
-        <input
-          ref={searchRef}
-          type="search"
-          placeholder="Search meetings (Ctrl/Cmd+K)"
-          aria-label="Search meetings"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setQuery("");
-          }}
-        />
+        {listenMode !== "off" && (
+          <div className="listen-status" role="status">
+            <span className={listenMode === "paused" ? "dot dot-off" : "dot dot-ok"} aria-hidden />
+            {listenMode === "paused" ? "Listening paused" : listenMode === "recording" ? "Listening: a meeting is on" : "Listening for meetings"}
+          </div>
+        )}
+        <nav className="side-nav" aria-label="Sections">
+          <button className={!tracksOpen ? "nav-item active" : "nav-item"} aria-current={!tracksOpen ? "page" : undefined} onClick={() => onSelect(-1)}>
+            <span className="nav-label">Meetings</span>
+            <span className="nav-count">{meetings.length}</span>
+          </button>
+          <button className={tracksOpen ? "nav-item active" : "nav-item"} aria-current={tracksOpen ? "page" : undefined} onClick={() => onOpenTracks()} title="Threads of work that come back across meetings">
+            <span className="nav-label">Tracks</span>
+            <span className="nav-count">{openActions > 0 ? `${openActions} open` : tracks.length}</span>
+          </button>
+        </nav>
+        {focus.length > 0 && (
+          <div className="side-group">
+            <div className="side-heading">Now and next</div>
+            {focus.map((t) => (
+              <button key={t.id} className="nav-item sub" onClick={() => onOpenTracks(t.id)} title={t.priority === "now" ? "Now" : "Next"}>
+                <span className={t.priority === "now" ? "pin pin-now" : "pin pin-next"} aria-hidden />
+                <span className="nav-label">{t.name}</span>
+                {t.open_actions > 0 && <span className="nav-count">{t.open_actions}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="side-heading">{query.trim() ? "Search results" : "Recent meetings"}</div>
       </div>
 
       <nav className="meeting-list" aria-label={query.trim() ? "Search results" : "Meetings"}>
@@ -120,6 +156,7 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
         ))}
       </nav>
 
+      <div className="sidebar-privacy">Your audio stays on this computer</div>
       <button className="sidebar-status" onClick={onOpenSettings} title="Open Settings">
         <span className={`dot ${status.dot}`} aria-hidden />
         <span>{status.text}</span>

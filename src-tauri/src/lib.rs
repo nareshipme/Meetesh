@@ -133,6 +133,7 @@ pub fn run() {
             tracks::track_detail,
             tracks::meeting_tracks,
             tracks::track_rename,
+            tracks::track_set_priority,
             tracks::track_merge,
             tracks::track_delete,
             tracks::track_split,
