@@ -348,6 +348,10 @@ export interface Track {
   updated_at: number;
   meetings: number;
   open_actions: number;
+  /** "none" | "now" | "next" | "later": set by the person, never by the app. */
+  priority: "none" | "now" | "next" | "later";
+  /** Done / In progress / Blocked on / Next step / Changed, one per line. */
+  status: string;
 }
 export interface TrackSegment {
   id: number;
@@ -370,6 +374,10 @@ export interface TrackAction {
   done: boolean;
   closed_hint: string;
   created_at: number;
+  owner: string;
+  asker: string;
+  /** Unix seconds at midnight UTC, or null. */
+  due_at: number | null;
 }
 export interface TrackDetail {
   track: Track;
@@ -382,6 +390,7 @@ export const api = {
   trackDetail: (id: number) => invoke<TrackDetail>("track_detail", { id }),
   meetingTracks: (meetingId: number) => invoke<TrackSegment[]>("meeting_tracks", { meetingId }),
   trackRename: (id: number, name: string) => invoke<void>("track_rename", { id, name }),
+  trackSetPriority: (id: number, priority: Track["priority"]) => invoke<void>("track_set_priority", { id, priority }),
   trackMerge: (from: number, into: number) => invoke<void>("track_merge", { from, into }),
   trackDelete: (id: number) => invoke<void>("track_delete", { id }),
   trackSplit: (id: number, segmentIds: number[], name: string) => invoke<number>("track_split", { id, segmentIds, name }),

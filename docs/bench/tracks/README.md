@@ -48,3 +48,20 @@ noise 0.15 and 48% at 0.30: they merged topics.
    "is this about the same thing as this summary?" and measure whether it beats the threshold.
 2. Use the model to merge tracks that keep alternating (the 0.45 fragmentation).
 3. A real-meeting check once there are a few weeks of the maintainer's own meetings (opt-in, local, never committed).
+
+## Status on demand: owners, due dates, status lines (rules, not a model)
+
+`tracks/commitments.rs` finds, from the words of an action item and the transcript, **who it is for**, **who asked** and **when it is due**, and writes each track's five-line status (Done / In progress / Blocked on / Next step / Changed). All keyword rules; when they are unsure they say nothing.
+
+Measured with `cargo test -p meetesh-core --lib commitments_bench -- --nocapture` on 25 action items written by hand in the way people phrase them:
+
+| | result |
+|---|---|
+| owners found | 12 of 12 that the words name |
+| wrong or invented owners | 0 |
+| due dates right | 17 of 17 that the words give |
+| invented due dates | 0 |
+
+**Read this honestly:** the same person (an AI session) wrote the rules and the 25 cases, so 100% mostly says the rules cover the phrasings that came to mind, not how they do on real meetings. The cases were chosen to include traps ("Friday's notes", "Legal to confirm", a verb at the start, a bare date that has passed). Real transcripts will have phrasing nobody thought of; the expected result there is: many owners and dates missed (shown empty), few wrong. The test fails if any owner is wrong or any date is invented, so a regression towards guessing is caught. Asker detection (the speaker of the line that sounds like a request and shares words with the action) is covered by unit tests with two scripted meetings, not by this table. Dates are worked out in UTC from the meeting's date.
+
+What to do next with real data: record 5 real meetings, list the action items the app found and what it filled in, and count right, missing and wrong by hand; write that in docs/VERIFICATION.md.
