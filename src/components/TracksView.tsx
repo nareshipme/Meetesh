@@ -1,17 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Notify } from "../hooks/useToasts";
 import { useTracks } from "../hooks/useTracks";
 import { fmtWhen } from "../lib/format";
 
 interface Props {
   notify: Notify;
+  /** Open this track (chosen in the sidebar). */
+  focusId?: number | null;
   onOpenMeeting: (id: number) => void;
   onBack: () => void;
 }
 
 /** Threads of work that come back across meetings, found by themselves. Every change here can be undone. */
-export default function TracksView({ notify, onOpenMeeting, onBack }: Props) {
+export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: Props) {
   const t = useTracks(notify, true);
+  const { select } = t;
+  useEffect(() => {
+    if (focusId != null) select(focusId);
+  }, [focusId, select]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
   const d = t.detail;
@@ -112,6 +118,32 @@ export default function TracksView({ notify, onOpenMeeting, onBack }: Props) {
                 </div>
               </div>
 
+              <div className="row" role="group" aria-label="Priority">
+                <span className="muted small">Priority</span>
+                {(["now", "next", "later", "none"] as const).map((p) => (
+                  <button key={p} className={d.track.priority === p ? "btn btn-sm active" : "btn btn-sm"} aria-pressed={d.track.priority === p} onClick={() => t.setPriority(d.track.id, p)}>
+                    {p === "none" ? "Not set" : p[0].toUpperCase() + p.slice(1)}
+                  </button>
+                ))}
+              </div>
+
+              {d.track.status && (
+                <>
+                  <h4>Status</h4>
+                  <dl className="track-status">
+                    {d.track.status.split("\n").map((line, i) => {
+                      const at = line.indexOf(": ");
+                      return (
+                        <div key={i}>
+                          <dt>{line.slice(0, at)}</dt>
+                          <dd>{line.slice(at + 2)}</dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </>
+              )}
+
               <h4>Where it stands</h4>
               <ul className="track-summary">
                 {d.track.summary
@@ -132,6 +164,15 @@ export default function TracksView({ notify, onOpenMeeting, onBack }: Props) {
                       <input type="checkbox" checked={a.done} onChange={(e) => t.setActionDone(a.id, e.target.checked)} />
                       {a.text}
                     </label>
+                    {(a.owner || a.asker || a.due_at) && (
+                      <span className="muted small">
+                        {a.owner && `For ${a.owner}`}
+                        {a.owner && a.asker && " · "}
+                        {a.asker && `Asked by ${a.asker}`}
+                        {(a.owner || a.asker) && a.due_at ? " · " : ""}
+                        {a.due_at ? `Due ${new Date(a.due_at * 1000).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}` : ""}
+                      </span>
+                    )}
                     {a.closed_hint && !a.done && (
                       <span className="chip chip-busy" title="A later meeting seems to say this is done. Tick it if so.">
                         {a.closed_hint}

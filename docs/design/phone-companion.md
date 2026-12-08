@@ -65,7 +65,7 @@ Each slice is one PR (draft, green CI, then merge), independent unless it says o
 
 | Slice | Content | Depends on | Size |
 |-------|---------|-----------|------|
-| **P1** | `meetesh-core`: decode to the pipeline format (symphonia), `import_audio(path)` creating a meeting with segments, `imported` flag and migration, tests with generated files in each format, malformed and empty files, bounds (PC-2, PC-3) | none | M |
+| **P1** (decoder and database helper done, merged separately from the `imported` flag, which is not added yet) | `meetesh-core`: decode to the pipeline format (symphonia), `import_audio(path)` creating a meeting with segments, `imported` flag and migration, tests with generated files in each format, malformed and empty files, bounds (PC-2, PC-3) | none | M |
 | **P2** | Shell command + UI: menu item and drag-and-drop, progress, error text, then the normal transcription and notes path; mock backend and Playwright check; docs | P1 | S |
 | **P3** | Benchmark: import vs live on the same speech, plus Bluetooth-headset-quality measurement plan using recorded samples (PC-1, PC-12 groundwork); write `docs/bench/phone/README.md` | P1 | S |
 | **P4** | Laptop sync receiver: local HTTPS listener (off by default), certificate and fingerprint, pairing (QR payload, one-time secret, device list, revoke) in Settings, resumable segment upload endpoint calling import; tests (PC-6, PC-8, PC-9) | P1 | L |

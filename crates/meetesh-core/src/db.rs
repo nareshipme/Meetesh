@@ -176,6 +176,14 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         created_at  INTEGER NOT NULL
      );
      CREATE INDEX track_actions_track ON track_actions(track_id);",
+    // 16: status on demand. Who asked for an action, who owns it and when it is due (found from the words, see
+    //     `tracks::commitments`); each track's priority (`none`, `now`, `next`, `later`: set by the person, only ever
+    //     suggested by the app) and its fixed-shape status line.
+    "ALTER TABLE track_actions ADD COLUMN owner  TEXT NOT NULL DEFAULT '';
+     ALTER TABLE track_actions ADD COLUMN asker  TEXT NOT NULL DEFAULT '';
+     ALTER TABLE track_actions ADD COLUMN due_at INTEGER;
+     ALTER TABLE tracks ADD COLUMN priority TEXT NOT NULL DEFAULT 'none';
+     ALTER TABLE tracks ADD COLUMN status   TEXT NOT NULL DEFAULT '';",
 ];
 
 /// Values of `Meeting::title_source`.
@@ -568,6 +576,14 @@ impl Db {
     /// Carry on recording a finished meeting (the person pressed Stop by mistake). Its transcript and audio
     /// stay; new audio is added after the existing segments. Returns the meeting with its old duration, which
     /// is where the new part starts. If the audio was already deleted the meeting continues with new audio only.
+    /// A meeting for an audio file brought in from elsewhere: it is "recording" (so a crash leaves it recoverable, not
+    /// half finished) until `finish_recording`. Decode the file between the two calls, never while holding the
+    /// database lock for long (see `crate::audio::import`).
+    pub fn start_import(&self, title: &str, recordings_root: &Path) -> Result<Meeting> {
+        let m = self.create_meeting(Some(title))?;
+        self.begin_recording(m.id, recordings_root)
+    }
+
     pub fn resume_recording(&self, id: i64, recordings_root: &Path) -> Result<Meeting> {
         let m = self.get_meeting(id)?;
         if m.status != status::STOPPED && m.status != status::RECOVERED {
@@ -841,6 +857,24 @@ mod tests {
         let m = db.finish_recording(m.id, 12_000).unwrap();
         assert_eq!((m.status.as_str(), m.duration_ms), (status::STOPPED, 12_000));
         std::fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn an_imported_file_becomes_a_finished_meeting_with_its_audio() {
+        let db = Db::open_in_memory().unwrap();
+        let root = std::env::temp_dir().join(format!("meetesh-import-db-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let m = db.start_import("Voice memo 12", &root).unwrap();
+        assert_eq!((m.title.as_str(), m.status.as_str()), ("Voice memo 12", status::RECORDING));
+        let dir = std::path::PathBuf::from(&m.audio_dir);
+        let spec = hound::WavSpec { channels: 1, sample_rate: 16_000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut w = hound::WavWriter::create(dir.join("seg-000001.wav"), spec).unwrap();
+        for _ in 0..16_000 {
+            w.write_sample(100i16).unwrap();
+        }
+        w.finalize().unwrap();
+        let done = db.finish_recording(m.id, 1000).unwrap();
+        assert_eq!((done.status.as_str(), done.duration_ms), (status::STOPPED, 1000));
     }
 
     #[test]
