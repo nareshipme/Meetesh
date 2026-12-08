@@ -10,6 +10,7 @@ pub mod memory;
 pub mod points;
 pub mod prompt;
 pub mod summary;
+pub mod track_memory;
 pub mod title;
 pub mod trigger;
 #[cfg(feature = "llm")]
