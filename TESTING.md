@@ -339,3 +339,5 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 - [ ] **Status on demand.** After a few real meetings: on the Tracks page each track shows a Status block and action items say who they are for, who asked and when due. Count how many are right, missing and wrong (wrong matters most). Set Now/Next/Later; Undo reverts it; the app never changes it by itself.
 - [ ] **MCP tracks.** Turn on Settings > Other apps, add Meetesh to Claude Desktop with the line shown there, and ask "list my Meetesh tracks", "what is the status of <a track>?" and "what is still open?". The answers match the Tracks page. Turn the switch off: the next question says Meetesh is not sharing.
+
+- [ ] **Audio import decoder** (only when the import menu item exists). Import a short voice memo from a phone (m4a), an mp3, a flac and an ogg file: each becomes a meeting with a sensible duration and a transcript. A text file renamed to .mp3 says it is not audio.
