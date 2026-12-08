@@ -1,6 +1,6 @@
 # Voice agent spike: speaking in the user's own voice (research notes)
 
-Status: **night 1, licences only. No latency or quality measured yet, no product code.** Idea (backlog): an assistant that
+Status: **licences of the main candidates checked against the official LICENSE files and Hugging Face model metadata (night 2). No latency or quality measured yet, no product code.** Idea (backlog): an assistant that
 can answer in the main user's own voice, only after clear consent from that user, and only on an explicit "speak" approval
 each time. Consent and misuse are the hard part; the model is the easy part.
 
@@ -27,3 +27,37 @@ download, even if the app itself is free.
 2. Pick one permissive model and measure on CPU: time to first audio, real-time factor, memory, and similarity to a reference voice.
 3. Only if that is workable: a design for consent (voice enrolment with an on-screen statement read aloud, a visible
    "speaking as you" indicator, per-utterance approval, a local log) before any code.
+
+
+## Night 2: licences checked at the source
+
+Read from the raw `LICENSE` file of each GitHub repo and the `license` field of each Hugging Face model (fetched 2026-12-05). Code and weights are separate licences; both must allow what Meetesh would do (download on demand, run locally, MIT app).
+
+| Model | Code (GitHub LICENSE) | Weights (Hugging Face) | Gated | Verdict |
+|---|---|---|---|---|
+| OpenVoice V2 (`myshell-ai`) | MIT | MIT | no | usable |
+| Chatterbox (`resemble-ai`) | MIT | MIT | no | usable |
+| Kokoro-82M (`hexgrad`) | Apache-2.0 | Apache-2.0 | no | usable, but no cloning (fixed voices) |
+| Qwen3-TTS 1.7B Base (`Qwen`) | not read | Apache-2.0 | no | weights usable; 1.7B parameters (about 3.9 GB in safetensors) is heavy for a laptop CPU |
+| Orpheus 3B | not read | Apache-2.0 | yes (auto-approve) | usable but 3.7 GB and gated |
+| F5-TTS (`SWivid`) | not read | **CC-BY-NC-4.0** | no | **not usable** (non-commercial) |
+
+Still unchecked: Fish Speech, Sesame CSM, OmniVoice (sources disagreed on the last). A permissive licence is not the end of it: some model cards add use restrictions in their text (for example about impersonation) that a metadata field does not show; read each model card before any download is offered in the app.
+
+Still not measured: latency, memory and voice similarity on CPU. The smallest permissive cloning candidates to measure first are Chatterbox and OpenVoice V2 (needs a PyTorch install, so it is a separate, large step and not done tonight).
+
+## Night 2: tried to measure Chatterbox on CPU (blocked, nothing measured)
+
+What was tried, in the cloud container used for night work (4 CPUs, 15 GB RAM, no GPU):
+
+- `pip install chatterbox-tts` into an isolated virtualenv worked (from PyPI; `download.pytorch.org` is not reachable from the container, so the larger PyPI torch build with CUDA libraries was installed, which only matters for disk space).
+- Loading the model failed while downloading the weights: the Hugging Face file host for large files (`cas-server.xethub.hf.co`) is refused by the container's network policy ("no rule or network setting allows this host"). Smaller files and the model's page itself download fine.
+
+So there are still **no numbers** for time to first audio, real-time factor, memory or voice similarity. The measurement script is simple (three sentences, default voice, no real person's voice) and can be run as-is wherever the weights can be fetched, including on the maintainer's own laptop, which is also the machine that matters for the answer:
+
+```
+python -m venv venv && . venv/bin/activate && pip install chatterbox-tts
+python measure.py   # prints load time, per-sentence generation time, real-time factor, peak memory
+```
+
+To run it in the night environment instead, the environment's network allow-list would need that one host added (a settings change for the maintainer to approve, so it was not done unattended). Until then the spike stays at: licences verified, speed unmeasured.
