@@ -124,7 +124,7 @@ fn compare_models_on_scripted_hints() {
         let (mut total_ms, mut first_ms, mut n, mut rule_ok, mut on_topic, mut topical_cases, mut tokens, mut gen_ms) = (0u64, 0u64, 0u32, 0u32, 0u32, 0u32, 0usize, 0u64);
         let mut quiet_ok = false;
         for case in CASES {
-            let ctx = HintContext { related: vec![], agenda: case.agenda.into(), recent: segs(case.lines) };
+            let ctx = HintContext { related: vec![], track: None, agenda: case.agenda.into(), recent: segs(case.lines) };
             let msgs = build_hint_messages(&ctx, Budget::default());
             let c = a.complete(&msgs, &GenOptions::hint(Arc::new(AtomicBool::new(false))), &mut |_| true).expect("completion");
             let cleaned = clean_hint(&c.text);
