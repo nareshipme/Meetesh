@@ -4,6 +4,7 @@ use std::sync::Arc;
 use meetesh_core::assist::memory::{keywords, plain_excerpt, Related};
 use meetesh_core::assist::prompt::{build_hint_messages, clean_hint, recent_window, Budget, HintContext};
 use meetesh_core::db::MatchKind;
+use meetesh_core::assist::track_memory::{pick_track, TrackNote};
 use meetesh_core::assist::trigger::{AutoHintMode, Trigger};
 use meetesh_core::assist::{Assistant, GenOptions};
 use meetesh_core::{Error, Result};
@@ -45,6 +46,17 @@ fn earlier_meetings(st: &AppState, meeting_id: i64, recent: &[meetesh_core::Tran
             Some((related, r.created_at))
         })
         .collect()
+}
+
+/// The track of work the conversation seems to be about, if one fits clearly (see `assist::track_memory`).
+/// Best effort, like `earlier_meetings`.
+fn track_note(st: &AppState, recent: &[meetesh_core::TranscriptSegment]) -> Option<TrackNote> {
+    if !crate::commands::features::active(st, "tracks") || !crate::commands::features::active(st, "hint_memory") {
+        return None;
+    }
+    let words = keywords(recent, 4);
+    let db = st.db.lock().unwrap();
+    pick_track(&db, &words).ok().flatten()
 }
 
 /// Ask the on-device model for a short hint based on the last few minutes of the meeting.
@@ -94,7 +106,21 @@ pub fn start_hint(app: &AppHandle, meeting_id: i64, trigger: Option<Trigger>) ->
             let related = earlier_meetings(&st, meeting_id, &recent);
             sources = related.iter().map(|(r, _)| HintSource { meeting_id: r.meeting_id, title: r.title.clone(), day: r.day.clone() }).collect();
             let related: Vec<Related> = related.into_iter().map(|(r, _)| r).collect();
-            let messages = build_hint_messages(&HintContext { agenda: meeting.agenda, recent, related }, Budget::default());
+            // A track the conversation is about goes first: its status and open actions say more than one old line.
+            let track = track_note(&st, &recent);
+            if let Some(t) = &track {
+                let mut chips: Vec<HintSource> = t
+                    .meeting_ids
+                    .iter()
+                    .zip(&t.excerpts)
+                    .filter(|(id, _)| **id != meeting_id)
+                    .map(|(id, (title, day, _))| HintSource { meeting_id: *id, title: title.clone(), day: day.clone() })
+                    .collect();
+                chips.retain(|c| !sources.iter().any(|s| s.meeting_id == c.meeting_id));
+                chips.dedup_by_key(|c| c.meeting_id);
+                sources.splice(0..0, chips);
+            }
+            let messages = build_hint_messages(&HintContext { agenda: meeting.agenda, recent, related, track }, Budget::default());
             let mut so_far = String::new();
             // Let live transcription go first: the hint pauses while transcription work is pending.
             let opts = GenOptions::hint(cancel.clone()).yielding_to(st.asr_pending.clone());

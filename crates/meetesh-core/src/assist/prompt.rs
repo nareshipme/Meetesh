@@ -24,6 +24,8 @@ pub struct HintContext {
     pub recent: Vec<TranscriptSegment>,
     /// What earlier meetings said about the same things (see `assist::memory`). Empty means none.
     pub related: Vec<Related>,
+    /// The track of work the conversation seems to be about (see `assist::track_memory`), if one fits clearly.
+    pub track: Option<crate::assist::track_memory::TrackNote>,
 }
 
 /// Limits that keep the prompt inside the model's context window. Roughly 4 characters per token.
@@ -33,12 +35,14 @@ pub struct Budget {
     pub max_agenda_chars: usize,
     /// Excerpts from earlier meetings, in total.
     pub max_related_chars: usize,
+    /// The track note: status, open actions, excerpts.
+    pub max_track_chars: usize,
 }
 
 impl Default for Budget {
     fn default() -> Self {
         // About 1,500 tokens of transcript plus 400 of agenda: leaves room for the reply in a 4k context.
-        Budget { max_transcript_chars: 6_000, max_agenda_chars: 1_600, max_related_chars: 1_100 }
+        Budget { max_transcript_chars: 6_000, max_agenda_chars: 1_600, max_related_chars: 1_100, max_track_chars: 900 }
     }
 }
 
@@ -141,6 +145,10 @@ pub fn build_hint_messages(ctx: &HintContext, budget: Budget) -> Vec<ChatMessage
     }
     user.push_str("Transcript so far (most recent last):\n");
     user.push_str(&transcript_tail(&ctx.recent, budget.max_transcript_chars));
+    if let Some(t) = &ctx.track {
+        user.push_str("\n\nWhat is known about the work this conversation seems to be about (from earlier meetings; use it only if it clearly matters, and say the meeting it comes from):\n");
+        user.push_str(&crate::assist::track_memory::block(t, budget.max_track_chars));
+    }
     let related = related_block(&ctx.related, budget.max_related_chars);
     if !related.is_empty() {
         user.push_str("\n\nNotes from earlier meetings that may be relevant (use them only if they clearly matter to what was just said, and say which meeting they come from):\n");
@@ -152,7 +160,7 @@ pub fn build_hint_messages(ctx: &HintContext, budget: Budget) -> Vec<ChatMessage
     } else {
         SYSTEM_PROMPT.to_string()
     };
-    if !ctx.related.is_empty() {
+    if !ctx.related.is_empty() || ctx.track.is_some() {
         system.push_str(" You may also be given short notes from earlier meetings: only use one if it clearly bears on what was just said, and name the meeting it came from. Never present it as something said in this meeting.");
     }
     vec![ChatMessage::new(ChatRole::System, system), ChatMessage::new(ChatRole::User, user)]
@@ -239,7 +247,7 @@ mod tests {
 
     #[test]
     fn messages_have_system_then_user_and_include_agenda_only_when_present() {
-        let ctx = HintContext { agenda: "  Decide the launch date  ".into(), recent: vec![seg(0, "When can we launch?")], related: vec![] };
+        let ctx = HintContext { agenda: "  Decide the launch date  ".into(), recent: vec![seg(0, "When can we launch?")], related: vec![], track: None };
         let m = build_hint_messages(&ctx, Budget::default());
         assert_eq!(m.len(), 2);
         assert_eq!(m[0].role, ChatRole::System);
@@ -254,8 +262,8 @@ mod tests {
 
     #[test]
     fn long_agenda_is_truncated_on_a_char_boundary() {
-        let ctx = HintContext { agenda: "é".repeat(5_000), recent: vec![seg(0, "x")], related: vec![] };
-        let m = build_hint_messages(&ctx, Budget { max_transcript_chars: 100, max_agenda_chars: 101, max_related_chars: 0 });
+        let ctx = HintContext { agenda: "é".repeat(5_000), recent: vec![seg(0, "x")], related: vec![], track: None };
+        let m = build_hint_messages(&ctx, Budget { max_transcript_chars: 100, max_agenda_chars: 101, max_related_chars: 0, max_track_chars: 0 });
         assert!(m[1].content.len() < 400);
     }
 
@@ -283,11 +291,11 @@ mod tests {
         // Mic only: exactly as before, so notes-only and microphone-only meetings are unchanged.
         assert_eq!(transcript_tail(&[me(0, "Hello")], 500), "[0:00] Hello");
 
-        let ctx = HintContext { agenda: String::new(), recent: both.to_vec(), related: vec![] };
+        let ctx = HintContext { agenda: String::new(), recent: both.to_vec(), related: vec![], track: None };
         let m = build_hint_messages(&ctx, Budget::default());
         assert!(m[0].content.contains("\"Others:\""), "the model is told what the labels mean");
         assert!(!m[0].content.contains("no speaker names"));
-        let mic_only = build_hint_messages(&HintContext { agenda: String::new(), recent: vec![me(0, "Hi")], related: vec![] }, Budget::default());
+        let mic_only = build_hint_messages(&HintContext { agenda: String::new(), recent: vec![me(0, "Hi")], related: vec![], track: None }, Budget::default());
         assert!(mic_only[0].content.contains("no speaker names"));
     }
 
