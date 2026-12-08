@@ -53,6 +53,11 @@ All on your own machine, with no account and no cloud.</p>
 
 **From the menu bar.** An icon in the menu bar (macOS) or notification area (Windows, Linux) starts, stops and pauses listening, and opens the meeting being recorded.
 
+**Work, not just meetings.** Meetesh groups what comes back across meetings into tracks of work (a contract, a launch, a hire). Home shows where things stand (Now / Next / Later), your open action items by track with a "looks done" hint, and what you were last doing. Each track keeps a status (done, in progress, blocked, next step, what changed).
+
+<p align="center"><img src="docs/gifs/home-tracks.gif" alt="Home with where things stand and open actions, then the Tracks page showing the status of one track" width="760"></p>
+<p align="center"><sub>The interface running against the built-in sample-data backend (sample text, not real meetings).</sub></p>
+
 **Let your AI app read your meetings.** Optional and read-only: a connector (MCP) lets Claude Desktop or Cursor ask Meetesh for your meetings, live captions, notes and search. It cannot start, stop or change anything.
 
 **Find a setting fast.** Settings are grouped in five tabs, and the search box looks across all of them.

@@ -84,3 +84,5 @@ Newest first. One line per report: date, who, what, result.
 - MCP track tools (`list_tracks`, `get_track`, `open_actions`, track-limited search): unit-tested against a real database file (7 MCP tests). Used from a real AI app with real tracks: **not yet tried**.
 
 - Audio import, step 1 (decoder in the core): unit-tested with generated WAV files (44.1 kHz stereo, 48 kHz, 8 kHz, 24-bit), an empty file, a text file, a cut-off file, cancel and progress. **MP3, M4A/AAC, FLAC and Ogg decoding has not been tried with real files**: no encoder was available to make test files.
+
+- README GIF `docs/gifs/home-tracks.gif` (Home, then the Tracks page): recorded with Playwright from the mock-backend UI (sample text) on the branch that has Home and the lanes, with the model-loading banner hidden for the recording. Real use: not applicable, it is an illustration.
