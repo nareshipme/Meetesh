@@ -498,6 +498,24 @@ export function installMock(variant: string) {
           emit("tracks-changed", null);
           return true;
         }
+        case "import_audio": {
+          const path = String(a.path ?? "").trim();
+          if (!/\.(wav|mp3|m4a|aac|flac|ogg)$/i.test(path)) throw "This does not look like an audio file Meetesh can read (WAV, MP3, M4A/AAC, FLAC and Ogg are supported).";
+          const title = path.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, "");
+          const m: Meeting = { ...find(1), id: 900 + Math.floor(Math.random() * 90), title, status: "recording", duration_ms: 0 };
+          meetings.unshift(m);
+          let p = 0;
+          const t = setInterval(() => {
+            p += 0.25;
+            if (p >= 1) {
+              clearInterval(t);
+              m.status = "stopped";
+              m.duration_ms = 754000;
+              emit("import-progress", { meeting_id: m.id, progress: 1, done: true, error: null });
+            } else emit("import-progress", { meeting_id: m.id, progress: p, done: false, error: null });
+          }, 300);
+          return m;
+        }
         case "resume_recording":
           startRecordingSim(a.meetingId, !!a.systemAudio, true);
           return { meeting: find(a.meetingId), system_audio_error: null };

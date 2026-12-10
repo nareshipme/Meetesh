@@ -15,6 +15,7 @@ import { useToasts } from "./hooks/useToasts";
 import { errorText } from "./lib/format";
 import { useFeatures } from "./hooks/useFeatures";
 import Home from "./components/Home";
+import ImportDialog from "./components/ImportDialog";
 import TracksView from "./components/TracksView";
 import { useTrackSummaries } from "./hooks/useTrackSummaries";
 
@@ -93,6 +94,39 @@ export default function App() {
   const newRecording = useCallback(() => createMeeting(true), [createMeeting]);
   const newNotes = useCallback(() => createMeeting(false), [createMeeting]);
 
+  // Importing an audio file: the dialog, or a file dropped on the window.
+  const [importOpen, setImportOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const importFile = useCallback(
+    async (path: string) => {
+      setImporting(true);
+      try {
+        const m = await api.importAudio(path);
+        await refresh();
+        setSelectedId(m.id);
+        setImportOpen(false);
+        notify("info", "Importing the audio. The transcript follows when it is read.");
+      } catch (e) {
+        notify("error", errorText(e));
+      } finally {
+        setImporting(false);
+      }
+    },
+    [refresh, notify],
+  );
+  useEffect(() => {
+    const subs = [
+      api.onImport((e) => {
+        if (e.done) {
+          void refresh();
+          if (e.error) notify("error", e.error);
+        }
+      }),
+      api.onFileDrop((paths) => paths[0] && void importFile(paths[0])),
+    ];
+    return () => subs.forEach((u) => u.then((f) => f()));
+  }, [refresh, notify, importFile]);
+
   // Cmd/Ctrl+N starts a new recording; Cmd/Ctrl+, opens Settings.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -160,6 +194,7 @@ export default function App() {
         onSelect={(id) => (id < 0 ? (setSelectedId(null), undefined) : setSelectedId(id))}
         onNewRecording={newRecording}
         onNewNotes={newNotes}
+        onImport={() => setImportOpen(true)}
         onOpenSettings={openSettings}
         onOpenTracks={(id) => {
           setSelectedIdRaw(null);
@@ -234,6 +269,7 @@ export default function App() {
         )}
       </main>
       {settingsOpen && <SettingsDialog ms={models} auto={autoHints} onClose={closeSettings} />}
+      {importOpen && <ImportDialog busy={importing} onImport={importFile} onClose={() => setImportOpen(false)} />}
       <Toasts toasts={toasts} onDismiss={dismiss} />
     </div>
   );
