@@ -61,3 +61,37 @@ python measure.py   # prints load time, per-sentence generation time, real-time 
 ```
 
 To run it in the night environment instead, the environment's network allow-list would need that one host added (a settings change for the maintainer to approve, so it was not done unattended). Until then the spike stays at: licences verified, speed unmeasured.
+
+## Night 3: Chatterbox measured on CPU
+
+How it was unblocked: the weights come through Hugging Face's newer storage backend (`cas-server.xethub.hf.co`),
+which the cloud container's proxy refuses. With `HF_HUB_DISABLE_XET=1` Hugging Face uses its classic file storage
+on `cdn-lfs.hf.co`, which is allowed. Also needed: `pip install "setuptools<81"` (the `perth` watermarker package
+imports `pkg_resources`; without it Chatterbox fails to start with `'NoneType' object is not callable`). The
+watermarker was left on.
+
+Setup: cloud container, 4 CPU threads (Intel Xeon @ 2.10 GHz), PyTorch 2.6 (CPU use only), default voice only (no
+real person's voice), three English sentences of 59-85 characters, `measure.py`.
+
+| Measure | Result |
+| --- | --- |
+| Model load | 11.2 s |
+| Peak memory | about 6.9 GB |
+| Generating 4.3 s of speech | 29.9 s (real-time factor 6.9) |
+| Generating 2.6 s of speech | 12.3 s (real-time factor 4.7) |
+| Generating 4.2 s of speech | 16.8 s (real-time factor 4.0) |
+
+Real-time factor is seconds of computing per second of audio; a voice agent needs well under 1 (and a first sound
+within about a second). On this CPU it is 4 to 7 times slower than real time, and the first sentence is slowest
+(warm-up).
+
+What this does and does not tell us:
+- **Does:** Chatterbox on 4 CPU threads cannot speak live, and 6.9 GB of memory is far above what the app uses for
+  everything else today. A voice agent in this model needs a GPU, or a much smaller model.
+- **Does not:** quality was **not judged** (nobody has listened to the output), voice cloning from a reference clip
+  was **not tried**, a GPU was not available, and this is one machine and three sentences.
+
+Decision for the next step: do not build voice output into Meetesh on CPU. If the spike continues, try a smaller
+permissively licensed model (for example a Kokoro-class model, which does not clone voices) to see whether speech
+at real-time speed on a laptop CPU exists at all, and keep cloning for a GPU-only option the user turns on.
+

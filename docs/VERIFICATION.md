@@ -92,3 +92,4 @@ Newest first. One line per report: date, who, what, result.
 - Track count script (`track_stats`): run on a made-up database of 2 meetings and 2 tracks and printed the expected numbers; **not run on real meetings yet**, so there is no baseline.
 
 - README GIF `docs/gifs/home-tracks.gif` (Home, then the Tracks page): recorded with Playwright from the mock-backend UI (sample text) on the branch that has Home and the lanes, with the model-loading banner hidden for the recording. Real use: not applicable, it is an illustration.
+- Voice (Chatterbox, CPU, one machine, 3 sentences): real-time factor 4.0-6.9, peak 6.9 GB. Speech quality not listened to; cloning and GPU not tried. Numbers in docs/bench/voice/README.md.
