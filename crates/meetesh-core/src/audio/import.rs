@@ -220,4 +220,19 @@ mod tests {
         decode_to_dir(&f, &dir, &AtomicBool::new(false), |p| last = p).unwrap();
         assert_eq!(last, 1.0);
     }
+
+    /// Timing for PC-1 (docs/bench/phone): `cargo test -p meetesh-core --release --lib import_timing -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn import_timing_of_an_hour_of_44k_stereo() {
+        let d = tmp("hour");
+        let f = d.join("hour.wav");
+        wav(&f, 44_100, 2, 16, 3600.0);
+        let t = std::time::Instant::now();
+        let (r, _) = run(&f);
+        let took = t.elapsed();
+        let r = r.unwrap();
+        println!("IMPORT_TIMING decoded {} s of audio in {:.2} s", r.duration_ms / 1000, took.as_secs_f32());
+        assert!(r.duration_ms >= 3_599_000);
+    }
 }
