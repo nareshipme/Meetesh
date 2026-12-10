@@ -57,6 +57,8 @@ Rule: when someone reports a manual result, update this table in the same change
 
 Newest first. One line per report: date, who, what, result.
 
+- 2026-12-06: Claude (night shift): decoding one hour of 44.1 kHz stereo WAV took 2.05 s (release build, cloud container); other formats, the speech-model half of PC-1 and headset quality are not measured (docs/bench/phone/README.md).
+- 2026-12-06: Claude (night shift): audio import dialog, error for a non-audio path and the progress/listing flow checked in the mock UI with Playwright. The shell command, real decoding of m4a/mp3/flac/ogg and drag-and-drop are not tried in the real app.
 - 2026-12-06: Claude (night shift): hints from tracks: 9/9 right, 0 wrong, 4/4 silent on a synthetic set by the same author as the rules. Not tried with a real hint model or real tracks.
 
 - 2026-12-02: maintainer: models could not be downloaded (Hugging Face blocked on their network). Added a download address (mirror), a proxy, system certificates, a connection test and a download-by-hand path with checksum check. Not yet tried on that network.
