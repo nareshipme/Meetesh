@@ -231,6 +231,13 @@ export interface TranscribeEvent {
   error: string | null;
 }
 
+export interface ImportEvent {
+  meeting_id: number;
+  progress: number;
+  done: boolean;
+  error: string | null;
+}
+
 export interface LiveSegmentsEvent {
   meeting_id: number;
   segments: TranscriptSegment[];
@@ -432,6 +439,11 @@ export const api = {
   cancelTranscription: () => invoke<void>("cancel_transcription"),
   activeTranscription: () => invoke<number | null>("active_transcription"),
   onDownload: (cb: (e: DownloadEvent) => void) => listen<DownloadEvent>("model-download", (e) => cb(e.payload)),
+  importAudio: (path: string) => invoke<Meeting>("import_audio", { path }),
+  onImport: (cb: (e: ImportEvent) => void) => listen<ImportEvent>("import-progress", (e) => cb(e.payload)),
+  /** Files dropped on the window (their paths; Tauri only gives paths in the app). */
+  onFileDrop: (cb: (paths: string[]) => void) =>
+    listen<{ paths: string[] }>("tauri://drag-drop", (e) => cb(e.payload.paths ?? [])),
   onTranscribe: (cb: (e: TranscribeEvent) => void) =>
     listen<TranscribeEvent>("transcribe-progress", (e) => cb(e.payload)),
   onLiveSegments: (cb: (e: LiveSegmentsEvent) => void) =>

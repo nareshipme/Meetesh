@@ -22,7 +22,7 @@ mod state;
 mod system_audio;
 mod tray;
 
-use commands::{about, assist, downloads, features, listen as listen_commands, meetings, retention, speakers, models, mcp as mcp_commands, online, people, permissions, recording, summary, tracks, transcription};
+use commands::{about, assist, downloads, features, import, listen as listen_commands, meetings, retention, speakers, models, mcp as mcp_commands, online, people, permissions, recording, summary, tracks, transcription};
 use state::AppState;
 use tauri::Manager;
 
@@ -81,6 +81,7 @@ pub fn run() {
             recording::system_audio_support,
             recording::start_recording,
             recording::resume_recording,
+            import::import_audio,
             recording::stop_recording,
             recording::export_audio,
             models::list_models,

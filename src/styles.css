@@ -411,6 +411,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .track-history .excerpt { margin: 4px 0; color: var(--muted); font-size: 13px; }
 .btn-danger-text { color: #c0392b; }
 .tracks-empty { max-width: 56ch; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.modal input[type="text"] { width: 100%; box-sizing: border-box; margin-top: 4px; }
 
 .track-status { margin: 0; display: grid; gap: 4px; }
 .track-status > div { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
