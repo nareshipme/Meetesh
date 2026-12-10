@@ -86,3 +86,4 @@ Newest first. One line per report: date, who, what, result.
 - MCP track tools (`list_tracks`, `get_track`, `open_actions`, track-limited search): unit-tested against a real database file (7 MCP tests). Used from a real AI app with real tracks: **not yet tried**.
 
 - Audio import, step 1 (decoder in the core): unit-tested with generated WAV files (44.1 kHz stereo, 48 kHz, 8 kHz, 24-bit), an empty file, a text file, a cut-off file, cancel and progress. **MP3, M4A/AAC, FLAC and Ogg decoding has not been tried with real files**: no encoder was available to make test files.
+- `recording_e2e` (10 s of stereo through the recorder): failed with 218 dropped chunks on the Windows CI runner because the test pushes audio much faster than real time into a 256-chunk queue. The queue is now sized for the whole run, so the result no longer depends on runner speed. Drop counting is tested separately in `pipeline.rs`. Real recordings on Windows: unchanged by this.
