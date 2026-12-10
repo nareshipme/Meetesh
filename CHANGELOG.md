@@ -5,6 +5,7 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **A clearer recording bar (redesign C4, part).** While recording, the top of the live view is one red bar: a pulsing dot, "Recording", the timer, the level meter, **Stop** on the right, and a line under it that says everyone who can be heard has been told. Red is used only for recording. Not done: a Pause button for a manual recording (it needs a new recorder command); listening mode already has pause.
 - **Home shows where things stand.** Tracks you marked Now, Next or Later appear on Home in three lanes, each with its blocker, next step and what changed at the last meeting; click one to open it. Open actions are listed Now first. Nothing is added to the lanes by the app: only tracks you marked appear.
 
 - **A finished meeting shows the tracks it touched.** Above the notes, with the stretch of the meeting (such as 0:00–10:00), the track's first status line, a link to the track's page and "Not this track" (undo it from the Tracks page). Hidden when Tracks is off or the meeting touched none.
