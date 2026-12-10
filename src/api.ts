@@ -486,6 +486,7 @@ export const api = {
   modelsFolder: () => invoke<string>("models_folder"),
   openModelsFolder: () => invoke<void>("open_models_folder"),
   verifyModelFiles: (id: string) => invoke<string[]>("verify_model_files", { id }),
+  notesOldNames: (id: number) => invoke<string[]>("notes_old_names", { id }),
   renameSpeaker: (id: number, speaker: number, name: string) => invoke<void>("rename_speaker", { id, speaker, name }),
   mcpInfo: () => invoke<McpInfo>("mcp_info"),
   setMcpEnabled: (on: boolean) => invoke<McpInfo>("set_mcp_enabled", { on }),

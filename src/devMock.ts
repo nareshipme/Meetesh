@@ -807,6 +807,11 @@ export function installMock(variant: string) {
           if (ex) ex.samples++; else people.push({ id: people.length + 10, name, samples: 1 });
           return peopleState();
         }
+        case "notes_old_names": {
+          const m: any = find(a.id);
+          const named = new Set((transcripts.get(a.id) ?? []).filter((x: any) => x.speaker_name).map((x: any) => x.speaker));
+          return [...named].map((n: any) => `Speaker ${n + 1}`).filter((l) => new RegExp(`${l}(?!\\d)`).test(m?.summary ?? ""));
+        }
         case "rename_speaker": {
           const name = String(a.name).split(/\s+/).filter(Boolean).join(" ");
           if (name.length > 60) throw "A name can be at most 60 characters";

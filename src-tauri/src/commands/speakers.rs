@@ -75,6 +75,12 @@ pub fn rename_speaker(state: tauri::State<AppState>, id: i64, speaker: u8, name:
     state.db.lock().unwrap().set_speaker_name(id, speaker, &name)
 }
 
+/// Speakers that were named after the notes were written and that the notes still call "Speaker N".
+#[tauri::command]
+pub fn notes_old_names(state: tauri::State<AppState>, id: i64) -> Result<Vec<String>> {
+    state.db.lock().unwrap().notes_with_old_speaker_names(id)
+}
+
 /// Work out and store the speakers of one meeting. Emits `speakers-progress`.
 fn label(app: &AppHandle, meeting_id: i64) -> Result<()> {
     let st = app.state::<AppState>();

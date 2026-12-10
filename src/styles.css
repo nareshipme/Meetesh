@@ -499,3 +499,5 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .home-mine-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 18px; }
 .home-mine-row .home-action { flex: 1 1 0; min-width: 0; }
 .home-mine-row > .muted, .home-mine-row > .link-btn { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes-stale { gap: 10px; align-items: center; padding: 8px 12px; margin: 0 0 10px; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--accent-soft); font-size: 13px; }
+.notes-stale > span { flex: 1 1 0; min-width: 0; }

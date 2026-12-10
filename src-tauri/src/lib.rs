@@ -130,6 +130,7 @@ pub fn run() {
             downloads::verify_model_files,
             speakers::label_speakers,
             speakers::rename_speaker,
+            speakers::notes_old_names,
             tracks::tracks_list,
             tracks::track_detail,
             tracks::meeting_tracks,

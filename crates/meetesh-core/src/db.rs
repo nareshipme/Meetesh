@@ -435,6 +435,28 @@ impl Db {
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
     }
 
+    /// Speakers that now have a name but that the notes still call by the old "Speaker N" label (the notes were
+    /// written before the name was given). Returns those labels ("Speaker 2"), in order. Empty when the notes use
+    /// the names, there are no notes, or nothing was named. The notes are never changed by this.
+    pub fn notes_with_old_speaker_names(&self, id: i64) -> Result<Vec<String>> {
+        let summary = self.get_meeting(id)?.summary;
+        if summary.is_empty() {
+            return Ok(vec![]);
+        }
+        let mut stmt = self.conn.prepare("SELECT speaker FROM speaker_names WHERE meeting_id = ?1 ORDER BY speaker")?;
+        let speakers: Vec<i64> = stmt.query_map(params![id], |r| r.get(0))?.collect::<std::result::Result<_, _>>()?;
+        let mut out = Vec::new();
+        for n in speakers {
+            let label = format!("Speaker {}", n + 1);
+            // "Speaker 2" counts, "Speaker 20" does not.
+            let found = summary.match_indices(&label).any(|(i, _)| !summary[i + label.len()..].starts_with(|c: char| c.is_ascii_digit()));
+            if found {
+                out.push(label);
+            }
+        }
+        Ok(out)
+    }
+
     /// Store who spoke each line of the transcript, in the order `get_transcript` returns them. Refuses if the
     /// transcript is not the one the labels were worked out for (a re-transcription replaced it meanwhile).
     pub fn set_speakers(&self, id: i64, labels: &[Option<u8>]) -> Result<()> {
@@ -672,6 +694,23 @@ fn row_to_meeting(r: &rusqlite::Row<'_>) -> rusqlite::Result<Meeting> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notes_that_still_say_speaker_n_after_a_name_was_given_are_noticed() {
+        let db = Db::open_in_memory().unwrap();
+        let m = db.create_meeting(Some("Call")).unwrap();
+        assert!(db.notes_with_old_speaker_names(m.id).unwrap().is_empty(), "no notes yet");
+        db.set_summary(m.id, "## Summary\nSpeaker 2 will send the draft. Speaker 20 agreed.", "x").unwrap();
+        assert!(db.notes_with_old_speaker_names(m.id).unwrap().is_empty(), "nobody is named yet");
+        db.set_speaker_name(m.id, 1, "Priya").unwrap();
+        assert_eq!(db.notes_with_old_speaker_names(m.id).unwrap(), ["Speaker 2"]);
+        db.set_speaker_name(m.id, 2, "Dan").unwrap();
+        assert_eq!(db.notes_with_old_speaker_names(m.id).unwrap(), ["Speaker 2"], "Speaker 3 is not in the notes; Speaker 20 is not Speaker 2");
+        // Writing the notes again with the names clears it, and the notes are never touched by the check.
+        db.set_summary(m.id, "## Summary\nPriya will send the draft.", "x").unwrap();
+        assert!(db.notes_with_old_speaker_names(m.id).unwrap().is_empty());
+        assert!(db.get_meeting(m.id).unwrap().summary.contains("Priya will"));
+    }
 
     #[test]
     fn speakers_are_stored_per_line_and_a_new_transcript_starts_without_them() {
