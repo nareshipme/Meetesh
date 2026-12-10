@@ -5,6 +5,7 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **A fresh Apple silicon build every morning.** The release workflow now also runs every night at 23:00 UTC (4:30 in the morning in India), builds the Apple silicon installer from the newest `main` and keeps it as the `installers-macos-cross` artifact of that run (Actions > Release). It never makes or changes a release. The installer is not signed, as before.
 - **Import an audio file.** Sidebar > "or import an audio file" (or drop a file on the window) turns a voice memo or call recording (WAV, MP3, M4A/AAC, FLAC, Ogg, up to 8 hours) into a meeting and transcribes it with the usual speech model. The file is read on this computer and never uploaded; a file that is not audio gives a plain error and leaves nothing behind. Tried only against the mock UI so far, see TESTING.md.
 - **Hints know your tracks.** When the live conversation is clearly about a track of work (its name, summary, status, open actions or recent excerpts share at least two distinctive words with what was just said), the hint is also given that track's status lines, open actions and latest excerpts, and the source chips name the meetings they came from. If two tracks fit about equally, or only one word matches, nothing from tracks is used. Follows Settings > Features > Tracks and "Hints remember earlier meetings". Measured only on a small synthetic set (9 of 9 right, 0 wrong, 4 of 4 correctly silent; written by the same author as the rules, so optimistic); not tried with a real model yet.
 
