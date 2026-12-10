@@ -311,9 +311,13 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
           { id: "goals", label: "Goals", badge: meeting.agenda ? <span className="tab-dot" aria-label="has text" /> : undefined },
         ]}
       />
-      {isActive("tracks") && <MeetingTracks meetingId={meeting.id} notify={notify} onOpenTrack={onOpenTrack} />}
       <div className="tab-panel" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === "notes" && <SummaryPanel meeting={meeting} assistReady={assistReady} notify={notify} onChange={onChange} onOpenSettings={onOpenSettings} />}
+        {tab === "notes" && (
+          <>
+            {isActive("tracks") && <MeetingTracks meetingId={meeting.id} notify={notify} onOpenTrack={onOpenTrack} />}
+            <SummaryPanel meeting={meeting} assistReady={assistReady} notify={notify} onChange={onChange} onOpenSettings={onOpenSettings} />
+          </>
+        )}
         {tab === "transcript" && (
           <>
             {speakersMissing && (

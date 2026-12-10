@@ -93,3 +93,4 @@ Newest first. One line per report: date, who, what, result.
 
 - README GIF `docs/gifs/home-tracks.gif` (Home, then the Tracks page): recorded with Playwright from the mock-backend UI (sample text) on the branch that has Home and the lanes, with the model-loading banner hidden for the recording. Real use: not applicable, it is an illustration.
 - Voice (Chatterbox, CPU, one machine, 3 sentences): real-time factor 4.0-6.9, peak 6.9 GB. Speech quality not listened to; cloning and GPU not tried. Numbers in docs/bench/voice/README.md.
+- Scrolling and tab fix: measured in the mock-backend UI with Playwright at 600 px window height (Home and Tracks scroll to the bottom; the tab area keeps one height on all three tabs; no page errors). Not tried on a real machine or with a long real transcript.
