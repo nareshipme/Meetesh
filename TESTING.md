@@ -376,3 +376,8 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. With tracks on and a few open actions (some said as "I will ..." on the microphone, one where you asked someone), open Home.
 2. Open actions shows **Yours** first, then **Waiting on others** (with who owns it), then the remaining tracks. Ticking an item still marks it done.
 3. Open a track: your actions come first and read "For you"; ones you asked for read "Asked by you".
+
+## 6p. Notes and speaker names
+1. Finish a meeting with several voices and let the notes be written (they say Speaker 1, Speaker 2).
+2. In the Transcript tab, name Speaker 2 (for example Priya). Open the Notes tab: a bar says the notes still say Speaker 2, with **Write again**.
+3. Press it: the notes are written again with the name, and the bar goes away. Without pressing, nothing in the notes changes.

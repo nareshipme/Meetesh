@@ -9,6 +9,8 @@ interface Props {
   notify: Notify;
   onChange: () => void;
   onOpenSettings: () => void;
+  /** Changes when a speaker is named or renamed, so the notes are checked again. */
+  namesKey?: string;
 }
 
 /** The notes are stored as small Markdown: "## Heading", "- item" and plain paragraphs. */
@@ -39,7 +41,19 @@ function writtenBy(model: string): string {
 }
 
 /** Meeting notes (summary, decisions, action items), written after a meeting by the on-device model or, if chosen, an online one. */
-export default function SummaryPanel({ meeting, assistReady, notify, onChange, onOpenSettings }: Props) {
+export default function SummaryPanel({ meeting, assistReady, notify, onChange, onOpenSettings, namesKey }: Props) {
+  // Speakers named after the notes were written: the notes still say "Speaker 2". Never rewritten silently.
+  const [oldNames, setOldNames] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    api
+      .notesOldNames(meeting.id)
+      .then((l) => live && setOldNames(l))
+      .catch(() => live && setOldNames([]));
+    return () => {
+      live = false;
+    };
+  }, [meeting.id, meeting.summary, namesKey]);
   // null: nothing is being written for this meeting. Otherwise where the notes are in the background job.
   const [progress, setProgress] = useState<(SummaryStatus & { done: number; total: number }) | null>(null);
 
@@ -161,6 +175,16 @@ export default function SummaryPanel({ meeting, assistReady, notify, onChange, o
           </button>
         </div>
       </div>
+      {oldNames.length > 0 && (
+        <div className="row notes-stale" role="status">
+          <span>
+            You named {oldNames.length === 1 ? "a speaker" : "speakers"} after these notes were written, so they still say {oldNames.join(", ")}. Writing them again uses the names (any edits you made to the notes are replaced).
+          </span>
+          <button className="btn btn-sm btn-hint" onClick={run} disabled={!assistReady} title={assistReady ? "Write the notes again from the transcript" : "Needs a notes model (Settings)"}>
+            Write again
+          </button>
+        </div>
+      )}
       <Notes text={meeting.summary} />
     </section>
   );

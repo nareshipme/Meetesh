@@ -318,7 +318,7 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
         {tab === "notes" && (
           <>
             {isActive("tracks") && <MeetingTracks meetingId={meeting.id} notify={notify} onOpenTrack={onOpenTrack} />}
-            <SummaryPanel meeting={meeting} assistReady={assistReady} notify={notify} onChange={onChange} onOpenSettings={onOpenSettings} />
+            <SummaryPanel namesKey={transcript.segments.map((x) => x.speaker_name ?? "").filter((v, i, a) => a.indexOf(v) === i).join("|")} meeting={meeting} assistReady={assistReady} notify={notify} onChange={onChange} onOpenSettings={onOpenSettings} />
           </>
         )}
         {tab === "transcript" && (

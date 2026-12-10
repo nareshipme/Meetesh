@@ -30,19 +30,9 @@ Open questions (decide before building):
 Done when: the skill answers "status of Acme?" and "what did my manager ask for this week?" from a copy of the database,
 with a test that the database is never written, and the docs say what it can and cannot read.
 
-### B2. Notes follow speaker names
+### B2. Notes follow speaker names: done
 
-Why: notes are written right after the transcript, before anyone has named a speaker, so they keep "Speaker 1" and
-"Speaker 2" until someone writes them again. Naming or renaming a speaker only changes the transcript.
-
-What to build:
-- Naming, renaming or confirming a speaker marks that meeting's notes as stale, the same way "Continue recording" does.
-- Show a "Notes use old names: Write again" prompt on the meeting. Do not rewrite the notes silently, since the person
-  may have edited them.
-- Keep the transcript as the source, so a wrong name can be corrected by writing the notes again.
-- Core test: a named speaker appears by name in the summary's transcript lines.
-
-Open question: whether a name should be used in action items and decisions only, or throughout the notes.
+Done in the PR that added `notes_with_old_speaker_names` (see CHANGELOG). Not done: noticing that a name was changed from one name to another, and using names inside action items only.
 
 ## Later
 
