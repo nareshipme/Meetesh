@@ -11,7 +11,13 @@ name: Release
 #
 # The installers are not code-signed or notarized, so macOS Gatekeeper and Windows SmartScreen warn on first
 # run (see docs/releases/). The notes come from docs/releases/<tag>.md.
+#
+# Every night (23:00 UTC, 4:30 in the morning in India) it also builds the Apple silicon installer from the
+# newest main and keeps it as a workflow artifact ("installers-macos-cross"), so there is a fresh build to
+# test in the morning. That run builds only; it never creates or touches a release.
 on:
+  schedule:
+    - cron: "0 23 * * *"
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -38,7 +44,7 @@ jobs:
     steps:
       - id: m
         env:
-          ONLY: ${{ inputs.platforms || 'all' }}
+          ONLY: ${{ inputs.platforms || (github.event_name == 'schedule' && 'macos-cross') || 'all' }}
         run: |
           all='[{"os":"macos-14","name":"macOS (Apple silicon)","key":"macos"},{"os":"macos-15-intel","name":"macOS (Intel)","key":"macos-intel"},{"os":"macos-15-intel","name":"macOS (Apple silicon)","key":"macos-cross","target":"aarch64-apple-darwin"},{"os":"windows-latest","name":"Windows","key":"windows"},{"os":"ubuntu-24.04","name":"Linux","key":"linux"}]'
           if [ "$ONLY" = all ]; then
@@ -194,8 +200,8 @@ jobs:
           if missing:
               sys.exit('Expected installers are missing or too small: ' + ', '.join(missing))
           "
-      - name: Keep the installers (manual runs)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Keep the installers (manual and nightly runs)
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
         uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.key }}

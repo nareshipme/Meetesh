@@ -155,3 +155,7 @@ The speech is synthetic, so it checks the audio handling and says nothing about 
 MEETESH_TEST_MODEL=/path/to/ggml-base.en.bin MEETESH_TEST_ASSIST_MODEL=/path/to/gemma-4-E2B-it-Q4_K_M.gguf \
   cargo test -p meetesh-core --features "whisper llm" --test hint_vs_live -- --nocapture
 ```
+
+## Test build of the newest main (Apple silicon), every morning
+
+The Release workflow also runs every night (23:00 UTC) and builds the Apple silicon installer from the newest `main`. Open the newest run of **Actions > Release**, scroll to **Artifacts** and download `installers-macos-cross`. It is not code-signed, so macOS asks you to confirm on first open (see docs/INSTALL.md). Nothing is released or published by that run. To build another branch by hand: Actions > Release > Run workflow, pick the branch, platforms `macos-cross`.
