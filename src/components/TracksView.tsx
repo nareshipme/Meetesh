@@ -1,3 +1,4 @@
+import { ME, mineFirst } from "../lib/mine";
 import { useEffect, useState } from "react";
 import type { Notify } from "../hooks/useToasts";
 import { useTracks } from "../hooks/useTracks";
@@ -158,7 +159,7 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
               <h4>Open actions</h4>
               {d.actions.length === 0 && <p className="muted small">No action items filed here.</p>}
               <ul className="track-actions">
-                {d.actions.map((a) => (
+                {mineFirst(d.actions).map((a) => (
                   <li key={a.id} className={a.done ? "done" : ""}>
                     <label className="check">
                       <input type="checkbox" checked={a.done} onChange={(e) => t.setActionDone(a.id, e.target.checked)} />
@@ -166,9 +167,9 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
                     </label>
                     {(a.owner || a.asker || a.due_at) && (
                       <span className="muted small">
-                        {a.owner && `For ${a.owner}`}
+                        {a.owner === ME ? <strong>For you</strong> : a.owner && `For ${a.owner}`}
                         {a.owner && a.asker && " · "}
-                        {a.asker && `Asked by ${a.asker}`}
+                        {a.asker === ME ? "Asked by you" : a.asker && `Asked by ${a.asker}`}
                         {(a.owner || a.asker) && a.due_at ? " · " : ""}
                         {a.due_at ? `Due ${new Date(a.due_at * 1000).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}` : ""}
                       </span>

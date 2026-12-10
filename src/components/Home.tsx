@@ -2,6 +2,7 @@ import { Meeting, Track } from "../api";
 import type { Notify } from "../hooks/useToasts";
 import { useHome } from "../hooks/useHome";
 import { fmtDuration, fmtWhen } from "../lib/format";
+import { isMine, isWaitingOn } from "../lib/mine";
 
 interface Props {
   meetings: Meeting[];
@@ -20,6 +21,20 @@ export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, o
   const last = finished[0];
   const total = groups.reduce((n, g) => n + g.actions.length, 0);
   const titleOf = (id: number) => meetings.find((m) => m.id === id)?.title ?? "";
+  // Yours first: what you took on, then what you asked others for; the rest keep their track grouping.
+  const flat = groups.flatMap((g) => g.actions.map((a) => ({ a, track: g.track })));
+  const mine = flat.filter((x) => isMine(x.a));
+  const waiting = flat.filter((x) => isWaitingOn(x.a));
+  const restGroups = groups
+    .map((g) => ({ ...g, actions: g.actions.filter((a) => !isMine(a) && !isWaitingOn(a)) }))
+    .filter((g) => g.actions.length > 0);
+  const actionRow = (a: (typeof flat)[number]["a"]) => (
+    <label key={a.id} className="home-action">
+      <input type="checkbox" checked={false} aria-label={`Done: ${a.text}`} onChange={() => setDone(a.id, true).catch(() => notify("error", "Could not update the action"))} />
+      <span className="home-action-text">{a.text}</span>
+      {a.closed_hint ? <span className="chip chip-warm">Looks done: {a.closed_hint}</span> : <span className="muted">{titleOf(a.meeting_id)}</span>}
+    </label>
+  );
 
   return (
     <div className="home">
@@ -66,26 +81,41 @@ export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, o
               Open actions <span className="muted">{total === 0 ? "none" : `${total} across ${groups.length} track${groups.length === 1 ? "" : "s"}`}</span>
             </h3>
             {groups.length === 0 ? (
-              <p className="muted">Nothing open. Action items from your meetings collect here, grouped by the track of work they belong to.</p>
+              <p className="muted">Nothing open. Action items from your meetings collect here: yours first, then what you are waiting on, then the rest by track of work. Items with no owner found in the words are under the track.</p>
             ) : (
               <div className="home-card">
-                {groups.map((g) => (
+                {mine.length > 0 && (
+                  <div className="home-group home-mine">
+                    <span className="home-group-name static">Yours <span className="muted">{mine.length}</span></span>
+                    {mine.map(({ a, track }) => (
+                      <div key={a.id} className="home-mine-row">
+                        {actionRow(a)}
+                        <button className="link-btn small" onClick={() => onOpenTrack(track.id)}>
+                          {track.name}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {waiting.length > 0 && (
+                  <div className="home-group">
+                    <span className="home-group-name static">Waiting on others <span className="muted">{waiting.length}</span></span>
+                    {waiting.map(({ a, track }) => (
+                      <div key={a.id} className="home-mine-row">
+                        {actionRow(a)}
+                        <span className="muted small">
+                          {a.owner} · {track.name}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {restGroups.map((g) => (
                   <div key={g.track.id} className="home-group">
                     <button className="home-group-name" onClick={() => onOpenTrack(g.track.id)}>
                       {g.track.name}
                     </button>
-                    {g.actions.map((a) => (
-                      <label key={a.id} className="home-action">
-                        <input
-                          type="checkbox"
-                          checked={false}
-                          aria-label={`Done: ${a.text}`}
-                          onChange={() => setDone(a.id, true).catch(() => notify("error", "Could not update the action"))}
-                        />
-                        <span className="home-action-text">{a.text}</span>
-                        {a.closed_hint ? <span className="chip chip-warm">Looks done: {a.closed_hint}</span> : <span className="muted">{titleOf(a.meeting_id)}</span>}
-                      </label>
-                    ))}
+                    {g.actions.map(actionRow)}
                   </div>
                 ))}
               </div>

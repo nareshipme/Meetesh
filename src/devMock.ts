@@ -388,8 +388,8 @@ export function installMock(variant: string) {
   ];
   let tActions: any[] = [
     { id: 1, track_id: 1, meeting_id: 1, text: "Priya to review Acme's redline", done: false, closed_hint: "Legal check-in: \"liability cap is agreed\"", created_at: 0, owner: "Priya", asker: "Meera", due_at: 1798070400 },
-    { id: 2, track_id: 1, meeting_id: 3, text: "Send Acme the updated signature date", done: false, closed_hint: "", created_at: 0, owner: "", asker: "", due_at: null },
-    { id: 3, track_id: 2, meeting_id: 1, text: "Lock pricing page copy", done: false, closed_hint: "", created_at: 0, owner: "", asker: "", due_at: null },
+    { id: 2, track_id: 1, meeting_id: 3, text: "Send Acme the updated signature date", done: false, closed_hint: "", created_at: 0, owner: "You", asker: "Meera", due_at: null },
+    { id: 3, track_id: 2, meeting_id: 1, text: "Lock pricing page copy", done: false, closed_hint: "", created_at: 0, owner: "Dan", asker: "You", due_at: null },
   ];
   let tUndo: string[] = [];
   const tSnap = () => tUndo.push(JSON.stringify([tTracks, tSegs, tActions]));

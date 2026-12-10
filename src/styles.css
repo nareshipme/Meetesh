@@ -495,3 +495,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .ah-item { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--line); }
 .ah-hint { border-color: var(--accent); background: var(--accent-soft); }
 .ah-text { margin: 0; line-height: 1.45; overflow-wrap: break-word; }
+.home-group-name.static { cursor: default; }
+.home-mine-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 18px; }
+.home-mine-row .home-action { flex: 1 1 0; min-width: 0; }
+.home-mine-row > .muted, .home-mine-row > .link-btn { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -371,3 +371,8 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. Open the finished meeting: an **Assist** tab with a count appears. It lists the hints and the discussion changes in order, with times; hints offered by the app say "after a question" or "during a pause".
 3. Open a meeting recorded before this version: no Assist tab. Delete a meeting: its history goes with it.
 4. Hints switched off in Settings > Features: nothing new is saved.
+
+## 6o. Your part first
+1. With tracks on and a few open actions (some said as "I will ..." on the microphone, one where you asked someone), open Home.
+2. Open actions shows **Yours** first, then **Waiting on others** (with who owns it), then the remaining tracks. Ticking an item still marks it done.
+3. Open a track: your actions come first and read "For you"; ones you asked for read "Asked by you".
