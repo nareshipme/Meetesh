@@ -18,7 +18,10 @@ fn ten_seconds_of_stereo_48k_is_recorded_and_recoverable() {
         Box::new(WavSink::new(&meeting.audio_dir).unwrap()),
         Box::new(LevelSink::new(move |v| l.lock().unwrap().push(v))),
     ];
-    let session = RecordingSession::start(sinks, 256);
+    // The queue holds every chunk of the run (1000 below), so how fast the machine writes cannot make this test
+    // drop audio: a real sound card delivers one chunk every 10 ms, this loop does not wait that long. Dropping
+    // when the writer falls behind is tested on its own (pipeline.rs).
+    let session = RecordingSession::start(sinks, 1024);
     let mut pusher = session.pusher(48_000, 2);
 
     // 10 s of a 440 Hz tone delivered like a sound card does: 10 ms callbacks, interleaved stereo.
