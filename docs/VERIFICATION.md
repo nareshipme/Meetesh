@@ -86,3 +86,4 @@ Newest first. One line per report: date, who, what, result.
 - MCP track tools (`list_tracks`, `get_track`, `open_actions`, track-limited search): unit-tested against a real database file (7 MCP tests). Used from a real AI app with real tracks: **not yet tried**.
 
 - Audio import, step 1 (decoder in the core): unit-tested with generated WAV files (44.1 kHz stereo, 48 kHz, 8 kHz, 24-bit), an empty file, a text file, a cut-off file, cancel and progress. **MP3, M4A/AAC, FLAC and Ogg decoding has not been tried with real files**: no encoder was available to make test files.
+- Voice (Chatterbox, CPU, one machine, 3 sentences): real-time factor 4.0-6.9, peak 6.9 GB. Speech quality not listened to; cloning and GPU not tried. Numbers in docs/bench/voice/README.md.

@@ -5,6 +5,7 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Voice agent spike: Chatterbox measured on CPU.** Not usable live on a CPU (4 to 7 times slower than real time, about 6.9 GB of memory). Notes in docs/bench/voice/README.md. No product code.
 - **Home shows where things stand.** Tracks you marked Now, Next or Later appear on Home in three lanes, each with its blocker, next step and what changed at the last meeting; click one to open it. Open actions are listed Now first. Nothing is added to the lanes by the app: only tracks you marked appear.
 
 - **A finished meeting shows the tracks it touched.** Above the notes, with the stretch of the meeting (such as 0:00–10:00), the track's first status line, a link to the track's page and "Not this track" (undo it from the Tracks page). Hidden when Tracks is off or the meeting touched none.
