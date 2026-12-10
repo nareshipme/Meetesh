@@ -127,6 +127,9 @@ impl LivePoints {
             match outcome {
                 Ok(p) => {
                     log::info!("live points for meeting {meeting_id}: {} points in {} ms", p.points.len(), began.elapsed().as_millis());
+                    if let Err(e) = st.db.lock().unwrap().add_points_entry(meeting_id, &p.now, &p.points) {
+                        log::warn!("could not keep the live points with the meeting: {e}");
+                    }
                     current = p;
                 }
                 Err(Error::Cancelled) => {}

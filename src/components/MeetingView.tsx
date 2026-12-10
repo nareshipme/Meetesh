@@ -10,6 +10,7 @@ import { useTranscript } from "../hooks/useTranscript";
 import { errorText, fmtDuration, fmtWhen } from "../lib/format";
 import SpeakerHints from "./SpeakerHints";
 import { hasSpeakers, isTwoSided, who } from "../lib/speakers";
+import AssistHistory, { useAssistLog } from "./AssistHistory";
 import AgendaField from "./AgendaField";
 import LiveAssist from "./LiveAssist";
 import Menu, { type MenuItem } from "./Menu";
@@ -42,7 +43,7 @@ interface Props {
   onOpenTrack: (id: number) => void;
 }
 
-type TabId = "notes" | "transcript" | "goals";
+type TabId = "notes" | "transcript" | "assist" | "goals";
 
 export default function MeetingView(props: Props) {
   const { meeting, recording, notify, onChange, onBack, onDeleted } = props;
@@ -261,6 +262,7 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
   const { isActive } = useFeatures(); // a hook: it must run before any early return below
   const [tab, setTab] = useState<TabId>(meeting.summary ? "notes" : "transcript");
   const [writing, setWriting] = useState(false); // notes are being written
+  const assistLog = useAssistLog(meeting.id, meeting.status);
   const picked = useRef(false); // the user chose a tab themselves: stop switching for them
   useEffect(() => {
     picked.current = false;
@@ -308,6 +310,7 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
         tabs={[
           { id: "notes", label: "Notes", badge: writing ? <span className="tab-dot busy" aria-label="being written" /> : undefined },
           { id: "transcript", label: "Transcript", badge: transcript.segments.length ? <span className="tab-count">{transcript.segments.length}</span> : undefined },
+          ...(assistLog.length > 0 ? [{ id: "assist", label: "Assist", badge: <span className="tab-count">{assistLog.length}</span> }] : []),
           { id: "goals", label: "Goals", badge: meeting.agenda ? <span className="tab-dot" aria-label="has text" /> : undefined },
         ]}
       />
@@ -374,6 +377,7 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
             {meeting.transcript_model && transcript.segments.length > 0 && <small className="muted model-note">Model: {meeting.transcript_model}</small>}
           </>
         )}
+        {tab === "assist" && <AssistHistory entries={assistLog} />}
         {tab === "goals" && <AgendaField plain meeting={meeting} notify={notify} onChange={onChange} />}
       </div>
     </div>

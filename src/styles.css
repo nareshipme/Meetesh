@@ -490,3 +490,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 @keyframes rec-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .live-bar .rec-dot { animation: none; } }
 
+
+.assist-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.ah-item { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--line); }
+.ah-hint { border-color: var(--accent); background: var(--accent-soft); }
+.ah-text { margin: 0; line-height: 1.45; overflow-wrap: break-word; }

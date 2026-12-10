@@ -360,6 +360,18 @@ export interface Track {
   /** Done / In progress / Blocked on / Next step / Changed, one per line. */
   status: string;
 }
+/** One thing live assist said during a meeting: a hint, or a change in the "now discussing" list. */
+export interface AssistEntry {
+  id: number;
+  meeting_id: number;
+  kind: "hint" | "points";
+  /** Hints: why it was offered ("question", "pause"); empty when the person asked. */
+  trigger: string;
+  text: string;
+  /** Hints: earlier meetings it drew on. Points: the list so far. */
+  items: string[];
+  created_at: number;
+}
 export interface TrackSegment {
   id: number;
   track_id: number | null;
@@ -395,6 +407,7 @@ export interface TrackDetail {
 export const api = {
   tracksList: () => invoke<Track[]>("tracks_list"),
   trackDetail: (id: number) => invoke<TrackDetail>("track_detail", { id }),
+  meetingAssistLog: (meetingId: number) => invoke<AssistEntry[]>("meeting_assist_log", { meetingId }),
   meetingTracks: (meetingId: number) => invoke<TrackSegment[]>("meeting_tracks", { meetingId }),
   trackRename: (id: number, name: string) => invoke<void>("track_rename", { id, name }),
   trackSetPriority: (id: number, priority: Track["priority"]) => invoke<void>("track_set_priority", { id, priority }),
