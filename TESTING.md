@@ -361,3 +361,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 ## 6k. Track count measurement
 - [ ] Copy your `meetesh.db`, run `cargo run -p meetesh-core --example track_stats -- "<copy>" --sample 20`. It prints tracks per meeting, the single-meeting share and 20 stretches to mark by hand. Check the database copy is unchanged afterwards (same size and modification time).
 
+## 6m. Scrolling and tabs
+- [ ] Make the window short (about 600 px high). Home, the Tracks page, a finished meeting's Notes, Transcript and Goals, and the Settings dialog all scroll to their very last line, and nothing is cut off below.
+- [ ] Open a finished meeting and click Notes, Transcript, Goals, Notes: the content area keeps the same size and position; "Tracks this touched" appears on Notes only.
+
