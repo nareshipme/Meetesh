@@ -5,6 +5,11 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Home shows where things stand.** Tracks you marked Now, Next or Later appear on Home in three lanes, each with its blocker, next step and what changed at the last meeting; click one to open it. Open actions are listed Now first. Nothing is added to the lanes by the app: only tracks you marked appear.
+
+- **A finished meeting shows the tracks it touched.** Above the notes, with the stretch of the meeting (such as 0:00–10:00), the track's first status line, a link to the track's page and "Not this track" (undo it from the Tracks page). Hidden when Tracks is off or the meeting touched none.
+
+- **Home page.** When nothing is open, the main area now shows Home: where you left off (the latest meeting, with a button to open it), your open actions grouped by track with tick boxes (and the "looks done" hint when a later meeting seems to close one), and recent meetings with the tracks each touched. The actions and chips need Settings > Features > Tracks; without it Home shows the resume card and recent meetings only. "Continue recording" from Home and the Now/Next/Later status lines come later.
 - **Import an audio file.** Sidebar > "or import an audio file" (or drop a file on the window) turns a voice memo or call recording (WAV, MP3, M4A/AAC, FLAC, Ogg, up to 8 hours) into a meeting and transcribes it with the usual speech model. The file is read on this computer and never uploaded; a file that is not audio gives a plain error and leaves nothing behind. Tried only against the mock UI so far, see TESTING.md.
 - **Hints know your tracks.** When the live conversation is clearly about a track of work (its name, summary, status, open actions or recent excerpts share at least two distinctive words with what was just said), the hint is also given that track's status lines, open actions and latest excerpts, and the source chips name the meetings they came from. If two tracks fit about equally, or only one word matches, nothing from tracks is used. Follows Settings > Features > Tracks and "Hints remember earlier meetings". Measured only on a small synthetic set (9 of 9 right, 0 wrong, 4 of 4 correctly silent; written by the same author as the rules, so optimistic); not tried with a real model yet.
 
