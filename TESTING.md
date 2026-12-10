@@ -355,3 +355,9 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] **Audio import** (sidebar > or import an audio file, and drag-and-drop of a file onto the window; the path box is used because the app has no file picker yet). Import a short voice memo from a phone (m4a), an mp3, a flac and an ogg file: each becomes a meeting with a sensible duration and a transcript. A text file renamed to .mp3 says it is not audio.
 - [ ] **Hints use tracks** (needs a downloaded hint model and a few meetings with tracks). In a new recording, talk about a topic that has a track: the hint should use the track's status and open actions and the chip should name an earlier meeting. Talk about something unrelated: no track details. Note any wrong-track hint.
 - [ ] **Audio import decoder** (only when the import menu item exists). Import a short voice memo from a phone (m4a), an mp3, a flac and an ogg file: each becomes a meeting with a sensible duration and a transcript. A text file renamed to .mp3 says it is not audio.
+
+## 6l. Recording bar
+- [ ] Start a recording. The top of the live view shows a red bar with a pulsing dot, "Recording", the timer, the level meter and **Stop**, with the consent line under it. Stop ends the recording as before; with "reduce motion" on, the dot does not pulse.
+## 6k. Track count measurement
+- [ ] Copy your `meetesh.db`, run `cargo run -p meetesh-core --example track_stats -- "<copy>" --sample 20`. It prints tracks per meeting, the single-meeting share and 20 stretches to mark by hand. Check the database copy is unchanged afterwards (same size and modification time).
+

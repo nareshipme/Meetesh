@@ -142,15 +142,18 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
 
   if (recording) {
     return (
-      <div className="recorder recording">
-        <button className="btn btn-danger" onClick={stop} disabled={busy}>
-          ■ Stop
-        </button>
+      <div className="recorder recording live-bar" role="group" aria-label="Recording">
+        <span className="rec-dot" aria-hidden />
+        <span className="rec-label">Recording</span>
         <span className="timer" aria-label="Elapsed time">
           {fmtDuration(elapsed)}
         </span>
         <LevelMeter level={level} />
         {meeting.has_system_audio && <span className="chip chip-busy" title="The sound this computer plays is recorded as “Others”">+ Others</span>}
+        <button className="btn btn-danger live-stop" onClick={stop} disabled={busy}>
+          ■ Stop
+        </button>
+        <p className="live-consent">Everyone who can be heard has been told. Press Stop to end the recording.</p>
       </div>
     );
   }

@@ -69,3 +69,28 @@ What to do next with real data: record 5 real meetings, list the action items th
 ## Hints from tracks (synthetic)
 
 `cargo test -p meetesh-core --lib bench_on_synthetic_live_talk -- --nocapture` runs 13 live-talk snippets against three tracks (Acme renewal, Spring launch, Hiring). Result: 9 of 9 right, 0 wrong track, 4 of 4 correctly silent (small talk, an unknown topic, and one sentence that mixes three tracks). Same caveat as above: the matching rules and the cases come from one author, so this shows the rules behave as designed, not how they do on real conversation. Words only, no meaning: a paraphrase that shares no distinctive word with the track finds nothing. Embeddings are added only if real use shows this missing too often.
+
+## Is it too many tracks? (measure on your own meetings)
+
+A 30 minute meeting was seen to make 5-6 tracks, many of them single-meeting and named from filler words. Before
+changing how stretches are filed, measure on real meetings. The script opens your database **read-only** and
+never writes:
+
+```bash
+cargo run -p meetesh-core --example track_stats -- "<path to meetesh.db>" --sample 20
+```
+
+| Measure | What it prints | Target |
+| --- | --- | --- |
+| Tracks per meeting | median tracks touched per meeting, and per 30 minutes | median 1-2 for a 30 minute meeting |
+| Single-meeting tracks | share of tracks that only one meeting touches | under about 30% |
+| Filing quality | 20 spread-out stretches with their track name; you mark each yes or no by hand | 80% or more yes |
+
+Only the first two measures are plain numbers that are safe to share. The `--sample` list prints a little meeting
+text to your own terminal and nowhere else; leave it off to print numbers only. Record the numbers here, with the
+date and how many meetings, before and after any change to how stretches are filed, so a change is judged on
+measurements and not on how it feels.
+
+Baseline on real meetings: **not measured yet** (the author has no real meetings in the cloud container). The
+script itself was run on a small made-up database (2 meetings, 2 tracks) and printed the numbers as expected.
+
