@@ -100,6 +100,7 @@ pub fn run() {
             transcription::active_transcription,
             assist::request_hint,
             assist::cancel_hint,
+            assist::meeting_assist_log,
             assist::assist_ready,
             assist::active_hint,
             assist::get_live_points,

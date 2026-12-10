@@ -365,3 +365,9 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] Make the window short (about 600 px high). Home, the Tracks page, a finished meeting's Notes, Transcript and Goals, and the Settings dialog all scroll to their very last line, and nothing is cut off below.
 - [ ] Open a finished meeting and click Notes, Transcript, Goals, Notes: the content area keeps the same size and position; "Tracks this touched" appears on Notes only.
 
+
+## 6n. Assist history
+1. Record a meeting with a live assist model, ask for a hint (✦ Hint) and let the "Now discussing" list update at least once. Stop.
+2. Open the finished meeting: an **Assist** tab with a count appears. It lists the hints and the discussion changes in order, with times; hints offered by the app say "after a question" or "during a pause".
+3. Open a meeting recorded before this version: no Assist tab. Delete a meeting: its history goes with it.
+4. Hints switched off in Settings > Features: nothing new is saved.

@@ -184,6 +184,18 @@ pub(crate) const MIGRATIONS: &[&str] = &[
      ALTER TABLE track_actions ADD COLUMN due_at INTEGER;
      ALTER TABLE tracks ADD COLUMN priority TEXT NOT NULL DEFAULT 'none';
      ALTER TABLE tracks ADD COLUMN status   TEXT NOT NULL DEFAULT '';",
+    // 17: what live assist said during a meeting (hints, and changes in the "now discussing" list), kept so it can be
+    //     read again afterwards.
+    "CREATE TABLE assist_log (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+        kind       TEXT    NOT NULL,
+        trigger    TEXT    NOT NULL DEFAULT '',
+        text       TEXT    NOT NULL,
+        items      TEXT    NOT NULL DEFAULT '[]',
+        created_at INTEGER NOT NULL
+     );
+     CREATE INDEX assist_log_meeting ON assist_log(meeting_id);",
 ];
 
 /// Values of `Meeting::title_source`.
@@ -244,6 +256,8 @@ mod people;
 pub use people::{PersonInfo, Suggestion, MAX_SAMPLES_PER_PERSON};
 mod search;
 mod tracks;
+mod assist_log;
+pub use assist_log::{AssistEntry, kind as assist_kind};
 pub use tracks::{seg_state, Track, TrackAction, TrackDetail, TrackSegment};
 pub use search::{Match, MatchKind, SearchResult, HIT_END, HIT_START};
 

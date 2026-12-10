@@ -168,9 +168,22 @@ pub fn start_hint(app: &AppHandle, meeting_id: i64, trigger: Option<Trigger>) ->
                 HintDoneEvent { sources: vec![], trigger, meeting_id, hint_id, text: None, cancelled: false, error: Some(e.to_string()), first_token_ms: 0, total_ms: 0, tokens: 0, on_gpu: false, cpu_fallback: false }
             }
         };
+        // Keep what was said, so it can be read again after the meeting (best effort: a write problem must not lose the hint on screen).
+        if let (Some(text), None, false) = (&done.text, &done.error, done.cancelled) {
+            let sources: Vec<String> = done.sources.iter().map(|s| format!("{} · {}", s.title, s.day)).collect();
+            if let Err(e) = st.db.lock().unwrap().add_hint_entry(meeting_id, done.trigger, text, &sources) {
+                log::warn!("could not keep the hint with the meeting: {e}");
+            }
+        }
         let _ = app.emit(HINT_DONE, done);
     });
     Ok(hint_id)
+}
+
+/// What live assist said during a meeting (hints and the "now discussing" list), oldest first.
+#[tauri::command]
+pub fn meeting_assist_log(state: State<AppState>, meeting_id: i64) -> Result<Vec<meetesh_core::db::AssistEntry>> {
+    state.db.lock().unwrap().assist_log(meeting_id)
 }
 
 #[tauri::command]

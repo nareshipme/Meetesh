@@ -447,6 +447,15 @@ export function installMock(variant: string) {
         case "track_detail":
           if (!tTracks.some((t) => t.id === a.id)) throw "That track no longer exists.";
           return { track: { ...tTracks.find((t) => t.id === a.id) }, segments: tSegs.filter((x) => x.track_id === a.id).map((x) => ({ ...x })), actions: tActions.filter((x) => x.track_id === a.id).map((x) => ({ ...x })) };
+        case "meeting_assist_log": {
+          const t0 = Math.floor(Date.now() / 1000) - 3600;
+          return [
+            { id: 1, meeting_id: a.meetingId, kind: "points", trigger: "", text: "Renewal terms for the Acme contract", items: ["Price is the open question"], created_at: t0 },
+            { id: 2, meeting_id: a.meetingId, kind: "hint", trigger: "question", text: "Ask whether the discount applies to the second year as well.", items: ["Acme kickoff · Mon 16 Nov"], created_at: t0 + 240 },
+            { id: 3, meeting_id: a.meetingId, kind: "points", trigger: "", text: "Who signs, and by when", items: ["Price is the open question", "Legal wants the draft by Friday"], created_at: t0 + 600 },
+            { id: 4, meeting_id: a.meetingId, kind: "hint", trigger: "", text: "Summarise the three open points before the call ends.", items: [], created_at: t0 + 900 },
+          ];
+        }
         case "meeting_tracks":
           return tSegs.filter((x) => x.meeting_id === a.meetingId && x.track_id).map((x) => ({ ...x }));
         case "track_rename":
