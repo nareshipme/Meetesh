@@ -38,10 +38,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let load = t.elapsed().as_secs_f64();
     let t = Instant::now();
     // "stream": feed the audio in 10 s pieces, the way a long meeting would be processed with bounded memory.
+    // After each piece: how much audio was fed, how long it took in all, and how far the labels reach. The gap between
+    // the audio fed and the end of the newest label is how long a person waits for a speaker label (the label lag).
+    let mut trace: Vec<String> = vec![];
+    let piece_s: usize = std::env::var("PIECE_S").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
     let segs = if args.get(4).map(String::as_str) == Some("stream") {
         let mut all = vec![];
-        for piece in audio.chunks(16_000 * 10) {
+        let mut fed = 0usize;
+        for piece in audio.chunks(16_000 * piece_s) {
             all.extend(d.feed(piece)?);
+            fed += piece.len();
+            let reach = all.iter().map(|s: &parakeet_rs::sortformer::SpeakerSegment| s.end).max().unwrap_or(0);
+            trace.push(format!("{{\"fed_s\":{:.1},\"wall_s\":{:.2},\"labelled_to_s\":{:.1}}}", fed as f64 / 16_000.0, t.elapsed().as_secs_f64(), reach as f64 / 16_000.0));
         }
         all.extend(d.flush()?);
         all
@@ -54,9 +62,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|s| format!("{{\"speaker\":{},\"start\":{:.3},\"end\":{:.3}}}", s.speaker_id, s.start as f64 / 16_000.0, s.end as f64 / 16_000.0))
         .collect();
     println!(
-        "{{\"audio_s\":{secs:.1},\"load_s\":{load:.2},\"run_s\":{run:.2},\"realtime_x\":{:.1},\"peak_rss_mb\":{:.0},\"segments\":[{}]}}",
+        "{{\"audio_s\":{secs:.1},\"load_s\":{load:.2},\"run_s\":{run:.2},\"realtime_x\":{:.1},\"peak_rss_mb\":{:.0},\"trace\":[{}],\"segments\":[{}]}}",
         secs / run,
         peak_rss_mb(),
+        trace.join(","),
         list.join(",")
     );
     Ok(())
