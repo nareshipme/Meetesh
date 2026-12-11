@@ -95,3 +95,39 @@ Decision for the next step: do not build voice output into Meetesh on CPU. If th
 permissively licensed model (for example a Kokoro-class model, which does not clone voices) to see whether speech
 at real-time speed on a laptop CPU exists at all, and keep cloning for a GPU-only option the user turns on.
 
+## Night 4: Kokoro-82M measured on CPU (fast enough, but it cannot clone a voice)
+
+Licence: the model card on Hugging Face (`hexgrad/Kokoro-82M`) declares **Apache-2.0** (the repository has no separate
+LICENSE file; the card's front matter is the statement, and its base, StyleTTS2, is MIT). Read that again before any
+product use. The ONNX build and the voice file come from the `kokoro-onnx` project (model-files-v1.0 release).
+
+Setup: the same cloud container (4 CPU threads, Intel Xeon @ 2.10 GHz), `onnxruntime` on CPU, the voice `af_heart`
+(a built-in voice, no real person's), the same three sentences as the Chatterbox run, each spoken twice
+(`measure_kokoro.py`).
+
+| Build | File size | Load | Peak memory | Real-time factor |
+| --- | --- | --- | --- | --- |
+| int8 | 92 MB | 0.5 s | 0.43 GB | 0.26 to 0.31 |
+| fp32 | 326 MB | 0.8 s | 0.69 GB | 0.24 to 0.25 |
+
+A real-time factor of 0.25 means 4 seconds of speech take about 1 second to make. The first sentence is not slower
+than the others (no big warm-up). Compare Chatterbox on the same machine: 4.0 to 6.9 and 6.9 GB. The int8 build is
+not faster than fp32 here (this CPU has no fast 8-bit path), so the smaller file is the only reason to choose it.
+
+What this does and does not tell us:
+- **Does:** a spoken answer of a sentence or two can be ready in about a second on a laptop-class CPU, with under 1 GB
+  of memory. That is inside what a "speak a short suggestion aloud" feature needs (well under 1, first sound in about
+  a second if the text is split into sentences and spoken as each is ready). The output is not silence or noise: it
+  has the expected length and level (checked by script).
+- **Does not:** nobody has **listened** to the output, so quality is unjudged. It makes sentences at a time, so
+  streaming and sentence splitting would have to be built. Only English was measured; this is one machine and three
+  sentences.
+- **Big limit:** Kokoro speaks in a fixed set of built-in voices. It **cannot speak in the user's own voice**, which
+  was the point of the agent idea. Cloning needs a model like Chatterbox (GPU) or a different small cloning model; I
+  did not find one that is both permissively licensed and fast on CPU.
+
+Decision for the next step: if a spoken assistant is wanted at all, Kokoro is the CPU option (own-voice cloning is not
+available on CPU today). Next measurement worth doing, by a person: listen to `out_0.wav` to `out_2.wav` (made by
+running the script) and say whether it is good enough; and measure sentence-by-sentence streaming latency if so.
+No product code was written.
+
