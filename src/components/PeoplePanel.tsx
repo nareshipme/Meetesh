@@ -63,7 +63,7 @@ export default function PeoplePanel() {
           </div>
           {!st.model_installed && (
             <p className="warn small" role="note">
-              The voice fingerprint model is not downloaded yet (25 MB): get it under Models. Until then nothing is remembered.
+              The voice fingerprint model is not downloaded yet (25 MB): download it in Settings → Models, under Voice fingerprints. Until then nothing is remembered.
             </p>
           )}
           {st.people.length === 0 ? (
