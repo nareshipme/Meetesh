@@ -22,6 +22,8 @@ const label = (m: ModelInfo) => `${m.name} · ${size(m.size_bytes)}${m.installed
 export default function ModelSettings({ ms }: { ms: ModelsState }) {
   // One model, not a choice: it tells the speakers of a finished meeting apart. Not offered where it cannot run.
   const speakers = ms.models.find((m) => m.role === "diarize");
+  // Also one model: the voice fingerprints that "remember this voice" (People) needs.
+  const voiceprint = ms.models.find((m) => m.role === "voiceprint");
   return (
     <div className="slots">
       {SLOTS.map(({ slot, title, help }) => {
@@ -64,6 +66,16 @@ export default function ModelSettings({ ms }: { ms: ModelsState }) {
           <p className="muted small">Tells the speakers of a finished meeting apart (Speaker 1, Speaker 2). Optional; without it the transcript says You and Others.</p>
           <ModelRow m={speakers} ms={ms} />
           {speakers.description && <p className="muted small">{speakers.description}</p>}
+        </section>
+      )}
+      {voiceprint && (
+        <section className="slot" aria-label="Voice fingerprints">
+          <div className="slot-head">
+            <h3>Voice fingerprints</h3>
+          </div>
+          <p className="muted small">Needed to remember a voice you name and suggest the name next time (People, in Settings). Optional; without it you name speakers one meeting at a time.</p>
+          <ModelRow m={voiceprint} ms={ms} />
+          {voiceprint.description && <p className="muted small">{voiceprint.description}</p>}
         </section>
       )}
     </div>

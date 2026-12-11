@@ -381,3 +381,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. Finish a meeting with several voices and let the notes be written (they say Speaker 1, Speaker 2).
 2. In the Transcript tab, name Speaker 2 (for example Priya). Open the Notes tab: a bar says the notes still say Speaker 2, with **Write again**.
 3. Press it: the notes are written again with the name, and the bar goes away. Without pressing, nothing in the notes changes.
+
+## 6q. Voice fingerprint model download
+1. Settings > Models: a **Voice fingerprints** section with a Download button and the size (about 25 MB).
+2. Settings > People, with remembering voices on and the model not downloaded: the note says to download it in Settings > Models under Voice fingerprints. After the download the note goes away.
