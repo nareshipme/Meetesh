@@ -57,7 +57,7 @@ Measured with `cargo test -p meetesh-core --lib commitments_bench -- --nocapture
 
 | | result |
 |---|---|
-| owners found | 12 of 12 that the words name |
+| owners found | 14 of 14 that the words name |
 | wrong or invented owners | 0 |
 | due dates right | 17 of 17 that the words give |
 | invented due dates | 0 |
@@ -94,3 +94,4 @@ measurements and not on how it feels.
 Baseline on real meetings: **not measured yet** (the author has no real meetings in the cloud container). The
 script itself was run on a small made-up database (2 meetings, 2 tracks) and printed the numbers as expected.
 
+**Owners from requests (added later):** an action with no owner of its own now takes one from the request in the meeting. "Priya, can you get the redline reviewed" makes the action Priya's; the same request from the other side of the call with nobody named ("Can you send the budget by Monday") makes it **yours**; a request you made, one put to everyone ("can we get ...") or to two named people leaves it empty. First-person forms ("I'm going to", "Let me", "Me to", "You to") count as yours. Covered by one unit test with scripted lines, not by real meetings; the rule "never name the wrong person" is the thing to watch there, so expect it to miss more than it gets wrong.

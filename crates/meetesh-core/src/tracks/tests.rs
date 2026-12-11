@@ -498,6 +498,32 @@ mod commitments_tests {
         assert_eq!((d.asker.as_str(), d.owner.as_str(), d.due_at), ("", "", None), "nothing is guessed");
     }
 
+    #[test]
+    fn a_request_put_to_you_makes_the_action_yours_and_a_named_one_is_theirs() {
+        let t = vec![
+            seg(0, "Can you send the revised budget to finance by Monday", Some("Dan"), Source::System),
+            seg(5000, "Priya, can you get the redline reviewed before Friday", Some("Meera"), Source::System),
+            seg(10_000, "could you also book the panel for Thursday", None, Source::Mic),
+            seg(15_000, "Can we get the roadmap deck updated", Some("Dan"), Source::System),
+            seg(20_000, "Dan and Meera, can you check the vendor invoices", Some("Raj"), Source::System),
+        ];
+        let d = details("Send the revised budget to finance", FRI, &t);
+        assert_eq!((d.owner.as_str(), d.asker.as_str()), ("You", "Dan"), "asked of you, by Dan");
+        let d = details("Review the redline", FRI, &t);
+        assert_eq!((d.owner.as_str(), d.asker.as_str()), ("Priya", "Meera"), "the name before the request");
+        let d = details("Book the panel for Thursday", FRI, &t);
+        assert_eq!(d.owner, "", "you asked it of someone else, nobody is named: nothing is guessed");
+        let d = details("Update the roadmap deck", FRI, &t);
+        assert_eq!(d.owner, "", "put to everyone, not to you");
+        let d = details("Check the vendor invoices", FRI, &t);
+        assert_ne!(d.owner, "You", "put to two named people, not to you");
+        // the first-person and second-person forms
+        for text in ["I'm going to send the deck", "Let me check with legal", "Me to follow up with Acme", "You to send the notes", "I can take the intro"] {
+            assert_eq!(owner_of(text), "You", "{text}");
+        }
+        assert_eq!(owner_of("Let it go"), "");
+    }
+
     fn item(text: &str, done: bool, owner: &str, due: Option<i64>, closing: bool) -> Item {
         Item { text: text.into(), done, owner: owner.into(), due_at: due, closed_hint: closing }
     }
@@ -600,6 +626,9 @@ fn commitments_bench() {
         ("Update the roadmap deck in 3 days", "", d(2026, 12, 7)),
         ("Anil: rotate the API keys", "Anil", None),
         ("Collect feedback from the beta users on the 12th", "", d(2026, 12, 12)),
+        ("I'm going to send the deck on Monday", "You", d(2026, 12, 7)),
+        ("Let me check with legal", "You", None),
+        ("Let it go to legal", "", None),
     ];
     let (mut owner_ok, mut owner_has, mut owner_wrong, mut due_ok, mut due_has, mut due_wrong) = (0, 0, 0, 0, 0, 0);
     for (text, owner, due) in &cases {
