@@ -193,7 +193,7 @@ pub fn show_day(at: i64) -> String {
     format!("{} {} {}", name(WEEKDAYS[weekday(day) as usize]), d, name(MONTHS[m as usize - 1]))
 }
 
-const NOT_NAMES: &[&str] = &["i", "we", "you", "he", "she", "they", "it", "the", "a", "an", "this", "that", "team", "everyone", "someone", "nobody", "all", "legal", "finance", "marketing", "sales", "engineering", "owner", "action", "note", "todo", "task", "goal", "next", "update", "follow", "reminder"];
+const NOT_NAMES: &[&str] = &["i", "me", "we", "you", "he", "she", "they", "it", "the", "a", "an", "this", "that", "team", "everyone", "someone", "nobody", "all", "legal", "finance", "marketing", "sales", "engineering", "owner", "action", "note", "todo", "task", "goal", "next", "update", "follow", "reminder"];
 
 fn name_like(w: &str) -> bool {
     let mut cs = w.chars();
@@ -212,7 +212,19 @@ pub fn owner_of(action: &str) -> String {
         if (first.ends_with(':') || verbish) && name_like(f) {
             return f.to_string();
         }
-        if matches!(f.to_lowercase().as_str(), "i" | "i'll") && (f.eq_ignore_ascii_case("i'll") || matches!(second.as_deref(), Some("will") | Some("to") | Some("should") | Some("need") | Some("must") | Some("'ll"))) {
+        if matches!(f.to_lowercase().as_str(), "i" | "i'll") && (f.eq_ignore_ascii_case("i'll") || matches!(second.as_deref(), Some("will") | Some("to") | Some("should") | Some("need") | Some("must") | Some("'ll") | Some("can") | Some("shall"))) {
+            return "You".into();
+        }
+        // "I'm going to ...", "Let me ...", "Me to ...", "You to ...", "You will ..."
+        let third = toks.get(2).map(|s| s.to_lowercase());
+        let lf = f.to_lowercase();
+        if (lf == "i'm" || lf == "im") && second.as_deref() == Some("going") && third.as_deref() == Some("to") {
+            return "You".into();
+        }
+        if lf == "let" && second.as_deref() == Some("me") {
+            return "You".into();
+        }
+        if matches!(lf.as_str(), "me" | "you") && matches!(second.as_deref(), Some("to") | Some("will") | Some("should") | Some("to:")) {
             return "You".into();
         }
     }
@@ -256,9 +268,19 @@ fn keywords(text: &str) -> Vec<String> {
 /// ("Priya, can you get me the redline before Friday?"). Empty when no line clearly asks. A request from the person
 /// who recorded, with no name given, is "You".
 pub fn asker_of(action: &str, owner: &str, transcript: &[TranscriptSegment]) -> String {
+    let Some(s) = ask_line(action, transcript) else { return String::new() };
+    match (&s.speaker_name, s.source) {
+        (Some(n), _) if !n.trim().is_empty() && !n.eq_ignore_ascii_case(owner) => n.trim().to_string(),
+        (None, Source::Mic) => "You".into(),
+        _ => String::new(),
+    }
+}
+
+/// The line of the transcript that sounds like a request and shares the most words with the action.
+fn ask_line<'a>(action: &str, transcript: &'a [TranscriptSegment]) -> Option<&'a TranscriptSegment> {
     let kw = keywords(action);
     if kw.is_empty() {
-        return String::new();
+        return None;
     }
     let mut best: Option<(usize, &TranscriptSegment)> = None;
     for s in transcript {
@@ -273,12 +295,34 @@ pub fn asker_of(action: &str, owner: &str, transcript: &[TranscriptSegment]) -> 
             best = Some((shared, s));
         }
     }
-    let Some((_, s)) = best else { return String::new() };
-    match (&s.speaker_name, s.source) {
-        (Some(n), _) if !n.trim().is_empty() && !n.eq_ignore_ascii_case(owner) => n.trim().to_string(),
-        (None, Source::Mic) => "You".into(),
-        _ => String::new(),
+    best.map(|b| b.1)
+}
+
+/// Direct requests to "you": "can you ...", "could you ...", "would you ...", "need you to ...".
+const DIRECT_CUES: &[&str] = &["can you", "could you", "would you", "need you to", "want you to", "please can you"];
+
+/// Who a request was put to, when the action has no owner of its own: "Priya, can you send the redline?" is for
+/// Priya; the same words from the other side of the call with nobody named ("Can you send the redline?") are for the
+/// person who recorded ("You"). Empty when no line clearly asks, the request was the recorder's own, or it was put
+/// to everyone ("can we get ...") rather than to one person.
+fn addressee_of(action: &str, transcript: &[TranscriptSegment]) -> String {
+    let Some(s) = ask_line(action, transcript) else { return String::new() };
+    let lower = s.text.to_lowercase();
+    let Some(cue) = DIRECT_CUES.iter().filter_map(|c| lower.find(c).map(|i| (i, *c))).min() else { return String::new() };
+    // A name right before the cue: "Priya, can you ..." / "Hey Priya can you ...".
+    let before: Vec<&str> = s.text[..cue.0].split_whitespace().collect();
+    if let Some(last) = before.last() {
+        let n = last.trim_matches(|c: char| !c.is_alphabetic() && c != '\'' && c != '-');
+        if name_like(n) {
+            return n.to_string();
+        }
     }
+    // Nobody named: it is for the recorder if it came from someone else, and never if the recorder said it.
+    let from_other = s.source == Source::System || s.speaker_name.as_deref().is_some_and(|n| !n.trim().is_empty());
+    if from_other && before.iter().all(|w| !name_like(w.trim_matches(|c: char| !c.is_alphabetic()))) {
+        return "You".into();
+    }
+    String::new()
 }
 
 /// Everything found about one action.
@@ -291,7 +335,10 @@ pub struct Details {
 
 /// Work out owner, asker and due date for one action item of a meeting held at `meeting_at`.
 pub fn details(action: &str, meeting_at: i64, transcript: &[TranscriptSegment]) -> Details {
-    let owner = owner_of(action);
+    let mut owner = owner_of(action);
+    if owner.is_empty() {
+        owner = addressee_of(action, transcript);
+    }
     let asker = asker_of(action, &owner, transcript);
     let mut due_at = parse_due(action, meeting_at);
     if due_at.is_none() {
