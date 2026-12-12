@@ -32,7 +32,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let secs = audio.len() as f64 / 16_000.0;
 
     let t = Instant::now();
-    let config = ExecutionConfig::new().with_environment(parakeet_rs::ort::init().build()?);
+    let mut config = ExecutionConfig::new().with_environment(parakeet_rs::ort::init().build()?);
+    // DIAR_THREADS=n: let the model use n threads (default: ONNX Runtime's choice, all cores).
+    if let Some(n) = std::env::var("DIAR_THREADS").ok().and_then(|v| v.parse::<usize>().ok()) {
+        config = config.with_intra_threads(n).with_inter_threads(1);
+    }
     let mut d = Sortformer::with_config(model, Some(config), DiarizationConfig::default())?;
     d.set_profile(profile)?;
     let load = t.elapsed().as_secs_f64();
@@ -48,6 +52,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for piece in audio.chunks(16_000 * piece_s) {
             all.extend(d.feed(piece)?);
             fed += piece.len();
+            // PACE=1: feed at the speed of a microphone (wait until the audio fed so far has "happened"), so the CPU use
+            // is what a live meeting would cause instead of the model running flat out.
+            if std::env::var_os("PACE").is_some() {
+                let due = std::time::Duration::from_secs_f64(fed as f64 / 16_000.0);
+                if let Some(wait) = due.checked_sub(t.elapsed()) {
+                    std::thread::sleep(wait);
+                }
+            }
             let reach = all.iter().map(|s: &parakeet_rs::sortformer::SpeakerSegment| s.end).max().unwrap_or(0);
             trace.push(format!("{{\"fed_s\":{:.1},\"wall_s\":{:.2},\"labelled_to_s\":{:.1}}}", fed as f64 / 16_000.0, t.elapsed().as_secs_f64(), reach as f64 / 16_000.0));
         }
