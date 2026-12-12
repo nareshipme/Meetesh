@@ -72,3 +72,34 @@ beside it; the first label of a new voice can only come once the voice has spoke
 separately). Decision: worth a prototype behind a switch only if the competition with live transcription measures
 acceptable on the slowest machine we support. No product code was written.
 
+## Night 6: does live speaker labelling slow live transcription down?
+
+The open question from night 5, measured. Whisper base.en live transcription (the opt-in test
+`tests/whisper_live.rs`: a 6.4 s sentence fed at microphone pace, worst delay from speech to text; the app's limit
+NFR-05 is 10 s) was run alone, and then while the speaker model ran beside it on the same 4-core machine, labelling
+a 61 s four-voice meeting in low-latency mode in 1 s pieces. `diar_bench` got two new settings: `PACE=1` (feed at
+microphone pace instead of flat out) and `DIAR_THREADS=n` (limit the model's threads). Three runs each.
+
+| Beside the live transcription | Worst delay of the live text | Do the speaker labels keep up? |
+| --- | --- | --- |
+| nothing (baseline) | 1.3, 1.4, 1.4 s | n/a |
+| speaker model, microphone pace, all cores | 2.8, 5.1, 2.8 s | yes |
+| speaker model, microphone pace, 2 threads | 2.0, 2.8, 2.0 s | just (61 s of audio took 61 s) |
+| speaker model, microphone pace, 1 thread | 2.1, 2.1, 2.1 s | **no**: 61 s of audio took 80 s, so the labels fall further behind the longer the meeting runs |
+| speaker model flat out (not what a live meeting would do) | 7.1, 12.3, 12.4 s (two of the three runs failed the 10 s limit) | n/a |
+
+What this says:
+- **It is not free, but it fits on 4 cores:** live labelling needs about **2 cores** to keep up with a meeting, and
+  with 2 threads the live text arrives about 2 to 3 s after speech instead of about 1.4 s, still well inside the
+  10 s limit. With all cores the text delay was less steady (up to 5 s).
+- **One core is not enough:** the labels fall behind, so a machine with fewer than about 4 cores would need the
+  feature off, or the offline pass after the meeting.
+- The speaker model should be limited to 2 threads and run at a lower priority than speech to text, so a busy
+  moment slows the labels (a few seconds) rather than the words.
+
+What this does not show: one machine, one speech model (base.en; larger models need more of the CPU), one short
+sentence of speech (not a long meeting), no language model for hints or notes running at the same time (they ran
+beside live transcription in earlier tests and would add to this), scripted voices, and still no names (the
+fingerprint step is not measured live). Decision: a prototype is now reasonable behind a switch that is off by
+default and says it needs about 4 cores; names stay after the meeting. No product code was written.
+
