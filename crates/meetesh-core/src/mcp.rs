@@ -167,7 +167,8 @@ fn call(db: &Db, name: &str, args: &Value) -> std::result::Result<String, String
             let m = db.get_meeting(id).map_err(e)?;
             let segs = db.get_transcript(id).map_err(e)?;
             let when = db.local_time(m.created_at).map_err(e)?;
-            Ok(export::markdown(&m, &segs, &when))
+            let assist = db.assist_log(id).map_err(e)?;
+            Ok(export::markdown_with_assist(&m, &segs, &assist, &when))
         }
         "get_live_meeting" => {
             let n = arg_i64(args, "lines").unwrap_or(40).clamp(1, 400) as usize;

@@ -1,6 +1,7 @@
 //! Markdown export of a meeting: title, when, goals, notes and the transcript. Pure, so the format
 //! is tested without a database or files.
 
+use crate::db::{assist_kind, AssistEntry};
 use crate::{Meeting, Source, TranscriptSegment};
 
 /// `m:ss`, or `h:mm:ss` from one hour on.
@@ -15,6 +16,11 @@ pub fn clock(ms: i64) -> String {
 
 /// The meeting as a Markdown document. `when` is the start time already formatted in local time.
 pub fn markdown(meeting: &Meeting, segments: &[TranscriptSegment], when: &str) -> String {
+    markdown_with_assist(meeting, segments, &[], when)
+}
+
+/// Like `markdown`, plus what live assist said during the meeting (hints and the "now discussing" list), when any was kept.
+pub fn markdown_with_assist(meeting: &Meeting, segments: &[TranscriptSegment], assist: &[AssistEntry], when: &str) -> String {
     let mut out = format!("# {}\n\n", meeting.title.trim());
 
     let mut facts = vec![when.to_string()];
@@ -43,6 +49,30 @@ pub fn markdown(meeting: &Meeting, segments: &[TranscriptSegment], when: &str) -
         for s in lines {
             let who = crate::diarize::who(s, two_sided).map(|w| format!(" {w}:")).unwrap_or_default();
             out.push_str(&format!("**[{}]{}** {}\n\n", clock(s.start_ms), who, s.text.trim()));
+        }
+    }
+    if !assist.is_empty() {
+        out.push_str("## Live assist\n\n");
+        for e in assist {
+            // How far into the meeting, from the clock times (the entries are saved with the time of day).
+            let at = clock((e.created_at - meeting.created_at).max(0) * 1000);
+            if e.kind == assist_kind::HINT {
+                let why = match e.trigger.as_str() {
+                    "question" => " (after a question)",
+                    "pause" => " (during a pause)",
+                    _ => "",
+                };
+                out.push_str(&format!("**[{at}] Hint{why}:** {}\n", e.text.trim()));
+                if !e.items.is_empty() {
+                    out.push_str(&format!("*Drew on notes from: {}*\n", e.items.join(", ")));
+                }
+            } else {
+                out.push_str(&format!("**[{at}] Now discussing:** {}\n", e.text.trim()));
+                for p in &e.items {
+                    out.push_str(&format!("- {p}\n"));
+                }
+            }
+            out.push('\n');
         }
     }
     out.trim_end().to_string() + "\n"
@@ -134,6 +164,24 @@ mod tests {
              ## Summary\nShip Friday.\n\n## Decisions\n- Ship Friday\n\n\
              ## Transcript\n\n**[0:02] Others:** Can you ship Friday?\n\n**[0:05] You:** Yes.\n"
         );
+    }
+
+    #[test]
+    fn what_live_assist_said_is_kept_at_the_end_when_there_is_any() {
+        let m = meeting(|m| m.created_at = 1_000);
+        let assist = [
+            AssistEntry { id: 1, meeting_id: m.id, kind: "points".into(), trigger: "".into(), text: "Pricing".into(), items: vec!["Budget is open".into()], created_at: 1_065 },
+            AssistEntry { id: 2, meeting_id: m.id, kind: "hint".into(), trigger: "question".into(), text: "Ask about year two.".into(), items: vec!["Kickoff · Mon 16 Nov".into()], created_at: 1_130 },
+        ];
+        let segs = [TranscriptSegment::new(1_000, 2_000, "Hello")];
+        let md = markdown_with_assist(&m, &segs, &assist, "now");
+        assert!(md.ends_with(
+            "## Live assist\n\n**[1:05] Now discussing:** Pricing\n- Budget is open\n\n**[2:10] Hint (after a question):** Ask about year two.\n*Drew on notes from: Kickoff · Mon 16 Nov*\n"
+        ), "{md}");
+        assert!(md.contains("## Transcript"), "the transcript is still there, before it");
+        // Without any, the export is exactly what it was.
+        assert_eq!(markdown_with_assist(&m, &segs, &[], "now"), markdown(&m, &segs, "now"));
+        assert!(!markdown(&m, &segs, "now").contains("Live assist"));
     }
 
     #[test]

@@ -45,7 +45,8 @@ fn markdown_of(state: &AppState, id: i64) -> Result<(meetesh_core::Meeting, Stri
     let meeting = db.get_meeting(id)?;
     let segments = db.get_transcript(id)?;
     let when = db.local_time(meeting.created_at)?;
-    let md = export::markdown(&meeting, &segments, &when);
+    let assist = db.assist_log(id)?;
+    let md = export::markdown_with_assist(&meeting, &segments, &assist, &when);
     Ok((meeting, md))
 }
 
