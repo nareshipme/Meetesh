@@ -385,3 +385,9 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 ## 6q. Voice fingerprint model download
 1. Settings > Models: a **Voice fingerprints** section with a Download button and the size (about 25 MB).
 2. Settings > People, with remembering voices on and the model not downloaded: the note says to download it in Settings > Models under Voice fingerprints. After the download the note goes away.
+
+## 6r. Export includes the assist history
+
+1. Record a short meeting with hints or Now discussing, then open it and use Export to Markdown.
+2. The file ends with `## Live assist` listing each hint and discussion list with a time.
+3. A meeting with an empty Assist history exports with no such section.
