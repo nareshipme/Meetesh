@@ -382,8 +382,8 @@ export function installMock(variant: string) {
   const day = 86400;
   const mkSeg = (id: number, track: number | null, mid: number, title: string, ago: number, excerpt: string): any => ({ id, track_id: track, meeting_id: mid, meeting_title: title, meeting_at: Math.floor(Date.now() / 1000) - ago * day, start_ms: 0, end_ms: 600000, excerpt, words: 180, state: track ? "assigned" : "unfiled", rejected_from: null });
   let tTracks: any[] = [
-    { id: 1, name: "Acme contract renewal", name_source: "auto", summary: "- Legal sent a redline on the liability cap; Priya is reviewing it.\n- Acme wants a 12-month term with a 60-day exit.\n- Signature slipped from the 14th to the 21st.", created_at: 0, updated_at: 0, meetings: 3, open_actions: 2, priority: "now", status: "Done: Send the redline (Priya)\nIn progress: Priya to review the liability cap\nBlocked on: -\nNext step: Send Acme the new signature date due Mon 21 Dec\nChanged: discussed in Legal check-in, 1 new action item" },
-    { id: 2, name: "Spring launch", name_source: "auto", summary: "- Launch date holds for 4 April.\n- Pricing page copy still needs a final pass.", created_at: 0, updated_at: 0, meetings: 2, open_actions: 1, priority: "next", status: "Done: -\nIn progress: Lock pricing page copy\nBlocked on: -\nNext step: Lock pricing page copy\nChanged: discussed in Legal check-in" },
+    { id: 1, name: "Acme contract renewal", name_source: "auto", summary: "- Legal sent a redline on the liability cap; Priya is reviewing it.\n- Acme wants a 12-month term with a 60-day exit.\n- Signature slipped from the 14th to the 21st.", created_at: 0, updated_at: 0, meetings: 3, open_actions: 2, priority: "now", status: "Done: Send the redline (Priya)\nIn progress: Priya to review the liability cap\nBlocked on: -\nNext step: Send Acme the new signature date due Mon 21 Dec\nChanged: discussed in Legal check-in, 1 new action item", description: "" },
+    { id: 2, name: "Spring launch", name_source: "auto", summary: "- Launch date holds for 4 April.\n- Pricing page copy still needs a final pass.", created_at: 0, updated_at: 0, meetings: 2, open_actions: 1, priority: "next", status: "Done: -\nIn progress: Lock pricing page copy\nBlocked on: -\nNext step: Lock pricing page copy\nChanged: discussed in Legal check-in" , description: "Launch plan and pricing page" },
   ];
   let tSegs: any[] = [
     mkSeg(1, 1, 1, "Weekly product sync", 9, "We got the redline back from Acme's counsel, mostly the liability cap. Priya will go through it before Thursday and we ask for a 60-day exit."),
@@ -404,7 +404,7 @@ export function installMock(variant: string) {
       t.meetings = new Set(tSegs.filter((x) => x.track_id === t.id).map((x) => x.meeting_id)).size;
       t.open_actions = tActions.filter((x) => x.track_id === t.id && !x.done).length;
     }
-    tTracks = tTracks.filter((t) => t.meetings > 0);
+    tTracks = tTracks.filter((t) => t.meetings > 0 || t.name_source === "user"); // like the core: only tracks the app found go when empty
     emit("tracks-changed", null);
   };
 
@@ -500,6 +500,23 @@ export function installMock(variant: string) {
           Object.assign(tTracks.find((t) => t.id === a.id), { name: a.name, name_source: "user" });
           tCount();
           return null;
+        case "tracks_find": {
+          const n = meetings.length;
+          setTimeout(() => emit("tracks-find-progress", { done: n, total: n, running: false }), 300);
+          return n;
+        }
+        case "track_create": {
+          tSnap();
+          const id = Math.max(0, ...tTracks.map((t) => t.id)) + 1;
+          tTracks.push({ id, name: String(a.name).trim(), name_source: "user", summary: "", created_at: 0, updated_at: 0, meetings: 0, open_actions: 0, priority: "none", status: "", description: String(a.description).trim() });
+          tCount();
+          return id;
+        }
+        case "track_set_description":
+          tSnap();
+          Object.assign(tTracks.find((t) => t.id === a.id), { description: String(a.description).trim() });
+          tCount();
+          return null;
         case "track_set_priority":
           tSnap();
           Object.assign(tTracks.find((t) => t.id === a.id), { priority: a.priority });
@@ -520,7 +537,7 @@ export function installMock(variant: string) {
         case "track_split": {
           tSnap();
           const id = Math.max(0, ...tTracks.map((t) => t.id)) + 1;
-          tTracks.push({ id, name: a.name, name_source: "user", summary: "", created_at: 0, updated_at: 0, meetings: 0, open_actions: 0, priority: "none", status: "" });
+          tTracks.push({ id, name: a.name, name_source: "user", summary: "", created_at: 0, updated_at: 0, meetings: 0, open_actions: 0, priority: "none", status: "", description: "" });
           tSegs.forEach((x) => a.segmentIds.includes(x.id) && (x.track_id = id));
           tCount();
           return id;

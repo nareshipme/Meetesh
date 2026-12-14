@@ -427,3 +427,11 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 3. Sidebar: **Group: category** regroups; **Starred**, **Any category** and **Any label** filter the list; **Show all** clears them.
 4. **Select**, tick several: **Star**, **Category...**, **Add label + Enter** change them together; **Delete...** still asks first.
 5. Export a starred meeting to Markdown: the line under the title says starred, the category and the labels.
+
+## 6x. Tracks on demand
+
+1. Finish a meeting with notes: no track appears by itself (unless Settings > Features > "Find tracks after every meeting" is on).
+2. Tracks page > **Find tracks**: the button shows "Looking... 2 of 5" and tracks appear; **Undo** takes the whole search back.
+3. Open a meeting > Notes: **Find tracks in this meeting** looks only at it.
+4. **+ Add track**: type a name and a description, **Add track**. It shows in the list with its description; **Edit description** changes it.
+5. Remove it and look at **Find tracks** again: a removed track does not come back.

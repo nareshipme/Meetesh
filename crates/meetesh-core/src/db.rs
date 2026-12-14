@@ -209,6 +209,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (meeting_id, label)
      );
      CREATE INDEX meeting_labels_label ON meeting_labels(label);",
+    // 20: a track the person makes by hand has a description of what it is about (used to find relevant meetings).
+    "ALTER TABLE tracks ADD COLUMN description TEXT NOT NULL DEFAULT '';",
 ];
 
 /// Values of `Meeting::title_source`.

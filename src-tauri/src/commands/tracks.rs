@@ -18,7 +18,8 @@ pub fn file_in_background(app: &AppHandle, meeting_id: i64) {
     let app = app.clone();
     std::thread::spawn(move || {
         let st = app.state::<AppState>();
-        if !crate::commands::features::active(&st, "tracks") {
+        // Tracks are found on demand ("Find tracks"); only people who switched "Find tracks after every meeting" on get this.
+        if !crate::commands::features::active(&st, "tracks") || !crate::commands::features::active(&st, "auto_tracks") {
             return;
         }
         let filed = {
@@ -37,6 +38,84 @@ pub fn file_in_background(app: &AppHandle, meeting_id: i64) {
             Err(e) => log::warn!("tracks: could not file meeting {meeting_id}: {e}"),
         }
     });
+}
+
+/// Progress of "Find tracks": how many meetings are done of how many.
+pub const TRACKS_FIND_PROGRESS: &str = "tracks-find-progress";
+
+static FINDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Clears the "already running" flag however the search ends (also if it panics).
+struct FindingGuard;
+
+impl Drop for FindingGuard {
+    fn drop(&mut self) {
+        FINDING.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[derive(Clone, serde::Serialize)]
+struct FindProgress {
+    done: usize,
+    total: usize,
+    running: bool,
+}
+
+/// "Find tracks" on request: look for tracks in one meeting, or in every meeting not looked at yet (`redo`: in every
+/// meeting with a transcript, which replaces what was found automatically and keeps what the person decided).
+/// Runs in the background, oldest meeting first, and reports progress. Returns how many meetings it will look at
+/// (0 when a search is already running or there is nothing to do).
+#[tauri::command]
+pub fn tracks_find(app: AppHandle, state: State<AppState>, meeting_id: Option<i64>, redo: bool) -> Result<usize> {
+    if !crate::commands::features::active(&state, "tracks") {
+        return Err(meetesh_core::Error::Other("Tracks of work is switched off in Settings > Features".into()));
+    }
+    let ids: Vec<i64> = {
+        let db = state.db.lock().unwrap();
+        match (meeting_id, redo) {
+            (Some(id), _) => vec![id],
+            (None, true) => db.meetings_with_transcript()?,
+            (None, false) => db.meetings_not_yet_filed()?,
+        }
+    };
+    if ids.is_empty() || FINDING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return Ok(0);
+    }
+    let total = ids.len();
+    let app2 = app.clone();
+    std::thread::spawn(move || {
+        let _guard = FindingGuard;
+        let st = app2.state::<AppState>();
+        for (i, id) in ids.iter().enumerate() {
+            let before = st.db.lock().unwrap().tracks_snapshot().ok();
+            let r = {
+                let db = st.db.lock().unwrap();
+                file_meeting(&db, &HeuristicModel, *id, &Config::default())
+            };
+            match r {
+                Ok(f) => log::info!("tracks: meeting {id}: {} stretches, {} joined, {} new tracks, {} actions", f.stretches, f.joined, f.new_tracks, f.actions),
+                Err(e) => log::warn!("tracks: could not look at meeting {id}: {e}"),
+            }
+            if i == 0 {
+                // one Undo takes back the whole search
+                *st.tracks_undo.lock().unwrap() = before;
+            }
+            let _ = app2.emit(TRACKS_FIND_PROGRESS, FindProgress { done: i + 1, total, running: i + 1 < total });
+            let _ = app2.emit(TRACKS_CHANGED, ());
+        }
+    });
+    Ok(total)
+}
+
+/// Start a track by hand.
+#[tauri::command]
+pub fn track_create(app: AppHandle, state: State<AppState>, name: String, description: String) -> Result<i64> {
+    correct(&app, &state, |db| db.create_track_described(&name, &description))
+}
+
+#[tauri::command]
+pub fn track_set_description(app: AppHandle, state: State<AppState>, id: i64, description: String) -> Result<()> {
+    correct(&app, &state, |db| db.set_track_description(id, &description))
 }
 
 /// Apply a correction: keep a copy of the tracks first (for Undo), then tell the window.

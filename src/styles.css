@@ -524,3 +524,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .list-controls select { max-width: 130px; }
 .meeting-group { display: flex; flex-direction: column; }
 .group-head { text-align: left; border: 0; background: transparent; color: var(--muted, inherit); font: inherit; font-size: 12px; font-weight: 600; padding: 8px 4px 2px; cursor: pointer; }
+
+.add-track { display: flex; flex-direction: column; gap: 6px; padding: 10px; margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; max-width: 520px; }
+.track-desc { margin: 4px 0 8px; }
