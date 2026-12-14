@@ -83,6 +83,15 @@ export function useTracks(notify: Notify, open: boolean) {
     setActionDone: (id: number, done: boolean) => act(() => api.trackSetActionDone(id, done)),
     editAction: (id: number, text: string) => act(() => api.trackEditAction(id, text)),
     removeAction: (id: number) => act(() => api.trackDeleteAction(id)),
+    removeMany: (ids: number[]) => act(() => api.tracksDeleteMany(ids)),
+    mergeMany: (from: number[], into: number) =>
+      act(async () => {
+        await api.tracksMergeMany(from, into);
+        setSelected(into);
+      }),
+    setPriorityMany: (ids: number[], p: Track["priority"]) => act(() => api.tracksSetPriorityMany(ids, p)),
+    setActionsDone: (ids: number[], done: boolean) => act(() => api.actionsSetDoneMany(ids, done)),
+    removeActions: (ids: number[]) => act(() => api.actionsDeleteMany(ids)),
     undo: () => act(() => api.tracksUndo()),
   };
 }

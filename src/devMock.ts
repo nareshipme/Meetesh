@@ -510,6 +510,35 @@ export function installMock(variant: string) {
           tCount();
           return null;
         }
+        case "tracks_delete_many":
+          tSnap();
+          tSegs.forEach((x) => a.ids.includes(x.track_id) && (x.track_id = null, x.state = "unfiled"));
+          tActions.forEach((x) => a.ids.includes(x.track_id) && (x.track_id = null));
+          for (let i = tTracks.length - 1; i >= 0; i--) if (a.ids.includes(tTracks[i].id)) tTracks.splice(i, 1);
+          tCount();
+          return null;
+        case "tracks_merge_many":
+          tSnap();
+          tSegs.forEach((x) => a.from.includes(x.track_id) && (x.track_id = a.into));
+          tActions.forEach((x) => a.from.includes(x.track_id) && (x.track_id = a.into));
+          for (let i = tTracks.length - 1; i >= 0; i--) if (a.from.includes(tTracks[i].id) && tTracks[i].id !== a.into) tTracks.splice(i, 1);
+          tCount();
+          return null;
+        case "tracks_set_priority_many":
+          tSnap();
+          tTracks.forEach((x) => a.ids.includes(x.id) && (x.priority = a.priority));
+          tCount();
+          return null;
+        case "actions_set_done_many":
+          tSnap();
+          tActions.forEach((x) => a.ids.includes(x.id) && (x.done = a.done));
+          tCount();
+          return null;
+        case "actions_delete_many":
+          tSnap();
+          for (let i = tActions.length - 1; i >= 0; i--) if (a.ids.includes(tActions[i].id)) tActions.splice(i, 1);
+          tCount();
+          return null;
         case "tracks_can_undo":
           return tUndo.length > 0;
         case "tracks_undo": {

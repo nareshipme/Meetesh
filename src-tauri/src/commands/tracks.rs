@@ -103,6 +103,32 @@ pub fn track_reject_segment(app: AppHandle, state: State<AppState>, segment_id: 
     })
 }
 
+/// Several tracks at once: each is one undo step.
+#[tauri::command]
+pub fn tracks_delete_many(app: AppHandle, state: State<AppState>, ids: Vec<i64>) -> Result<()> {
+    correct(&app, &state, |db| db.delete_tracks(&ids))
+}
+
+#[tauri::command]
+pub fn tracks_merge_many(app: AppHandle, state: State<AppState>, from: Vec<i64>, into: i64) -> Result<()> {
+    correct(&app, &state, |db| db.merge_tracks_into(&from, into))
+}
+
+#[tauri::command]
+pub fn tracks_set_priority_many(app: AppHandle, state: State<AppState>, ids: Vec<i64>, priority: String) -> Result<()> {
+    correct(&app, &state, |db| db.set_tracks_priority(&ids, &priority))
+}
+
+#[tauri::command]
+pub fn actions_set_done_many(app: AppHandle, state: State<AppState>, ids: Vec<i64>, done: bool) -> Result<()> {
+    correct(&app, &state, |db| db.set_actions_done(&ids, done))
+}
+
+#[tauri::command]
+pub fn actions_delete_many(app: AppHandle, state: State<AppState>, ids: Vec<i64>) -> Result<()> {
+    correct(&app, &state, |db| db.delete_actions(&ids))
+}
+
 /// Change what an action item says (kept when its meeting is filed again).
 #[tauri::command]
 pub fn track_edit_action(app: AppHandle, state: State<AppState>, id: i64, text: String) -> Result<()> {

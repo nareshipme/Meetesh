@@ -403,6 +403,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .track-list { display: flex; flex-direction: column; gap: 4px; }
 .track-row { display: flex; align-items: stretch; gap: 6px; }
 .track-row .track-item { flex: 1; min-width: 0; }
+.track-list-head { margin-bottom: 6px; }
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel, transparent); }
+.track-select { align-self: center; flex: none; }
 .track-row-remove { align-self: center; flex: none; }
 .track-item { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: inherit; cursor: pointer; font: inherit; }
 .track-item.active { border-color: var(--accent, #3b6fe0); background: var(--panel, rgb(59 111 224 / .08)); }

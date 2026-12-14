@@ -191,6 +191,60 @@ impl Db {
         Ok(())
     }
 
+    /// Remove several tracks at once (all or none).
+    pub fn delete_tracks(&self, ids: &[i64]) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for id in ids {
+            self.delete_track(*id)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Merge several tracks into one (all or none). `into` may be among `from`; it is left alone.
+    pub fn merge_tracks_into(&self, from: &[i64], into: i64) -> Result<()> {
+        let from: Vec<i64> = from.iter().copied().filter(|f| *f != into).collect();
+        if from.is_empty() {
+            return Err(Error::Other("Choose at least two different tracks".into()));
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        for f in from {
+            self.merge_tracks(f, into)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Set the priority of several tracks at once (all or none).
+    pub fn set_tracks_priority(&self, ids: &[i64], priority: &str) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for id in ids {
+            self.set_track_priority(*id, priority)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Tick or untick several action items at once.
+    pub fn set_actions_done(&self, ids: &[i64], done: bool) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for id in ids {
+            self.set_action_done(*id, done)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Remove several action items at once (see `delete_action`).
+    pub fn delete_actions(&self, ids: &[i64]) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for id in ids {
+            self.delete_action(*id)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Move some of a track's segments (and nothing else) into a new track.
     pub fn split_track(&self, id: i64, segment_ids: &[i64], new_name: &str) -> Result<i64> {
         let new = self.create_track(new_name, true)?;
