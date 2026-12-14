@@ -405,3 +405,11 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. **Remove** an item: it disappears; **Undo** (top right) brings it back.
 3. Open the meeting and write its notes again (or file it again): your edited wording is still there and the removed item has not come back.
 4. Home: **Remove** on an open action removes it from the list.
+
+## 6u. Selecting several tracks and actions
+
+1. Tracks page: **Select**, tick two tracks. The bar shows "2 selected".
+2. Click **Now**: both show Now. **Merge into...** pick one, **Merge**: one track with the meetings of both.
+3. **Undo** puts both back.
+4. Select all, **Remove**: a red bar says "Remove 2 tracks?"; confirm; **Undo** brings them back.
+5. Open a track, **Select actions**, **Select all**, **Mark done** (or **Remove**), then Undo.

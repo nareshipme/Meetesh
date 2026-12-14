@@ -24,6 +24,11 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
   // The webview has no native confirm/prompt dialogs (clicking did nothing), so these are asked inside the page.
   const [confirmRemove, setConfirmRemove] = useState<{ id: number; name: string } | null>(null);
   const [splitName, setSplitName] = useState<string | null>(null);
+  // Select several tracks (or several action items) and change them together; one Undo takes it back.
+  const [selTracks, setSelTracks] = useState<number[] | null>(null);
+  const [selActions, setSelActions] = useState<number[] | null>(null);
+  const [mergeInto, setMergeInto] = useState("");
+  const [confirmMany, setConfirmMany] = useState<number[] | null>(null);
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
   const d = t.detail;
 
@@ -57,6 +62,27 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
         </div>
       )}
 
+      {confirmMany && (
+        <div className="confirm-bar" role="alert">
+          <span>
+            Remove {confirmMany.length} track{confirmMany.length === 1 ? "" : "s"}? Your meetings are not changed. You can undo this.
+          </span>
+          <button
+            className="btn btn-sm btn-danger"
+            onClick={() => {
+              t.removeMany(confirmMany);
+              setConfirmMany(null);
+              setSelTracks(null);
+            }}
+          >
+            Remove {confirmMany.length}
+          </button>
+          <button className="btn btn-sm" onClick={() => setConfirmMany(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
+
       {t.loaded && t.tracks.length === 0 ? (
         <p className="muted tracks-empty">
           No tracks yet. After each meeting, Meetesh looks for threads of work that come back (a contract, a launch, a hire). A track appears
@@ -65,8 +91,70 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
       ) : (
         <div className="tracks-body">
           <nav className="track-list" aria-label="Tracks">
+            <div className="row track-list-head">
+              <button
+                className="btn btn-sm"
+                aria-pressed={selTracks !== null}
+                onClick={() => {
+                  setSelTracks(selTracks === null ? [] : null);
+                  setMergeInto("");
+                }}
+              >
+                {selTracks === null ? "Select" : "Done selecting"}
+              </button>
+              {selTracks !== null && (
+                <button className="btn btn-sm" onClick={() => setSelTracks(selTracks.length === t.tracks.length ? [] : t.tracks.map((x) => x.id))}>
+                  {selTracks.length === t.tracks.length ? "Select none" : "Select all"}
+                </button>
+              )}
+            </div>
+            {selTracks !== null && (
+              <div className="bulk-bar" role="group" aria-label="Changes for the selected tracks">
+                <strong>{selTracks.length} selected</strong>
+                <button className="btn btn-sm btn-danger-text" disabled={selTracks.length === 0} onClick={() => setConfirmMany(selTracks)}>
+                  Remove
+                </button>
+                <select aria-label="Merge the selected tracks into" value={mergeInto} disabled={selTracks.length < 2} onChange={(e) => setMergeInto(e.target.value)}>
+                  <option value="">Merge into…</option>
+                  {t.tracks
+                    .filter((x) => selTracks.includes(x.id))
+                    .map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  className="btn btn-sm"
+                  disabled={!mergeInto}
+                  onClick={() => {
+                    t.mergeMany(selTracks, Number(mergeInto));
+                    setSelTracks(null);
+                    setMergeInto("");
+                  }}
+                >
+                  Merge
+                </button>
+                <span className="row" role="group" aria-label="Priority for the selected tracks">
+                  {(["now", "next", "later", "none"] as const).map((p) => (
+                    <button key={p} className="btn btn-sm" disabled={selTracks.length === 0} onClick={() => t.setPriorityMany(selTracks, p)}>
+                      {p === "none" ? "Not set" : p[0].toUpperCase() + p.slice(1)}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            )}
             {t.tracks.map((tr) => (
               <div key={tr.id} className="track-row">
+                {selTracks !== null && (
+                  <input
+                    type="checkbox"
+                    className="track-select"
+                    aria-label={`Select track ${tr.name}`}
+                    checked={selTracks.includes(tr.id)}
+                    onChange={(e) => setSelTracks((cur) => (e.target.checked ? [...(cur ?? []), tr.id] : (cur ?? []).filter((x) => x !== tr.id)))}
+                  />
+                )}
                 <button className={tr.id === t.selected ? "track-item active" : "track-item"} onClick={() => t.select(tr.id)}>
                   <strong>{tr.name}</strong>
                   <span className="muted small">
@@ -74,9 +162,9 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
                     {tr.open_actions > 0 && ` · ${tr.open_actions} open`}
                   </span>
                 </button>
-                <button className="btn btn-sm btn-danger-text track-row-remove" aria-label={`Remove track ${tr.name}`} title="Remove this track" onClick={() => setConfirmRemove({ id: tr.id, name: tr.name })}>
+                {selTracks === null && <button className="btn btn-sm btn-danger-text track-row-remove" aria-label={`Remove track ${tr.name}`} title="Remove this track" onClick={() => setConfirmRemove({ id: tr.id, name: tr.name })}>
                   Remove
-                </button>
+                </button>}
               </div>
             ))}
           </nav>
@@ -203,10 +291,53 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
               </ul>
 
               <h4>Open actions</h4>
+              {d.actions.length > 0 && (
+                <div className="row">
+                  <button className="btn btn-sm" aria-pressed={selActions !== null} onClick={() => setSelActions(selActions === null ? [] : null)}>
+                    {selActions === null ? "Select actions" : "Done selecting"}
+                  </button>
+                  {selActions !== null && (
+                    <>
+                      <button className="btn btn-sm" onClick={() => setSelActions(selActions.length === d.actions.length ? [] : d.actions.map((a) => a.id))}>
+                        {selActions.length === d.actions.length ? "Select none" : "Select all"}
+                      </button>
+                      <strong className="small">{selActions.length} selected</strong>
+                      <button
+                        className="btn btn-sm"
+                        disabled={selActions.length === 0}
+                        onClick={() => {
+                          t.setActionsDone(selActions, true);
+                          setSelActions(null);
+                        }}
+                      >
+                        Mark done
+                      </button>
+                      <button
+                        className="btn btn-sm btn-danger-text"
+                        disabled={selActions.length === 0}
+                        onClick={() => {
+                          t.removeActions(selActions);
+                          setSelActions(null);
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
               {d.actions.length === 0 && <p className="muted small">No action items filed here.</p>}
               <ul className="track-actions">
                 {mineFirst(d.actions).map((a) => (
                   <li key={a.id} className={a.done ? "done" : ""}>
+                    {selActions !== null && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select action: ${a.text}`}
+                        checked={selActions.includes(a.id)}
+                        onChange={(e) => setSelActions((cur) => (e.target.checked ? [...(cur ?? []), a.id] : (cur ?? []).filter((x) => x !== a.id)))}
+                      />
+                    )}
                     {editing?.id === a.id ? (
                       <span className="row">
                         <input

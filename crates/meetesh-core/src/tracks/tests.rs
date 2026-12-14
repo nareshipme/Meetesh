@@ -243,6 +243,34 @@ fn an_action_you_edited_or_removed_stays_that_way_when_its_meeting_is_filed_agai
 }
 
 #[test]
+fn several_tracks_and_actions_can_be_changed_at_once_and_a_bad_one_changes_nothing() {
+    let db = Db::open_in_memory().unwrap();
+    let a = db.create_track("A", true).unwrap();
+    let b = db.create_track("B", true).unwrap();
+    let c = db.create_track("C", true).unwrap();
+    db.set_tracks_priority(&[a, b], "now").unwrap();
+    assert!(db.set_tracks_priority(&[c, a], "urgent").is_err());
+    let pri = |db: &Db| db.tracks().unwrap().into_iter().map(|t| (t.name, t.priority)).collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(pri(&db)["A"], "now");
+    assert_eq!(pri(&db)["C"], "none", "the failed call changed nothing");
+    assert!(db.merge_tracks_into(&[a], a).is_err(), "merging a track into itself is refused");
+    db.merge_tracks_into(&[a, b, c], a).unwrap();
+    assert_eq!(db.tracks().unwrap().len(), 1);
+    let d = db.create_track("D", true).unwrap();
+    let e = db.create_track("E", true).unwrap();
+    db.delete_tracks(&[d, e]).unwrap();
+    assert_eq!(db.tracks().unwrap().len(), 1);
+    let m = db.create_meeting(Some("m")).unwrap().id;
+    let x = db.add_track_action(Some(a), m, "one").unwrap();
+    let y = db.add_track_action(Some(a), m, "two").unwrap();
+    db.add_track_action(Some(a), m, "three").unwrap();
+    db.set_actions_done(&[x, y], true).unwrap();
+    assert_eq!(db.tracks().unwrap()[0].open_actions, 1);
+    db.delete_actions(&[x, y]).unwrap();
+    assert_eq!(db.track_detail(a).unwrap().actions.len(), 1);
+}
+
+#[test]
 fn a_later_meeting_that_says_done_suggests_closing_an_open_action() {
     let db = Db::open_in_memory().unwrap();
     let mut r = Lcg::new(8);
