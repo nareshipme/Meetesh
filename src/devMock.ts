@@ -505,6 +505,20 @@ export function installMock(variant: string) {
           setTimeout(() => emit("tracks-find-progress", { done: n, total: n, running: false }), 300);
           return n;
         }
+        case "track_gather":
+          return [
+            { meeting_id: 4, meeting_title: "Daily stand-up", meeting_at: now() - 3600 * 24 * 12, start_ms: 60_000, end_ms: 180_000, excerpt: "Acme asked again about the exit clause and whether the renewal price holds if we sign before the end of the month.", words: 120, score: 0.41, now_in: null },
+            { meeting_id: 5, meeting_title: "Quarterly planning", meeting_at: now() - 3600 * 24 * 45, start_ms: 600_000, end_ms: 780_000, excerpt: "Budget line for the Acme contract was discussed; procurement wants the signature page by the twentieth.", words: 150, score: 0.19, now_in: "Spring launch" },
+          ];
+        case "track_gather_accept":
+          tSnap();
+          tSegs.push(mkSeg(Math.max(0, ...tSegs.map((x) => x.id)) + 1, a.id, a.suggestion.meeting_id, a.suggestion.meeting_title, 3, a.suggestion.excerpt));
+          tCount();
+          return null;
+        case "track_gather_reject":
+          tSnap();
+          tCount();
+          return null;
         case "track_create": {
           tSnap();
           const id = Math.max(0, ...tTracks.map((t) => t.id)) + 1;

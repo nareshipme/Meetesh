@@ -3,6 +3,7 @@
 //! were, so "Undo" can put them back. Filing and corrections only touch this computer's database.
 
 use meetesh_core::db::{Track, TrackDetail, TrackSegment};
+use meetesh_core::tracks::gather::{self, Suggestion};
 use meetesh_core::tracks::{file_meeting, Config, HeuristicModel};
 use meetesh_core::Result;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -105,6 +106,26 @@ pub fn tracks_find(app: AppHandle, state: State<AppState>, meeting_id: Option<i6
         }
     });
     Ok(total)
+}
+
+/// "Find related meetings" for a track: stretches of any meeting that read like it, best first. Nothing is attached
+/// by this call. Runs off the main thread because it reads every transcript.
+#[tauri::command(async)]
+pub fn track_gather(state: State<AppState>, id: i64) -> Result<Vec<Suggestion>> {
+    let db = state.db.lock().unwrap();
+    gather::gather(&db, id, &Config::default(), 12)
+}
+
+/// Add a suggestion to the track (kept when the meeting is filed again; Undo takes it back).
+#[tauri::command]
+pub fn track_gather_accept(app: AppHandle, state: State<AppState>, id: i64, suggestion: Suggestion) -> Result<()> {
+    correct(&app, &state, |db| gather::accept(db, id, &suggestion))
+}
+
+/// "Not this track": the stretch is not offered for this track again.
+#[tauri::command]
+pub fn track_gather_reject(app: AppHandle, state: State<AppState>, id: i64, suggestion: Suggestion) -> Result<()> {
+    correct(&app, &state, |db| gather::reject(db, id, &suggestion))
 }
 
 /// Start a track by hand.

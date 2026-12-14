@@ -435,3 +435,10 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 3. Open a meeting > Notes: **Find tracks in this meeting** looks only at it.
 4. **+ Add track**: type a name and a description, **Add track**. It shows in the list with its description; **Edit description** changes it.
 5. Remove it and look at **Find tracks** again: a removed track does not come back.
+
+## 6y. Find related meetings
+
+1. Tracks page, open a track (add a description first if it has none), click **Find related meetings**.
+2. A list of meeting stretches appears with an excerpt; the best ones say "Likely".
+3. **Add to this track**: it appears under History. **Undo** removes it. Write the meeting's notes again: it is still in the track.
+4. **Not this track**: click **Find related meetings** again; that stretch is not offered again.

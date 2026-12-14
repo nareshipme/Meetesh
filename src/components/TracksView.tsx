@@ -2,6 +2,8 @@ import { ME, mineFirst } from "../lib/mine";
 import { useEffect, useState } from "react";
 import type { Notify } from "../hooks/useToasts";
 import { useTracks } from "../hooks/useTracks";
+import type { GatherSuggestion } from "../api";
+import { errorText } from "../lib/format";
 import { fmtWhen } from "../lib/format";
 
 interface Props {
@@ -32,6 +34,8 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
   const [adding, setAdding] = useState<{ name: string; description: string } | null>(null);
   const [editDesc, setEditDesc] = useState<string | null>(null);
+  // "Find related meetings": what was offered for the open track (nothing is attached until you add it)
+  const [gathered, setGathered] = useState<{ track: number; items: GatherSuggestion[] | null } | null>(null);
   const d = t.detail;
 
   return (
@@ -320,6 +324,55 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
                     Cancel
                   </button>
                 </div>
+              )}
+
+              <div className="row">
+                <button
+                  className="btn btn-sm"
+                  disabled={gathered?.track === d.track.id && gathered.items === null}
+                  onClick={() => {
+                    setGathered({ track: d.track.id, items: null });
+                    t.gather(d.track.id)
+                      .then((items) => setGathered({ track: d.track.id, items }))
+                      .catch((e) => {
+                        setGathered(null);
+                        notify("error", errorText(e));
+                      });
+                  }}
+                  title="Look through all your meetings for parts that read like this track. Nothing is added until you say so."
+                >
+                  {gathered?.track === d.track.id && gathered.items === null ? "Looking…" : "Find related meetings"}
+                </button>
+              </div>
+              {gathered?.track === d.track.id && gathered.items !== null && (
+                <section className="gathered" aria-label="Related meetings found">
+                  <h4>Found in your meetings</h4>
+                  {gathered.items.length === 0 && <p className="muted small">Nothing else looks related. A description of what the track is about helps.</p>}
+                  <ul>
+                    {gathered.items.map((g) => {
+                      const drop = () => setGathered((cur) => (cur && cur.items ? { ...cur, items: cur.items.filter((x) => x !== g) } : cur));
+                      return (
+                        <li key={`${g.meeting_id}-${g.start_ms}`}>
+                          <strong>{g.meeting_title}</strong> <span className="muted small">{fmtWhen(g.meeting_at)}</span>{" "}
+                          <span className={g.score >= 0.3 ? "chip chip-ok" : "chip"}>{g.score >= 0.3 ? "Likely" : "Possible"}</span>
+                          {g.now_in && <span className="muted small"> · now in “{g.now_in}” (adding moves it)</span>}
+                          <p className="excerpt">{g.excerpt.length > 240 ? g.excerpt.slice(0, 240) + "…" : g.excerpt}</p>
+                          <div className="row">
+                            <button className="btn btn-sm" onClick={() => (t.acceptGathered(d.track.id, g), drop())}>
+                              Add to this track
+                            </button>
+                            <button className="btn btn-sm" onClick={() => (t.rejectGathered(d.track.id, g), drop())}>
+                              Not this track
+                            </button>
+                            <button className="btn btn-sm" onClick={() => onOpenMeeting(g.meeting_id)}>
+                              Open meeting
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
               )}
 
               {d.track.status && (
