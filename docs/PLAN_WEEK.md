@@ -80,4 +80,26 @@ Order is chosen so each day ends with something mergeable (draft PR, green CI, m
 
 ## Added during the week
 
-(empty: add items here)
+### A1. Custom MCP is not accepted well (added Mon 14 Dec; investigate Tue, fix by Thu)
+
+Meaning not yet clear (what exactly fails, in which app?). Hypotheses, checked in this order:
+1. **Setup is too hard**: Meetesh's MCP server is a local program the other app must be told how to start; the Settings > Other apps
+   page may not give a ready-to-paste config for Claude Desktop / Claude Code / Cursor. Fix: a **Copy config** button per app with the real
+   path filled in, and a **Test connection** button that runs the same handshake the app would.
+2. **Apps reject it as a "custom" server**: some apps and company policies only accept remote (HTTPS) connectors, or an allow-listed
+   server. Fix options: keep local-only (safe), or offer an optional local HTTP address that stays on this computer. Not a public URL.
+3. **Protocol problem**: the server may fail a client's handshake (version, tool schema, slow start). Fix: run the official MCP inspector
+   against it, and a conformance test in CI for initialize / tools list / tool call.
+4. **Company blocks MCP entirely**: already covered by the read skill (`skills/meetesh-read/`); make that skill easier to install.
+
+Done when: the cause is named from a reproduced failure, the fix is tested with a real client handshake, and docs/MCP.md says what works in which app.
+Needs from the maintainer: the app and the message you see when it is "not accepted".
+
+### A2. Group meetings, by date by default (added Mon 14 Dec; goes with Wednesday)
+
+- The meeting list in the sidebar and on Home gets section headings: **Today, Yesterday, This week, Last week, then by month**.
+  Collapsible; the open/closed state is remembered.
+- A **Group by** choice: Date (default), Category, Label, Track, None. Category and label arrive with Wednesday's work; Track uses
+  the existing track membership (a meeting in several tracks appears under each).
+- Selection (Tuesday) works across groups; a group header can select all of its meetings.
+- Search results stay flat (ranked), not grouped.
