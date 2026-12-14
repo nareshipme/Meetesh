@@ -336,6 +336,23 @@ fn find_related_meetings_offers_the_right_stretches_and_remembers_what_you_said(
 }
 
 #[test]
+fn a_model_title_never_replaces_a_name_you_chose_and_empty_tracks_it_named_still_go() {
+    let db = Db::open_in_memory().unwrap();
+    let auto = db.create_track("Contract Vendor", false).unwrap();
+    let mine = db.create_track("My name", true).unwrap();
+    assert!(db.set_model_track_name(auto, "Acme contract renewal: liability cap and signing date").unwrap());
+    assert!(!db.set_model_track_name(mine, "Something else").unwrap(), "a name you chose stays");
+    assert!(!db.set_model_track_name(auto, "   ").unwrap());
+    let ts = db.tracks().unwrap();
+    assert_eq!(ts.iter().find(|t| t.id == auto).unwrap().name_source, "model");
+    assert_eq!(ts.iter().find(|t| t.id == mine).unwrap().name, "My name");
+    db.drop_empty_tracks().unwrap();
+    let ts = db.tracks().unwrap();
+    assert_eq!(ts.len(), 1, "an empty track the model named goes like any found by the app; yours stays");
+    assert_eq!(ts[0].id, mine);
+}
+
+#[test]
 fn a_later_meeting_that_says_done_suggests_closing_an_open_action() {
     let db = Db::open_in_memory().unwrap();
     let mut r = Lcg::new(8);

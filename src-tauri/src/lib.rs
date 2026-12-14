@@ -154,6 +154,7 @@ pub fn run() {
             tracks::track_edit_action,
             tracks::tracks_find,
             tracks::track_create,
+            tracks::tracks_write_titles,
             tracks::track_gather,
             tracks::track_gather_accept,
             tracks::track_gather_reject,
