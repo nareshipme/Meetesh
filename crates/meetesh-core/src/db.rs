@@ -196,6 +196,10 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         created_at INTEGER NOT NULL
      );
      CREATE INDEX assist_log_meeting ON assist_log(meeting_id);",
+    // 18: action items the person changed by hand. `hold` 1 = text edited (survives filing the meeting again), 2 = removed
+    //     (hidden everywhere, and not made again); `orig_text` is what the notes said, so the same item is not added twice.
+    "ALTER TABLE track_actions ADD COLUMN hold INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE track_actions ADD COLUMN orig_text TEXT NOT NULL DEFAULT '';",
 ];
 
 /// Values of `Meeting::title_source`.

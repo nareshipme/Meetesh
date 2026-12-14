@@ -64,5 +64,12 @@ export function useHome(meetings: Meeting[], enabled: boolean) {
     },
     [load],
   );
-  return { groups, tracks, chips, setDone };
+  const removeAction = useCallback(
+    async (id: number) => {
+      await api.trackDeleteAction(id);
+      await load();
+    },
+    [load],
+  );
+  return { groups, tracks, chips, setDone, removeAction };
 }

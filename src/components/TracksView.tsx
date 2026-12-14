@@ -24,6 +24,7 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
   // The webview has no native confirm/prompt dialogs (clicking did nothing), so these are asked inside the page.
   const [confirmRemove, setConfirmRemove] = useState<{ id: number; name: string } | null>(null);
   const [splitName, setSplitName] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
   const d = t.detail;
 
   return (
@@ -206,10 +207,42 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
               <ul className="track-actions">
                 {mineFirst(d.actions).map((a) => (
                   <li key={a.id} className={a.done ? "done" : ""}>
-                    <label className="check">
-                      <input type="checkbox" checked={a.done} onChange={(e) => t.setActionDone(a.id, e.target.checked)} />
-                      {a.text}
-                    </label>
+                    {editing?.id === a.id ? (
+                      <span className="row">
+                        <input
+                          aria-label="Action item text"
+                          value={editing.text}
+                          autoFocus
+                          onChange={(e) => setEditing({ id: a.id, text: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && editing.text.trim()) {
+                              t.editAction(a.id, editing.text);
+                              setEditing(null);
+                            }
+                            if (e.key === "Escape") setEditing(null);
+                          }}
+                        />
+                        <button className="btn btn-sm" disabled={!editing.text.trim()} onClick={() => { t.editAction(a.id, editing.text); setEditing(null); }}>
+                          Save
+                        </button>
+                        <button className="btn btn-sm" onClick={() => setEditing(null)}>
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="row">
+                        <label className="check">
+                          <input type="checkbox" checked={a.done} onChange={(e) => t.setActionDone(a.id, e.target.checked)} />
+                          {a.text}
+                        </label>
+                        <button className="btn btn-sm" aria-label={`Edit: ${a.text}`} onClick={() => setEditing({ id: a.id, text: a.text })}>
+                          Edit
+                        </button>
+                        <button className="btn btn-sm btn-danger-text" aria-label={`Remove: ${a.text}`} title="Remove this action item (Undo is at the top)" onClick={() => t.removeAction(a.id)}>
+                          Remove
+                        </button>
+                      </span>
+                    )}
                     {(a.owner || a.asker || a.due_at) && (
                       <span className="muted small">
                         {a.owner === ME ? <strong>For you</strong> : a.owner && `For ${a.owner}`}

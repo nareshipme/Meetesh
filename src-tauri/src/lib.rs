@@ -141,6 +141,8 @@ pub fn run() {
             tracks::track_split,
             tracks::track_reject_segment,
             tracks::track_set_action_done,
+            tracks::track_edit_action,
+            tracks::track_delete_action,
             tracks::tracks_undo,
             tracks::tracks_can_undo,
             mcp_commands::mcp_info,

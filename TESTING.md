@@ -398,3 +398,10 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. **Undo** (top right) puts it back.
 3. Open a track, tick some meetings, **Split ticked...**: a name box appears in the page; type a name and press **Split**.
 4. Remove a track, then record or import a meeting on the same topic: the track does not come back by itself.
+
+## 6t. Editing and removing action items
+
+1. Tracks page, open a track with action items: **Edit** an item, press Enter. The new wording shows.
+2. **Remove** an item: it disappears; **Undo** (top right) brings it back.
+3. Open the meeting and write its notes again (or file it again): your edited wording is still there and the removed item has not come back.
+4. Home: **Remove** on an open action removes it from the list.
