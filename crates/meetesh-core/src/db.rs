@@ -200,6 +200,15 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     //     (hidden everywhere, and not made again); `orig_text` is what the notes said, so the same item is not added twice.
     "ALTER TABLE track_actions ADD COLUMN hold INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE track_actions ADD COLUMN orig_text TEXT NOT NULL DEFAULT '';",
+    // 19: stars, one category and any number of labels on a meeting, all set by the person.
+    "ALTER TABLE meetings ADD COLUMN starred  INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE meetings ADD COLUMN category TEXT    NOT NULL DEFAULT '';
+     CREATE TABLE meeting_labels (
+        meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+        label      TEXT    NOT NULL,
+        PRIMARY KEY (meeting_id, label)
+     );
+     CREATE INDEX meeting_labels_label ON meeting_labels(label);",
 ];
 
 /// Values of `Meeting::title_source`.
@@ -232,7 +241,7 @@ pub(crate) fn clean_name(name: &str) -> Result<String> {
     Ok(name)
 }
 
-const COLS: &str = "id, title, created_at, summary, status, duration_ms, audio_dir, transcript_model, agenda, has_system_audio, summary_model, title_source";
+const COLS: &str = "id, title, created_at, summary, status, duration_ms, audio_dir, transcript_model, agenda, has_system_audio, summary_model, title_source, starred, category, (SELECT group_concat(label, char(31)) FROM meeting_labels WHERE meeting_id = meetings.id)";
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Meeting {
@@ -254,8 +263,16 @@ pub struct Meeting {
     pub summary_model: String,
     /// Who chose the title: "default" (date placeholder), "model" or "user". See `title_source`.
     pub title_source: String,
+    /// Starred by the person.
+    pub starred: bool,
+    /// One category chosen by the person ("" = none): Stand-up, 1:1, ... or their own.
+    pub category: String,
+    /// Labels chosen by the person, alphabetical.
+    pub labels: Vec<String>,
 }
 
+mod meta;
+pub use meta::STARTER_CATEGORIES;
 mod people;
 pub use people::{PersonInfo, Suggestion, MAX_SAMPLES_PER_PERSON};
 mod search;
@@ -709,6 +726,13 @@ fn row_to_meeting(r: &rusqlite::Row<'_>) -> rusqlite::Result<Meeting> {
         has_system_audio: r.get::<_, i64>(9)? != 0,
         summary_model: r.get(10)?,
         title_source: r.get(11)?,
+        starred: r.get::<_, i64>(12)? != 0,
+        category: r.get(13)?,
+        labels: {
+            let mut l: Vec<String> = r.get::<_, Option<String>>(14)?.map(|j| j.split('\u{1f}').map(String::from).collect()).unwrap_or_default();
+            l.sort_by_key(|x| x.to_lowercase());
+            l
+        },
     })
 }
 

@@ -512,3 +512,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .item-row .item { flex: 1; min-width: 0; }
 .item-select { align-self: center; flex: none; }
 .side-heading.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+.meeting-tags { margin-top: 6px; gap: 6px; flex-wrap: wrap; align-items: center; }
+.meeting-tags input { max-width: 140px; }
+.star.on { color: #b7791f; border-color: #b7791f; }
+.label-chip { display: inline-flex; align-items: center; gap: 4px; }
+.chip-x { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0 2px; font: inherit; }
+.chip-cat { margin-left: 6px; }
+.item-star { color: #b7791f; }
+.list-controls { flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.list-controls select { max-width: 130px; }
+.meeting-group { display: flex; flex-direction: column; }
+.group-head { text-align: left; border: 0; background: transparent; color: var(--muted, inherit); font: inherit; font-size: 12px; font-weight: 600; padding: 8px 4px 2px; cursor: pointer; }

@@ -30,6 +30,15 @@ pub fn markdown_with_assist(meeting: &Meeting, segments: &[TranscriptSegment], a
     if meeting.has_system_audio {
         facts.push("microphone and the other participants".to_string());
     }
+    if meeting.starred {
+        facts.push("starred".to_string());
+    }
+    if !meeting.category.is_empty() {
+        facts.push(format!("category: {}", meeting.category));
+    }
+    if !meeting.labels.is_empty() {
+        facts.push(format!("labels: {}", meeting.labels.join(", ")));
+    }
     out.push_str(&format!("*{}*\n\n", facts.join(" · ")));
 
     let agenda = meeting.agenda.trim();
@@ -191,6 +200,19 @@ mod tests {
         // Microphone only: no labels.
         let md = markdown(&meeting(|_| {}), &[TranscriptSegment::new(1_000, 2_000, "Hello")], "now");
         assert!(md.ends_with("## Transcript\n\n**[0:01]** Hello\n"), "{md}");
+    }
+
+    #[test]
+    fn star_category_and_labels_show_in_the_header_only_when_set() {
+        let plain = markdown_with_assist(&meeting(|_| {}), &[], &[], "Mon 14 Dec");
+        assert!(!plain.contains("starred") && !plain.contains("category") && !plain.contains("labels"));
+        let m = meeting(|m| {
+            m.starred = true;
+            m.category = "Stand-up".into();
+            m.labels = vec!["Acme".into(), "q4".into()];
+        });
+        let md = markdown_with_assist(&m, &[], &[], "Mon 14 Dec");
+        assert!(md.contains("starred · category: Stand-up · labels: Acme, q4"), "{md}");
     }
 
     #[test]

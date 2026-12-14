@@ -29,6 +29,53 @@ pub fn delete_meeting(state: State<AppState>, id: i64) -> Result<()> {
     db.drop_empty_tracks() // a track that only this meeting made goes with it
 }
 
+/// What the person says a meeting is: star, category, labels. Single and several at once.
+#[tauri::command]
+pub fn meeting_set_starred(state: State<AppState>, id: i64, starred: bool) -> Result<Meeting> {
+    state.db.lock().unwrap().set_starred(id, starred)
+}
+
+#[tauri::command]
+pub fn meeting_set_category(state: State<AppState>, id: i64, category: String) -> Result<Meeting> {
+    state.db.lock().unwrap().set_category(id, &category)
+}
+
+#[tauri::command]
+pub fn meeting_add_label(state: State<AppState>, id: i64, label: String) -> Result<Meeting> {
+    state.db.lock().unwrap().add_label(id, &label)
+}
+
+#[tauri::command]
+pub fn meeting_remove_label(state: State<AppState>, id: i64, label: String) -> Result<Meeting> {
+    state.db.lock().unwrap().remove_label(id, &label)
+}
+
+#[tauri::command]
+pub fn meetings_set_starred(state: State<AppState>, ids: Vec<i64>, starred: bool) -> Result<()> {
+    state.db.lock().unwrap().set_meetings_starred(&ids, starred)
+}
+
+#[tauri::command]
+pub fn meetings_set_category(state: State<AppState>, ids: Vec<i64>, category: String) -> Result<()> {
+    state.db.lock().unwrap().set_meetings_category(&ids, &category)
+}
+
+#[tauri::command]
+pub fn meetings_add_label(state: State<AppState>, ids: Vec<i64>, label: String) -> Result<()> {
+    state.db.lock().unwrap().add_label_to_meetings(&ids, &label)
+}
+
+/// The starter categories plus the ones in use, and the labels in use (for the pickers).
+#[tauri::command]
+pub fn meeting_categories(state: State<AppState>) -> Result<Vec<String>> {
+    state.db.lock().unwrap().categories()
+}
+
+#[tauri::command]
+pub fn meeting_labels(state: State<AppState>) -> Result<Vec<String>> {
+    state.db.lock().unwrap().labels()
+}
+
 /// Delete several meetings at once (not the one being recorded).
 #[tauri::command]
 pub fn delete_meetings(state: State<AppState>, ids: Vec<i64>) -> Result<()> {

@@ -1,3 +1,4 @@
+import MeetingTags from "./MeetingTags";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, Meeting } from "../api";
 import type { ModelLoadEvent } from "../api";
@@ -187,6 +188,7 @@ export default function MeetingView(props: Props) {
           {!recording && <Menu items={items} label="More actions" />}
         </div>
         <p className="meta">{meta.join(" · ")}</p>
+        <MeetingTags meeting={meeting} notify={notify} onChange={onChange} />
         {confirmDelete && (
           <div className="confirm-bar" role="alert">
             <span>Delete this meeting and its audio?</span>

@@ -419,3 +419,11 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. Sidebar, **Select**: tick boxes appear; the meeting being recorded cannot be ticked.
 2. Tick two or more (or **Select all**), click **Delete…**: a red bar asks, naming the count.
 3. **Cancel** keeps everything; **Delete N** removes them and their audio folders from disk. There is no Undo.
+
+## 6w. Stars, categories, labels, grouping
+
+1. The meeting list shows Today / Yesterday / This week / Last week / month headings; click one to fold it, restart the app: it stays folded.
+2. Open a meeting: **Star**, pick a category (or **New category...**), type a label and press Enter; **x** on a label removes it.
+3. Sidebar: **Group: category** regroups; **Starred**, **Any category** and **Any label** filter the list; **Show all** clears them.
+4. **Select**, tick several: **Star**, **Category...**, **Add label + Enter** change them together; **Delete...** still asks first.
+5. Export a starred meeting to Markdown: the line under the title says starred, the category and the labels.
