@@ -189,6 +189,29 @@ fn corrections_work_and_can_be_undone() {
 }
 
 #[test]
+fn a_removed_track_stays_removed_when_meetings_are_filed_again_or_a_new_one_comes() {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(31);
+    let mut ids = vec![];
+    for _ in 0..3 {
+        let c = add_meeting(&db, "contract", &lines_about(CONTRACT, 12, &mut r), &[]);
+        file_meeting(&db, &HeuristicModel, c, &Config::default()).unwrap();
+        ids.push(c);
+    }
+    let t = db.tracks().unwrap();
+    assert_eq!(t.len(), 1, "a track exists to remove");
+    db.delete_track(t[0].id).unwrap();
+    assert!(db.tracks().unwrap().is_empty());
+    for c in &ids {
+        file_meeting(&db, &HeuristicModel, *c, &Config::default()).unwrap();
+    }
+    assert!(db.tracks().unwrap().is_empty(), "filing the same meetings again does not bring it back");
+    let n = add_meeting(&db, "contract again", &lines_about(CONTRACT, 12, &mut r), &[]);
+    file_meeting(&db, &HeuristicModel, n, &Config::default()).unwrap();
+    assert!(db.tracks().unwrap().is_empty(), "one new meeting on the removed topic is not enough to remake it");
+}
+
+#[test]
 fn a_later_meeting_that_says_done_suggests_closing_an_open_action() {
     let db = Db::open_in_memory().unwrap();
     let mut r = Lcg::new(8);
