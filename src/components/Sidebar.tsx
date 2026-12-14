@@ -13,6 +13,8 @@ interface Props {
   transcribingId: number | null;
   models: ModelsState;
   onSelect: (id: number) => void;
+  /** Delete these meetings (the app confirms first, here). */
+  onDeleteMany: (ids: number[]) => Promise<void>;
   onNewRecording: () => void;
   onNewNotes: () => void;
   onImport: () => void;
@@ -42,11 +44,17 @@ function modelStatus(ms: ModelsState): { dot: string; text: string } {
   return { dot: "dot-ok", text: "Models ready" };
 }
 
-export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onNewRecording, onNewNotes, onImport, onOpenSettings, onOpenTracks, tracksOpen, tracks, listenMode, hidden }: Props) {
+export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onDeleteMany, onNewRecording, onNewNotes, onImport, onOpenSettings, onOpenTracks, tracksOpen, tracks, listenMode, hidden }: Props) {
   const status = modelStatus(models);
   const [query, setQuery] = useState("");
   const search = useSearch(query);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // the meeting being recorded or transcribed cannot be deleted
+  const busyId = (id: number) => id === recordingId || id === transcribingId;
   const openActions = tracks.reduce((n, t) => n + t.open_actions, 0);
   // The ones the person marked: Now first, then Next (the app never marks any by itself).
   const focus = tracks.filter((t) => t.priority === "now" || t.priority === "next").sort((a, b) => (a.priority === b.priority ? 0 : a.priority === "now" ? -1 : 1));
@@ -131,7 +139,68 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
             ))}
           </div>
         )}
-        <div className="side-heading">{query.trim() ? "Search results" : "Recent meetings"}</div>
+        <div className="side-heading row">
+          <span>{query.trim() ? "Search results" : "Recent meetings"}</span>
+          {query.trim() === "" && meetings.length > 0 && (
+            <button
+              className="btn btn-sm"
+              aria-pressed={picking}
+              onClick={() => {
+                setPicking(!picking);
+                setPicked([]);
+                setConfirming(false);
+              }}
+            >
+              {picking ? "Done selecting" : "Select"}
+            </button>
+          )}
+        </div>
+        {picking && (
+          <div className="bulk-bar" role="group" aria-label="Changes for the selected meetings">
+            <strong>{picked.length} selected</strong>
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                const all = meetings.filter((m) => !busyId(m.id)).map((m) => m.id);
+                setPicked(picked.length === all.length ? [] : all);
+              }}
+            >
+              {picked.length > 0 && picked.length === meetings.filter((m) => !busyId(m.id)).length ? "Select none" : "Select all"}
+            </button>
+            <button className="btn btn-sm btn-danger-text" disabled={picked.length === 0} onClick={() => setConfirming(true)}>
+              Delete…
+            </button>
+          </div>
+        )}
+        {picking && confirming && (
+          <div className="confirm-bar" role="alert">
+            <span>
+              Delete {picked.length} meeting{picked.length === 1 ? "" : "s"} and their audio? This cannot be undone.
+            </span>
+            <button
+              className="btn btn-sm btn-danger"
+              disabled={deleting}
+              onClick={async () => {
+                setDeleting(true);
+                try {
+                  await onDeleteMany(picked);
+                  setPicked([]);
+                  setPicking(false);
+                  setConfirming(false);
+                } catch {
+                  /* the app already showed the error; keep the selection */
+                } finally {
+                  setDeleting(false);
+                }
+              }}
+            >
+              Delete {picked.length}
+            </button>
+            <button className="btn btn-sm" onClick={() => setConfirming(false)}>
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
 
       <nav className="meeting-list" aria-label={query.trim() ? "Search results" : "Meetings"}>
@@ -140,11 +209,21 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
         )}
         {query.trim() === "" && meetings.length === 0 && <p className="muted pad">No meetings yet.</p>}
         {query.trim() === "" && meetings.map((m) => (
+          <div key={m.id} className={picking ? "item-row picking" : "item-row"}>
+          {picking && (
+            <input
+              type="checkbox"
+              className="item-select"
+              aria-label={`Select meeting ${m.title}`}
+              disabled={busyId(m.id)}
+              checked={picked.includes(m.id)}
+              onChange={(e) => setPicked((cur) => (e.target.checked ? [...cur, m.id] : cur.filter((x) => x !== m.id)))}
+            />
+          )}
           <button
-            key={m.id}
             className={m.id === selectedId ? "item active" : "item"}
             aria-current={m.id === selectedId ? "true" : undefined}
-            onClick={() => onSelect(m.id)}
+            onClick={() => (picking && !busyId(m.id) ? setPicked((cur) => (cur.includes(m.id) ? cur.filter((x) => x !== m.id) : [...cur, m.id])) : onSelect(m.id))}
           >
             <span className="item-title">{m.title}</span>
             <span className="item-meta">
@@ -153,6 +232,7 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
               {statusChip(m, recordingId, transcribingId)}
             </span>
           </button>
+          </div>
         ))}
       </nav>
 

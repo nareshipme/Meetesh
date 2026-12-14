@@ -72,6 +72,7 @@ pub fn run() {
             meetings::list_meetings,
             meetings::rename_meeting,
             meetings::delete_meeting,
+            meetings::delete_meetings,
             meetings::set_agenda,
             meetings::search_meetings,
             meetings::meeting_markdown,
