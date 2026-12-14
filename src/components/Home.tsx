@@ -16,7 +16,7 @@ interface Props {
 
 /** The page shown when nothing is open: where you left off, what is still to do, and what happened lately. */
 export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, onNewRecording, onNewNotes, notify }: Props) {
-  const { groups, tracks, chips, setDone } = useHome(meetings, tracksOn);
+  const { groups, tracks, chips, setDone, removeAction } = useHome(meetings, tracksOn);
   const finished = meetings.filter((m) => m.status !== "recording");
   const last = finished[0];
   const total = groups.reduce((n, g) => n + g.actions.length, 0);
@@ -33,6 +33,15 @@ export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, o
       <input type="checkbox" checked={false} aria-label={`Done: ${a.text}`} onChange={() => setDone(a.id, true).catch(() => notify("error", "Could not update the action"))} />
       <span className="home-action-text">{a.text}</span>
       {a.closed_hint ? <span className="chip chip-warm">Looks done: {a.closed_hint}</span> : <span className="muted">{titleOf(a.meeting_id)}</span>}
+      <button
+        type="button"
+        className="btn btn-sm btn-danger-text"
+        aria-label={`Remove: ${a.text}`}
+        title="Remove this action item (Undo is on the Tracks page)"
+        onClick={() => removeAction(a.id).catch(() => notify("error", "Could not remove the action"))}
+      >
+        Remove
+      </button>
     </label>
   );
 

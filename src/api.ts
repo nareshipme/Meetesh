@@ -416,6 +416,8 @@ export const api = {
   trackSplit: (id: number, segmentIds: number[], name: string) => invoke<number>("track_split", { id, segmentIds, name }),
   trackRejectSegment: (segmentId: number) => invoke<void>("track_reject_segment", { segmentId }),
   trackSetActionDone: (id: number, done: boolean) => invoke<void>("track_set_action_done", { id, done }),
+  trackEditAction: (id: number, text: string) => invoke<void>("track_edit_action", { id, text }),
+  trackDeleteAction: (id: number) => invoke<void>("track_delete_action", { id }),
   tracksUndo: () => invoke<boolean>("tracks_undo"),
   tracksCanUndo: () => invoke<boolean>("tracks_can_undo"),
   onTracksChanged: (cb: () => void) => listen("tracks-changed", () => cb()),

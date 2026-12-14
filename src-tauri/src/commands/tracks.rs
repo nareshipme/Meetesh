@@ -103,6 +103,18 @@ pub fn track_reject_segment(app: AppHandle, state: State<AppState>, segment_id: 
     })
 }
 
+/// Change what an action item says (kept when its meeting is filed again).
+#[tauri::command]
+pub fn track_edit_action(app: AppHandle, state: State<AppState>, id: i64, text: String) -> Result<()> {
+    correct(&app, &state, |db| db.edit_action(id, &text))
+}
+
+/// Remove an action item (it can be undone, and it is not made again).
+#[tauri::command]
+pub fn track_delete_action(app: AppHandle, state: State<AppState>, id: i64) -> Result<()> {
+    correct(&app, &state, |db| db.delete_action(id))
+}
+
 #[tauri::command]
 pub fn track_set_action_done(app: AppHandle, state: State<AppState>, id: i64, done: bool) -> Result<()> {
     correct(&app, &state, |db| db.set_action_done(id, done))

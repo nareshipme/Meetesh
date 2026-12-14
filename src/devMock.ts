@@ -498,6 +498,18 @@ export function installMock(variant: string) {
           tActions.forEach((x) => x.id === a.id && (x.done = a.done));
           tCount();
           return null;
+        case "track_edit_action":
+          tSnap();
+          tActions.forEach((x) => x.id === a.id && (x.text = String(a.text).trim() || x.text));
+          tCount();
+          return null;
+        case "track_delete_action": {
+          tSnap();
+          const i = tActions.findIndex((x) => x.id === a.id);
+          if (i >= 0) tActions.splice(i, 1);
+          tCount();
+          return null;
+        }
         case "tracks_can_undo":
           return tUndo.length > 0;
         case "tracks_undo": {

@@ -212,6 +212,37 @@ fn a_removed_track_stays_removed_when_meetings_are_filed_again_or_a_new_one_come
 }
 
 #[test]
+fn an_action_you_edited_or_removed_stays_that_way_when_its_meeting_is_filed_again() {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(41);
+    for _ in 0..2 {
+        let c = add_meeting(&db, "contract", &lines_about(CONTRACT, 12, &mut r), &[]);
+        file_meeting(&db, &HeuristicModel, c, &Config::default()).unwrap();
+    }
+    let m = add_meeting(&db, "Sync", &lines_about(CONTRACT, 12, &mut r), &["Send the renewal invoice to the vendor", "Review the contract terms with legal"]);
+    file_meeting(&db, &HeuristicModel, m, &Config::default()).unwrap();
+    let t = db.tracks().unwrap().remove(0);
+    let acts = db.track_detail(t.id).unwrap().actions;
+    assert_eq!(acts.len(), 2);
+    let invoice = acts.iter().find(|a| a.text.starts_with("Send")).unwrap().id;
+    let legal = acts.iter().find(|a| a.text.starts_with("Review")).unwrap().id;
+    assert!(db.edit_action(invoice, "   ").is_err(), "empty text is refused");
+    db.edit_action(invoice, "Send the *corrected* invoice").unwrap();
+    db.delete_action(legal).unwrap();
+    let snap_text = |db: &Db| db.track_detail(t.id).unwrap().actions.into_iter().map(|a| a.text).collect::<Vec<_>>();
+    assert_eq!(snap_text(&db), vec!["Send the *corrected* invoice".to_string()]);
+    assert_eq!(db.tracks().unwrap()[0].open_actions, 1, "the removed one is not counted");
+    file_meeting(&db, &HeuristicModel, m, &Config::default()).unwrap();
+    assert_eq!(snap_text(&db), vec!["Send the *corrected* invoice".to_string()], "filing again keeps the edit and does not bring the removed one or the old wording back");
+    // undo of a removal brings it back as it was
+    let snap = db.tracks_snapshot().unwrap();
+    db.delete_action(invoice).unwrap();
+    assert!(snap_text(&db).is_empty());
+    db.tracks_restore(&snap).unwrap();
+    assert_eq!(snap_text(&db).len(), 1);
+}
+
+#[test]
 fn a_later_meeting_that_says_done_suggests_closing_an_open_action() {
     let db = Db::open_in_memory().unwrap();
     let mut r = Lcg::new(8);

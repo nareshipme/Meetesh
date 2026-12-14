@@ -250,6 +250,9 @@ pub fn file_meeting(db: &Db, model: &dyn TrackModel, meeting_id: i64, cfg: &Conf
     // actions: to the track of the stretch they are closest to, otherwise unfiled
     let mut new_actions: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
     for (a, ac) in action_list.iter().zip(&action_counts) {
+        if db.action_is_held(meeting_id, a)? {
+            continue; // the person edited or removed this one
+        }
         let best = parts.iter().enumerate().filter(|(i, _)| placed[*i].is_some()).map(|(i, _)| (i, cosine(ac, &part_counts[i], &idf))).max_by(|x, y| x.1.partial_cmp(&y.1).unwrap());
         let track = best.filter(|b| b.1 >= cfg.action_at).and_then(|b| placed[b.0]);
         let id = db.add_track_action(track, meeting_id, a)?;

@@ -76,7 +76,7 @@ pub struct TrackDetail {
 pub struct Snapshot {
     tracks: Vec<(i64, String, String, String, i64, i64, String, String)>,
     segments: Vec<(i64, Option<i64>, i64, i64, i64, String, u32, String, Option<i64>)>,
-    actions: Vec<(i64, Option<i64>, i64, String, bool, String, i64, String, String, Option<i64>)>,
+    actions: Vec<(i64, Option<i64>, i64, String, bool, String, i64, String, String, Option<i64>, i64, String)>,
 }
 
 const SEG_COLS: &str = "s.id, s.track_id, s.meeting_id, m.title, m.created_at, s.start_ms, s.end_ms, s.excerpt, s.words, s.state, s.rejected_from";
@@ -106,7 +106,7 @@ impl Db {
         let mut stmt = self.conn.prepare(
             "SELECT t.id, t.name, t.name_source, t.summary, t.created_at, t.updated_at,
                     (SELECT COUNT(DISTINCT meeting_id) FROM track_segments WHERE track_id = t.id AND state = 'assigned'),
-                    (SELECT COUNT(*) FROM track_actions WHERE track_id = t.id AND done = 0),
+                    (SELECT COUNT(*) FROM track_actions WHERE track_id = t.id AND done = 0 AND hold < 2),
                     t.priority, t.status
                FROM tracks t ORDER BY t.updated_at DESC, t.id DESC",
         )?;
@@ -123,7 +123,7 @@ impl Db {
               WHERE s.track_id = ?1 AND s.state = 'assigned' ORDER BY m.created_at DESC, s.start_ms"
         ))?;
         let segments = stmt.query_map(params![id], seg_row)?.collect::<std::result::Result<_, _>>()?;
-        let mut stmt = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at FROM track_actions WHERE track_id = ?1 ORDER BY done, created_at DESC, id DESC")?;
+        let mut stmt = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at FROM track_actions WHERE track_id = ?1 AND hold < 2 ORDER BY done, created_at DESC, id DESC")?;
         let actions = stmt.query_map(params![id], action_row)?.collect::<std::result::Result<_, _>>()?;
         Ok(TrackDetail { track, segments, actions })
     }
@@ -142,7 +142,7 @@ impl Db {
     }
 
     pub fn track_actions_open(&self, track_id: i64) -> Result<Vec<TrackAction>> {
-        let mut stmt = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at FROM track_actions WHERE track_id = ?1 AND done = 0")?;
+        let mut stmt = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at FROM track_actions WHERE track_id = ?1 AND done = 0 AND hold < 2")?;
         let rows: Vec<_> = stmt.query_map(params![track_id], action_row)?.collect::<std::result::Result<_, _>>()?;
         Ok(rows)
     }
@@ -250,6 +250,35 @@ impl Db {
         Ok(())
     }
 
+    /// Change what an action item says. It then survives filing its meeting again (and the original wording is not added back).
+    pub fn edit_action(&self, id: i64, text: &str) -> Result<()> {
+        let text: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().filter(|c| !c.is_control()).take(500).collect();
+        if text.is_empty() {
+            return Err(Error::Other("An action item needs some text.".into()));
+        }
+        self.conn.execute(
+            "UPDATE track_actions SET orig_text = CASE WHEN orig_text = '' THEN text ELSE orig_text END, text = ?2, hold = MAX(hold, 1) WHERE id = ?1",
+            params![id, text],
+        )?;
+        Ok(())
+    }
+
+    /// Remove an action item for good: it is hidden everywhere and not made again when its meeting is filed again.
+    pub fn delete_action(&self, id: i64) -> Result<()> {
+        self.conn.execute("UPDATE track_actions SET hold = 2 WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    /// Whether the person already edited or removed an action item of this meeting that the notes word like this.
+    pub fn action_is_held(&self, meeting_id: i64, text: &str) -> Result<bool> {
+        let n: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM track_actions WHERE meeting_id = ?1 AND hold > 0 AND (text = ?2 OR orig_text = ?2)",
+            params![meeting_id, text],
+            |r| r.get(0),
+        )?;
+        Ok(n > 0)
+    }
+
     pub fn add_track_action(&self, track_id: Option<i64>, meeting_id: i64, text: &str) -> Result<i64> {
         self.conn.execute("INSERT INTO track_actions (track_id, meeting_id, text, done, closed_hint, created_at) VALUES (?1, ?2, ?3, 0, '', ?4)", params![track_id, meeting_id, text, now()])?;
         Ok(self.conn.last_insert_rowid())
@@ -259,7 +288,7 @@ impl Db {
     /// (segments they took out of a track, actions they ticked) stays.
     pub fn clear_automatic_tracks(&self, meeting_id: i64) -> Result<()> {
         self.conn.execute("DELETE FROM track_segments WHERE meeting_id = ?1 AND state IN ('assigned','candidate')", params![meeting_id])?;
-        self.conn.execute("DELETE FROM track_actions WHERE meeting_id = ?1 AND done = 0", params![meeting_id])?;
+        self.conn.execute("DELETE FROM track_actions WHERE meeting_id = ?1 AND done = 0 AND hold = 0", params![meeting_id])?;
         Ok(())
     }
 
@@ -277,8 +306,8 @@ impl Db {
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
         let segments = self.conn.prepare("SELECT id, track_id, meeting_id, start_ms, end_ms, excerpt, words, state, rejected_from FROM track_segments")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
-        let actions = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at FROM track_actions")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, i64>(4)? != 0, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        let actions = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at, hold, orig_text FROM track_actions")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, i64>(4)? != 0, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?, r.get(11)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
         serde_json::to_string(&Snapshot { tracks, segments, actions }).map_err(|e| Error::Other(e.to_string()))
     }
 
@@ -304,7 +333,7 @@ impl Db {
             if exists == 0 {
                 continue;
             }
-            tx.execute("INSERT INTO track_actions (id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)", params![a.0, a.1, a.2, a.3, a.4 as i64, a.5, a.6, a.7, a.8, a.9])?;
+            tx.execute("INSERT INTO track_actions (id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at, hold, orig_text) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)", params![a.0, a.1, a.2, a.3, a.4 as i64, a.5, a.6, a.7, a.8, a.9, a.10, a.11])?;
         }
         tx.commit()?;
         Ok(())
