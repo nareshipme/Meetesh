@@ -1,10 +1,13 @@
 import Logo from "./Logo";
 import { useEffect, useRef, useState } from "react";
 import type { ListenState, Meeting, Track } from "../api";
+import type { Notify } from "../hooks/useToasts";
 import { useSearch } from "../hooks/useSearch";
 import SearchResults from "./SearchResults";
 import type { ModelsState } from "../hooks/useModels";
-import { fmtDuration, fmtWhen } from "../lib/format";
+import { api } from "../api";
+import { errorText, fmtDuration, fmtWhen } from "../lib/format";
+import { groupMeetings, GroupBy, STARTER_CATEGORIES } from "../lib/groupMeetings";
 
 interface Props {
   meetings: Meeting[];
@@ -15,6 +18,9 @@ interface Props {
   onSelect: (id: number) => void;
   /** Delete these meetings (the app confirms first, here). */
   onDeleteMany: (ids: number[]) => Promise<void>;
+  /** Stars, categories or labels changed; read the meetings again. */
+  onChanged: () => void;
+  notify: Notify;
   onNewRecording: () => void;
   onNewNotes: () => void;
   onImport: () => void;
@@ -44,7 +50,7 @@ function modelStatus(ms: ModelsState): { dot: string; text: string } {
   return { dot: "dot-ok", text: "Models ready" };
 }
 
-export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onDeleteMany, onNewRecording, onNewNotes, onImport, onOpenSettings, onOpenTracks, tracksOpen, tracks, listenMode, hidden }: Props) {
+export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onDeleteMany, onChanged, notify, onNewRecording, onNewNotes, onImport, onOpenSettings, onOpenTracks, tracksOpen, tracks, listenMode, hidden }: Props) {
   const status = modelStatus(models);
   const [query, setQuery] = useState("");
   const search = useSearch(query);
@@ -55,6 +61,57 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
   const [deleting, setDeleting] = useState(false);
   // the meeting being recorded or transcribed cannot be deleted
   const busyId = (id: number) => id === recordingId || id === transcribingId;
+  // How the list is shown (remembered): sections by date by default, or by category, or none.
+  const [groupBy, setGroupByRaw] = useState<GroupBy>(() => {
+    try {
+      const v = localStorage.getItem("meetesh.groupBy");
+      return v === "category" || v === "none" ? v : "date";
+    } catch {
+      return "date";
+    }
+  });
+  const setGroupBy = (g: GroupBy) => {
+    setGroupByRaw(g);
+    try {
+      localStorage.setItem("meetesh.groupBy", g);
+    } catch {
+      /* not remembered */
+    }
+  };
+  const [closed, setClosed] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("meetesh.groupsClosed") ?? "[]");
+    } catch {
+      return [];
+    }
+  });
+  const toggleGroup = (key: string) =>
+    setClosed((cur) => {
+      const next = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key];
+      try {
+        localStorage.setItem("meetesh.groupsClosed", JSON.stringify(next));
+      } catch {
+        /* not remembered */
+      }
+      return next;
+    });
+  const [onlyStarred, setOnlyStarred] = useState(false);
+  const [onlyCategory, setOnlyCategory] = useState("");
+  const [onlyLabel, setOnlyLabel] = useState("");
+  const allLabels = Array.from(new Set(meetings.flatMap((m) => m.labels))).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  const allCategories = Array.from(new Set([...STARTER_CATEGORIES, ...meetings.map((m) => m.category).filter(Boolean)]));
+  const shown = meetings.filter((m) => (!onlyStarred || m.starred) && (!onlyCategory || m.category === onlyCategory) && (!onlyLabel || m.labels.includes(onlyLabel)));
+  const groups = groupMeetings(shown, groupBy);
+  const filtering = onlyStarred || onlyCategory !== "" || onlyLabel !== "";
+  const [bulkLabel, setBulkLabel] = useState("");
+  async function tagMany(f: () => Promise<unknown>) {
+    try {
+      await f();
+      onChanged();
+    } catch (e) {
+      notify("error", errorText(e));
+    }
+  }
   const openActions = tracks.reduce((n, t) => n + t.open_actions, 0);
   // The ones the person marked: Now first, then Next (the app never marks any by itself).
   const focus = tracks.filter((t) => t.priority === "now" || t.priority === "next").sort((a, b) => (a.priority === b.priority ? 0 : a.priority === "now" ? -1 : 1));
@@ -155,18 +212,82 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
             </button>
           )}
         </div>
+        {query.trim() === "" && meetings.length > 0 && (
+          <div className="list-controls row" role="group" aria-label="Show meetings">
+            <select aria-label="Group meetings by" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
+              <option value="date">Group: date</option>
+              <option value="category">Group: category</option>
+              <option value="none">No groups</option>
+            </select>
+            <button className="btn btn-sm" aria-pressed={onlyStarred} title="Only starred meetings" onClick={() => setOnlyStarred(!onlyStarred)}>
+              {onlyStarred ? "★" : "☆"} Starred
+            </button>
+            <select aria-label="Only this category" value={onlyCategory} onChange={(e) => setOnlyCategory(e.target.value)}>
+              <option value="">Any category</option>
+              {allCategories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            {allLabels.length > 0 && (
+              <select aria-label="Only this label" value={onlyLabel} onChange={(e) => setOnlyLabel(e.target.value)}>
+                <option value="">Any label</option>
+                {allLabels.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
         {picking && (
           <div className="bulk-bar" role="group" aria-label="Changes for the selected meetings">
             <strong>{picked.length} selected</strong>
             <button
               className="btn btn-sm"
               onClick={() => {
-                const all = meetings.filter((m) => !busyId(m.id)).map((m) => m.id);
+                const all = shown.filter((m) => !busyId(m.id)).map((m) => m.id);
                 setPicked(picked.length === all.length ? [] : all);
               }}
             >
-              {picked.length > 0 && picked.length === meetings.filter((m) => !busyId(m.id)).length ? "Select none" : "Select all"}
+              {picked.length > 0 && picked.length === shown.filter((m) => !busyId(m.id)).length ? "Select none" : "Select all"}
             </button>
+            <button className="btn btn-sm" disabled={picked.length === 0} onClick={() => tagMany(() => api.meetingsSetStarred(picked, true))}>
+              ★ Star
+            </button>
+            <button className="btn btn-sm" disabled={picked.length === 0} onClick={() => tagMany(() => api.meetingsSetStarred(picked, false))}>
+              Unstar
+            </button>
+            <select
+              aria-label="Set category for the selected meetings"
+              value=""
+              disabled={picked.length === 0}
+              onChange={(e) => e.target.value !== "" && tagMany(() => api.meetingsSetCategory(picked, e.target.value === "\u0000none" ? "" : e.target.value))}
+            >
+              <option value="">Category…</option>
+              <option value={"\u0000none"}>No category</option>
+              {allCategories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Add a label to the selected meetings"
+              placeholder="Add label + Enter"
+              value={bulkLabel}
+              disabled={picked.length === 0}
+              maxLength={40}
+              onChange={(e) => setBulkLabel(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && bulkLabel.trim()) {
+                  tagMany(() => api.meetingsAddLabel(picked, bulkLabel));
+                  setBulkLabel("");
+                }
+              }}
+            />
             <button className="btn btn-sm btn-danger-text" disabled={picked.length === 0} onClick={() => setConfirming(true)}>
               Delete…
             </button>
@@ -208,32 +329,55 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
           <SearchResults query={query} results={search.results} error={search.error} selectedId={selectedId} onSelect={onSelect} />
         )}
         {query.trim() === "" && meetings.length === 0 && <p className="muted pad">No meetings yet.</p>}
-        {query.trim() === "" && meetings.map((m) => (
-          <div key={m.id} className={picking ? "item-row picking" : "item-row"}>
-          {picking && (
-            <input
-              type="checkbox"
-              className="item-select"
-              aria-label={`Select meeting ${m.title}`}
-              disabled={busyId(m.id)}
-              checked={picked.includes(m.id)}
-              onChange={(e) => setPicked((cur) => (e.target.checked ? [...cur, m.id] : cur.filter((x) => x !== m.id)))}
-            />
-          )}
-          <button
-            className={m.id === selectedId ? "item active" : "item"}
-            aria-current={m.id === selectedId ? "true" : undefined}
-            onClick={() => (picking && !busyId(m.id) ? setPicked((cur) => (cur.includes(m.id) ? cur.filter((x) => x !== m.id) : [...cur, m.id])) : onSelect(m.id))}
-          >
-            <span className="item-title">{m.title}</span>
-            <span className="item-meta">
-              {fmtWhen(m.created_at)}
-              {m.duration_ms > 0 && <> · {fmtDuration(m.duration_ms)}</>}
-              {statusChip(m, recordingId, transcribingId)}
-            </span>
-          </button>
-          </div>
-        ))}
+        {query.trim() === "" && meetings.length > 0 && shown.length === 0 && (
+          <p className="muted pad">
+            No meeting matches.{" "}
+            <button className="btn btn-sm" onClick={() => (setOnlyStarred(false), setOnlyCategory(""), setOnlyLabel(""))}>
+              Show all
+            </button>
+          </p>
+        )}
+        {query.trim() === "" &&
+          groups.map((g) => (
+            <section key={g.key} className="meeting-group" aria-label={g.label || "Meetings"}>
+              {g.label !== "" && (
+                <button className="group-head" aria-expanded={!closed.includes(g.key)} onClick={() => toggleGroup(g.key)}>
+                  <span aria-hidden>{closed.includes(g.key) ? "▸" : "▾"}</span> {g.label} <span className="muted small">{g.items.length}</span>
+                </button>
+              )}
+              {(g.label === "" || !closed.includes(g.key)) &&
+                g.items.map((m) => (
+                <div key={m.id} className={picking ? "item-row picking" : "item-row"}>
+                  {picking && (
+                    <input
+                      type="checkbox"
+                      className="item-select"
+                      aria-label={`Select meeting ${m.title}`}
+                      disabled={busyId(m.id)}
+                      checked={picked.includes(m.id)}
+                      onChange={(e) => setPicked((cur) => (e.target.checked ? [...cur, m.id] : cur.filter((x) => x !== m.id)))}
+                    />
+                  )}
+                  <button
+                    className={m.id === selectedId ? "item active" : "item"}
+                    aria-current={m.id === selectedId ? "true" : undefined}
+                    onClick={() => (picking && !busyId(m.id) ? setPicked((cur) => (cur.includes(m.id) ? cur.filter((x) => x !== m.id) : [...cur, m.id])) : onSelect(m.id))}
+                  >
+                    <span className="item-title">
+                      {m.starred && <span className="item-star" aria-label="Starred">★ </span>}
+                      {m.title}
+                    </span>
+                    <span className="item-meta">
+                      {fmtWhen(m.created_at)}
+                      {m.category && <span className="chip chip-cat">{m.category}</span>}
+                      {m.duration_ms > 0 && <> · {fmtDuration(m.duration_ms)}</>}
+                      {statusChip(m, recordingId, transcribingId)}
+                    </span>
+                  </button>
+                </div>
+                ))}
+            </section>
+          ))}
       </nav>
 
       <div className="sidebar-privacy">Your audio stays on this computer</div>

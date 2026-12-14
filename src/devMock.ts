@@ -57,7 +57,7 @@ const CATALOG = [
 ] as const;
 
 export function installMock(variant: string) {
-  let nextId = 3;
+  let nextId = 6;
   let recordingId: number | null = null;
   let modelInstalled = !["nomodel", "fresh"].includes(variant);
   let assistInstalled = !["nomodel", "noassist", "partial", "dlfail", "fresh"].includes(variant);
@@ -90,6 +90,9 @@ export function installMock(variant: string) {
     duration_ms: 0,
     audio_dir: "",
     has_system_audio: false,
+    starred: false,
+    category: "",
+    labels: [],
     ...extra,
   });
 
@@ -99,6 +102,9 @@ export function installMock(variant: string) {
       : [
           meeting(2, "Weekly product sync", 3600 * 3, { duration_ms: 52_000, title_source: "user", transcript_model: "whisper-base.en", audio_dir: variant === "noaudio" ? "" : "/tmp/2", has_system_audio: true, summary: SAMPLE_NOTES, summary_model: "gemma-4-e2b-it" }),
           meeting(1, "Meeting on Fri 20 Nov, 4:40 PM", 3600 * 30, { duration_ms: 1_805_000, status: "recovered", audio_dir: "/tmp/1" }),
+          meeting(3, "Acme customer call", 3600 * 24 * 5, { duration_ms: 1_200_000, title_source: "user", category: "Customer", labels: ["Acme"], starred: true }),
+          meeting(4, "Daily stand-up", 3600 * 24 * 12, { duration_ms: 600_000, title_source: "user", category: "Stand-up" }),
+          meeting(5, "Quarterly planning", 3600 * 24 * 45, { duration_ms: 3_600_000, title_source: "user", category: "Planning", labels: ["q4"] }),
         ];
   transcripts.set(
     2,
@@ -420,6 +426,31 @@ export function installMock(variant: string) {
           find(a.id).title = a.title;
           find(a.id).title_source = "user";
           return find(a.id);
+        case "meeting_set_starred":
+          find(a.id).starred = !!a.starred;
+          return find(a.id);
+        case "meeting_set_category":
+          find(a.id).category = String(a.category).trim();
+          return find(a.id);
+        case "meeting_add_label":
+          if (!find(a.id).labels.includes(a.label.trim())) find(a.id).labels = [...find(a.id).labels, a.label.trim()].sort();
+          return find(a.id);
+        case "meeting_remove_label":
+          find(a.id).labels = find(a.id).labels.filter((l: string) => l !== a.label);
+          return find(a.id);
+        case "meetings_set_starred":
+          a.ids.forEach((i: number) => (find(i).starred = !!a.starred));
+          return null;
+        case "meetings_set_category":
+          a.ids.forEach((i: number) => (find(i).category = String(a.category).trim()));
+          return null;
+        case "meetings_add_label":
+          a.ids.forEach((i: number) => !find(i).labels.includes(a.label.trim()) && (find(i).labels = [...find(i).labels, a.label.trim()].sort()));
+          return null;
+        case "meeting_categories":
+          return Array.from(new Set(["Stand-up", "1:1", "Planning", "Review", "Customer", "Interview", "Other", ...meetings.map((m) => m.category).filter(Boolean)]));
+        case "meeting_labels":
+          return Array.from(new Set(meetings.flatMap((m) => m.labels))).sort();
         case "delete_meeting":
           meetings.splice(meetings.findIndex((m) => m.id === a.id), 1);
           return null;

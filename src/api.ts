@@ -19,6 +19,11 @@ export interface Meeting {
   audio_dir: string;
   /** The other participants (sound from this computer) were recorded as a second track. */
   has_system_audio: boolean;
+  /** Set by the person. */
+  starred: boolean;
+  /** One category ("" = none): Stand-up, 1:1, ... or their own. */
+  category: string;
+  labels: string[];
 }
 
 export interface SearchMatch {
@@ -430,6 +435,15 @@ export const api = {
   createMeeting: (title?: string) => invoke<Meeting>("create_meeting", { title }),
   renameMeeting: (id: number, title: string) => invoke<Meeting>("rename_meeting", { id, title }),
   deleteMeeting: (id: number) => invoke<void>("delete_meeting", { id }),
+  meetingSetStarred: (id: number, starred: boolean) => invoke<Meeting>("meeting_set_starred", { id, starred }),
+  meetingSetCategory: (id: number, category: string) => invoke<Meeting>("meeting_set_category", { id, category }),
+  meetingAddLabel: (id: number, label: string) => invoke<Meeting>("meeting_add_label", { id, label }),
+  meetingRemoveLabel: (id: number, label: string) => invoke<Meeting>("meeting_remove_label", { id, label }),
+  meetingsSetStarred: (ids: number[], starred: boolean) => invoke<void>("meetings_set_starred", { ids, starred }),
+  meetingsSetCategory: (ids: number[], category: string) => invoke<void>("meetings_set_category", { ids, category }),
+  meetingsAddLabel: (ids: number[], label: string) => invoke<void>("meetings_add_label", { ids, label }),
+  meetingCategories: () => invoke<string[]>("meeting_categories"),
+  meetingLabels: () => invoke<string[]>("meeting_labels"),
   deleteMeetings: (ids: number[]) => invoke<void>("delete_meetings", { ids }),
   searchMeetings: (query: string) => invoke<SearchResult[]>("search_meetings", { query }),
   meetingMarkdown: (id: number) => invoke<string>("meeting_markdown", { id }),

@@ -202,6 +202,8 @@ export default function App() {
             throw e;
           }
         }}
+        onChanged={refresh}
+        notify={notify}
         onNewRecording={newRecording}
         onNewNotes={newNotes}
         onImport={() => setImportOpen(true)}
