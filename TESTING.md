@@ -391,3 +391,10 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. Record a short meeting with hints or Now discussing, then open it and use Export to Markdown.
 2. The file ends with `## Live assist` listing each hint and discussion list with a time.
 3. A meeting with an empty Assist history exports with no such section.
+
+## 6s. Removing a track
+
+1. Tracks page: click **Remove** on a row. A red bar asks; **Remove** removes it, **Cancel** keeps it.
+2. **Undo** (top right) puts it back.
+3. Open a track, tick some meetings, **Split ticked...**: a name box appears in the page; type a name and press **Split**.
+4. Remove a track, then record or import a meeting on the same topic: the track does not come back by itself.

@@ -21,6 +21,9 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
   }, [focusId, select]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
+  // The webview has no native confirm/prompt dialogs (clicking did nothing), so these are asked inside the page.
+  const [confirmRemove, setConfirmRemove] = useState<{ id: number; name: string } | null>(null);
+  const [splitName, setSplitName] = useState<string | null>(null);
   const d = t.detail;
 
   return (
@@ -35,6 +38,24 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
         </button>
       </header>
 
+      {confirmRemove && (
+        <div className="confirm-bar" role="alert">
+          <span>Remove the track “{confirmRemove.name}”? Your meetings are not changed. You can undo this.</span>
+          <button
+            className="btn btn-sm btn-danger"
+            onClick={() => {
+              t.remove(confirmRemove.id);
+              setConfirmRemove(null);
+            }}
+          >
+            Remove
+          </button>
+          <button className="btn btn-sm" onClick={() => setConfirmRemove(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
+
       {t.loaded && t.tracks.length === 0 ? (
         <p className="muted tracks-empty">
           No tracks yet. After each meeting, Meetesh looks for threads of work that come back (a contract, a launch, a hire). A track appears
@@ -44,13 +65,18 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
         <div className="tracks-body">
           <nav className="track-list" aria-label="Tracks">
             {t.tracks.map((tr) => (
-              <button key={tr.id} className={tr.id === t.selected ? "track-item active" : "track-item"} onClick={() => t.select(tr.id)}>
-                <strong>{tr.name}</strong>
-                <span className="muted small">
-                  {tr.meetings} meeting{tr.meetings === 1 ? "" : "s"}
-                  {tr.open_actions > 0 && ` · ${tr.open_actions} open`}
-                </span>
-              </button>
+              <div key={tr.id} className="track-row">
+                <button className={tr.id === t.selected ? "track-item active" : "track-item"} onClick={() => t.select(tr.id)}>
+                  <strong>{tr.name}</strong>
+                  <span className="muted small">
+                    {tr.meetings} meeting{tr.meetings === 1 ? "" : "s"}
+                    {tr.open_actions > 0 && ` · ${tr.open_actions} open`}
+                  </span>
+                </button>
+                <button className="btn btn-sm btn-danger-text track-row-remove" aria-label={`Remove track ${tr.name}`} title="Remove this track" onClick={() => setConfirmRemove({ id: tr.id, name: tr.name })}>
+                  Remove
+                </button>
+              </div>
             ))}
           </nav>
 
@@ -97,27 +123,46 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
                   <button
                     className="btn btn-sm"
                     disabled={picked.length === 0 || picked.length === d.segments.length}
-                    onClick={() => {
-                      const name = window.prompt("Name for the new track");
-                      if (name?.trim()) {
-                        t.split(d.track.id, picked, name);
-                        setPicked([]);
-                      }
-                    }}
+                    onClick={() => setSplitName("")}
                     title="Tick some meetings below, then move them into a new track"
                   >
                     Split ticked…
                   </button>
                   <button
                     className="btn btn-sm btn-danger-text"
-                    onClick={() => {
-                      if (window.confirm(`Remove the track "${d.track.name}"? Your meetings are not changed. You can undo this.`)) t.remove(d.track.id);
-                    }}
+                    onClick={() => setConfirmRemove({ id: d.track.id, name: d.track.name })}
                   >
                     Remove track
                   </button>
                 </div>
               </div>
+
+              {splitName !== null && (
+                <div className="confirm-bar" role="group" aria-label="Split into a new track">
+                  <input
+                    aria-label="Name for the new track"
+                    placeholder="Name for the new track"
+                    value={splitName}
+                    autoFocus
+                    onChange={(e) => setSplitName(e.target.value)}
+                    onKeyDown={(e) => e.key === "Escape" && setSplitName(null)}
+                  />
+                  <button
+                    className="btn btn-sm"
+                    disabled={!splitName.trim()}
+                    onClick={() => {
+                      t.split(d.track.id, picked, splitName);
+                      setPicked([]);
+                      setSplitName(null);
+                    }}
+                  >
+                    Split
+                  </button>
+                  <button className="btn btn-sm" onClick={() => setSplitName(null)}>
+                    Cancel
+                  </button>
+                </div>
+              )}
 
               <div className="row" role="group" aria-label="Priority">
                 <span className="muted small">Priority</span>

@@ -401,6 +401,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .tracks-body { display: grid; grid-template-columns: 210px 1fr; gap: 16px; align-items: start; }
 @media (max-width: 760px) { .tracks-body { grid-template-columns: 1fr; } }
 .track-list { display: flex; flex-direction: column; gap: 4px; }
+.track-row { display: flex; align-items: stretch; gap: 6px; }
+.track-row .track-item { flex: 1; min-width: 0; }
+.track-row-remove { align-self: center; flex: none; }
 .track-item { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: inherit; cursor: pointer; font: inherit; }
 .track-item.active { border-color: var(--accent, #3b6fe0); background: var(--panel, rgb(59 111 224 / .08)); }
 .track-page h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 16px 0 6px; }
