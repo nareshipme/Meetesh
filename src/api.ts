@@ -430,6 +430,7 @@ export const api = {
   createMeeting: (title?: string) => invoke<Meeting>("create_meeting", { title }),
   renameMeeting: (id: number, title: string) => invoke<Meeting>("rename_meeting", { id, title }),
   deleteMeeting: (id: number) => invoke<void>("delete_meeting", { id }),
+  deleteMeetings: (ids: number[]) => invoke<void>("delete_meetings", { ids }),
   searchMeetings: (query: string) => invoke<SearchResult[]>("search_meetings", { query }),
   meetingMarkdown: (id: number) => invoke<string>("meeting_markdown", { id }),
   exportMarkdown: (id: number) => invoke<string>("export_markdown", { id }),

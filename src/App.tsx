@@ -192,6 +192,16 @@ export default function App() {
         transcribingId={transcribingId}
         models={models}
         onSelect={(id) => (id < 0 ? (setSelectedId(null), undefined) : setSelectedId(id))}
+        onDeleteMany={async (ids) => {
+          try {
+            await api.deleteMeetings(ids);
+            if (selectedId !== null && ids.includes(selectedId)) setSelectedId(null);
+            refresh();
+          } catch (e) {
+            notify("error", errorText(e));
+            throw e;
+          }
+        }}
         onNewRecording={newRecording}
         onNewNotes={newNotes}
         onImport={() => setImportOpen(true)}

@@ -29,6 +29,19 @@ pub fn delete_meeting(state: State<AppState>, id: i64) -> Result<()> {
     db.drop_empty_tracks() // a track that only this meeting made goes with it
 }
 
+/// Delete several meetings at once (not the one being recorded).
+#[tauri::command]
+pub fn delete_meetings(state: State<AppState>, ids: Vec<i64>) -> Result<()> {
+    if let Some(active) = state.active.lock().unwrap().as_ref().map(|a| a.meeting_id) {
+        if ids.contains(&active) {
+            return Err(Error::Other("Stop the recording before deleting this meeting".into()));
+        }
+    }
+    let db = state.db.lock().unwrap();
+    db.delete_meetings(&ids)?;
+    db.drop_empty_tracks()
+}
+
 #[tauri::command]
 pub fn set_agenda(state: State<AppState>, id: i64, agenda: String) -> Result<Meeting> {
     state.db.lock().unwrap().set_agenda(id, &agenda)

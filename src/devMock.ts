@@ -423,6 +423,12 @@ export function installMock(variant: string) {
         case "delete_meeting":
           meetings.splice(meetings.findIndex((m) => m.id === a.id), 1);
           return null;
+        case "delete_meetings":
+          for (const id of a.ids) {
+            const i = meetings.findIndex((m) => m.id === id);
+            if (i >= 0) meetings.splice(i, 1);
+          }
+          return null;
         case "list_input_devices":
           return [
             { name: "MacBook Pro Microphone", is_default: true },

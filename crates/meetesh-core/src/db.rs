@@ -588,6 +588,23 @@ impl Db {
         Ok(())
     }
 
+    /// Delete several meetings (all or none in the database; the audio folders are removed once the rows are gone).
+    pub fn delete_meetings(&self, ids: &[i64]) -> Result<()> {
+        let mut dirs = vec![];
+        for id in ids {
+            dirs.push(self.get_meeting(*id)?.audio_dir); // an unknown id stops everything before anything is deleted
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        for id in ids {
+            self.conn.execute("DELETE FROM meetings WHERE id = ?1", params![id])?;
+        }
+        tx.commit()?;
+        for d in dirs.into_iter().filter(|d| !d.is_empty()) {
+            let _ = std::fs::remove_dir_all(d);
+        }
+        Ok(())
+    }
+
     /// Create a new meeting already in `recording` state.
     pub fn start_recording_meeting(&self, title: Option<&str>, recordings_root: &Path) -> Result<Meeting> {
         let m = self.create_meeting(title)?;
@@ -1140,6 +1157,20 @@ mod tests {
         db.set_setting("auto_hints", "off").unwrap();
         assert_eq!(db.get_setting("auto_hints").unwrap().as_deref(), Some("off"));
         assert_eq!(db.get_setting("other").unwrap().as_deref(), Some("x"));
+    }
+
+    #[test]
+    fn several_meetings_are_deleted_together_or_not_at_all() {
+        let db = Db::open_in_memory().unwrap();
+        let a = db.create_meeting(Some("a")).unwrap().id;
+        let b = db.create_meeting(Some("b")).unwrap().id;
+        let c = db.create_meeting(Some("c")).unwrap().id;
+        assert!(db.delete_meetings(&[a, 9999]).is_err());
+        assert_eq!(db.list_meetings().unwrap().len(), 3, "an unknown id deletes nothing");
+        db.delete_meetings(&[a, b]).unwrap();
+        let left = db.list_meetings().unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].id, c);
     }
 
     #[test]

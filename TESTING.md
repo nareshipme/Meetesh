@@ -413,3 +413,9 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 3. **Undo** puts both back.
 4. Select all, **Remove**: a red bar says "Remove 2 tracks?"; confirm; **Undo** brings them back.
 5. Open a track, **Select actions**, **Select all**, **Mark done** (or **Remove**), then Undo.
+
+## 6v. Deleting several meetings
+
+1. Sidebar, **Select**: tick boxes appear; the meeting being recorded cannot be ticked.
+2. Tick two or more (or **Select all**), click **Delete…**: a red bar asks, naming the count.
+3. **Cancel** keeps everything; **Delete N** removes them and their audio folders from disk. There is no Undo.
