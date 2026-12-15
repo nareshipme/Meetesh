@@ -211,6 +211,9 @@ pub(crate) const MIGRATIONS: &[&str] = &[
      CREATE INDEX meeting_labels_label ON meeting_labels(label);",
     // 20: a track the person makes by hand has a description of what it is about (used to find relevant meetings).
     "ALTER TABLE tracks ADD COLUMN description TEXT NOT NULL DEFAULT '';",
+    // 21: a stretch the person put in a track themselves (from "Find related meetings") is `pinned`: filing the meeting
+    //     again leaves it where it is.
+    "ALTER TABLE track_segments ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// Values of `Meeting::title_source`.

@@ -48,6 +48,8 @@ pub struct TrackSegment {
     pub words: u32,
     pub state: String,
     pub rejected_from: Option<i64>,
+    /// Put here by the person: filing the meeting again keeps it.
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -77,11 +79,11 @@ pub struct TrackDetail {
 #[derive(Serialize, Deserialize)]
 pub struct Snapshot {
     tracks: Vec<(i64, String, String, String, i64, i64, String, String, String)>,
-    segments: Vec<(i64, Option<i64>, i64, i64, i64, String, u32, String, Option<i64>)>,
+    segments: Vec<(i64, Option<i64>, i64, i64, i64, String, u32, String, Option<i64>, i64)>,
     actions: Vec<(i64, Option<i64>, i64, String, bool, String, i64, String, String, Option<i64>, i64, String)>,
 }
 
-const SEG_COLS: &str = "s.id, s.track_id, s.meeting_id, m.title, m.created_at, s.start_ms, s.end_ms, s.excerpt, s.words, s.state, s.rejected_from";
+const SEG_COLS: &str = "s.id, s.track_id, s.meeting_id, m.title, m.created_at, s.start_ms, s.end_ms, s.excerpt, s.words, s.state, s.rejected_from, s.pinned";
 
 fn seg_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackSegment> {
     Ok(TrackSegment {
@@ -96,6 +98,7 @@ fn seg_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TrackSegment> {
         words: r.get(8)?,
         state: r.get(9)?,
         rejected_from: r.get(10)?,
+        pinned: r.get::<_, i64>(11)? != 0,
     })
 }
 
@@ -322,6 +325,37 @@ impl Db {
         Ok(self.conn.last_insert_rowid())
     }
 
+    /// The person says this stretch belongs to this track. Whatever the app had filed over the same stretch of the meeting is
+    /// replaced; filing the meeting again keeps it.
+    pub fn pin_segment(&self, track_id: i64, meeting_id: i64, start_ms: i64, end_ms: i64, excerpt: &str, words: u32) -> Result<i64> {
+        self.drop_overlapping(Some(track_id), meeting_id, start_ms, end_ms)?;
+        self.conn.execute(
+            "INSERT INTO track_segments (track_id, meeting_id, start_ms, end_ms, excerpt, words, state, pinned) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'assigned', 1)",
+            params![track_id, meeting_id, start_ms, end_ms, excerpt, words],
+        )?;
+        self.conn.execute("UPDATE tracks SET updated_at = ?1 WHERE id = ?2", params![now(), track_id])?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// The person says this stretch is not about this track: it is not offered for it again.
+    pub fn reject_for_track(&self, track_id: i64, meeting_id: i64, start_ms: i64, end_ms: i64, excerpt: &str, words: u32) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO track_segments (track_id, meeting_id, start_ms, end_ms, excerpt, words, state, rejected_from) VALUES (NULL, ?1, ?2, ?3, ?4, ?5, 'unfiled', ?6)",
+            params![meeting_id, start_ms, end_ms, excerpt, words, track_id],
+        )?;
+        Ok(())
+    }
+
+    /// Remove the app's own filing over a stretch (not what the person pinned, and not what they rejected for other tracks).
+    fn drop_overlapping(&self, track_id: Option<i64>, meeting_id: i64, start_ms: i64, end_ms: i64) -> Result<()> {
+        self.conn.execute(
+            "DELETE FROM track_segments WHERE meeting_id = ?1 AND start_ms < ?3 AND ?2 < end_ms AND pinned = 0
+               AND (state IN ('assigned','candidate') OR (state = 'unfiled' AND rejected_from IS ?4))",
+            params![meeting_id, start_ms, end_ms, track_id],
+        )?;
+        Ok(())
+    }
+
     /// Who owns an action, who asked for it and when it is due (what the words said; the person can correct it).
     pub fn set_action_details(&self, id: i64, owner: &str, asker: &str, due_at: Option<i64>) -> Result<()> {
         self.conn.execute("UPDATE track_actions SET owner = ?2, asker = ?3, due_at = ?4 WHERE id = ?1", params![id, owner, asker, due_at])?;
@@ -380,7 +414,7 @@ impl Db {
     /// Forget what was automatically worked out for a meeting, ahead of working it out again. What the person decided
     /// (segments they took out of a track, actions they ticked) stays.
     pub fn clear_automatic_tracks(&self, meeting_id: i64) -> Result<()> {
-        self.conn.execute("DELETE FROM track_segments WHERE meeting_id = ?1 AND state IN ('assigned','candidate')", params![meeting_id])?;
+        self.conn.execute("DELETE FROM track_segments WHERE meeting_id = ?1 AND state IN ('assigned','candidate') AND pinned = 0", params![meeting_id])?;
         self.conn.execute("DELETE FROM track_actions WHERE meeting_id = ?1 AND done = 0 AND hold = 0", params![meeting_id])?;
         Ok(())
     }
@@ -397,8 +431,8 @@ impl Db {
     pub fn tracks_snapshot(&self) -> Result<String> {
         let tracks = self.conn.prepare("SELECT id, name, name_source, summary, created_at, updated_at, priority, status, description FROM tracks")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
-        let segments = self.conn.prepare("SELECT id, track_id, meeting_id, start_ms, end_ms, excerpt, words, state, rejected_from FROM track_segments")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        let segments = self.conn.prepare("SELECT id, track_id, meeting_id, start_ms, end_ms, excerpt, words, state, rejected_from, pinned FROM track_segments")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
         let actions = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at, hold, orig_text FROM track_actions")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, i64>(4)? != 0, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?, r.get(11)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
         serde_json::to_string(&Snapshot { tracks, segments, actions }).map_err(|e| Error::Other(e.to_string()))
@@ -419,7 +453,7 @@ impl Db {
             if exists == 0 {
                 continue;
             }
-            tx.execute("INSERT INTO track_segments (id, track_id, meeting_id, start_ms, end_ms, excerpt, words, state, rejected_from) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)", params![g.0, g.1, g.2, g.3, g.4, g.5, g.6, g.7, g.8])?;
+            tx.execute("INSERT INTO track_segments (id, track_id, meeting_id, start_ms, end_ms, excerpt, words, state, rejected_from, pinned) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)", params![g.0, g.1, g.2, g.3, g.4, g.5, g.6, g.7, g.8, g.9])?;
         }
         for a in &s.actions {
             let exists: i64 = tx.query_row("SELECT COUNT(*) FROM meetings WHERE id = ?1", params![a.2], |r| r.get(0))?;

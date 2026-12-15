@@ -294,6 +294,48 @@ fn a_track_made_by_hand_keeps_its_description_and_meetings_not_yet_looked_at_are
 }
 
 #[test]
+fn find_related_meetings_offers_the_right_stretches_and_remembers_what_you_said() {
+    use crate::tracks::gather::{accept, gather, reject};
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(77);
+    let c1 = add_meeting(&db, "vendor call", &lines_about(CONTRACT, 14, &mut r), &[]);
+    let c2 = add_meeting(&db, "legal check", &lines_about(CONTRACT, 14, &mut r), &[]);
+    let l1 = add_meeting(&db, "launch plan", &lines_about(LAUNCH, 14, &mut r), &[]);
+    let h1 = add_meeting(&db, "hiring", &lines_about(HIRING, 14, &mut r), &[]);
+    let _ = (l1, h1);
+    let cfg = Config::default();
+    let t = db.create_track_described("Vendor deal", "the vendor contract renewal: pricing, legal clauses and the signature").unwrap();
+    let got = gather(&db, t, &cfg, 10).unwrap();
+    let ids: Vec<i64> = got.iter().map(|s| s.meeting_id).collect();
+    assert!(ids.contains(&c1) && ids.contains(&c2), "both contract meetings are offered: {ids:?}");
+    assert!(got.iter().all(|s| s.meeting_id == c1 || s.meeting_id == c2), "nothing about launches or hiring: {got:?}");
+    assert!(got.windows(2).all(|w| w[0].score >= w[1].score), "best first");
+    // a track with nothing to go on offers nothing
+    let blank = db.create_track("x", true).unwrap();
+    assert!(gather(&db, blank, &cfg, 10).unwrap().is_empty());
+    // add one, reject one
+    let first = got[0].clone();
+    accept(&db, t, &first).unwrap();
+    let d = db.track_detail(t).unwrap();
+    assert_eq!(d.segments.len(), 1);
+    assert!(d.segments[0].pinned);
+    let second = gather(&db, t, &cfg, 10).unwrap().into_iter().next().unwrap();
+    assert!(!(second.meeting_id == first.meeting_id && second.start_ms == first.start_ms), "what was added is not offered again");
+    reject(&db, t, &second).unwrap();
+    let again = gather(&db, t, &cfg, 10).unwrap();
+    assert!(!again.iter().any(|s| s.meeting_id == second.meeting_id && s.start_ms == second.start_ms), "what was rejected is not offered again");
+    // filing the meeting again leaves the added stretch where it is
+    file_meeting(&db, &HeuristicModel, first.meeting_id, &cfg).unwrap();
+    let d = db.track_detail(t).unwrap();
+    assert!(d.segments.iter().any(|s| s.meeting_id == first.meeting_id && s.pinned), "still there after filing the meeting again");
+    // undo round-trips the pin
+    let snap = db.tracks_snapshot().unwrap();
+    db.delete_track(t).unwrap();
+    db.tracks_restore(&snap).unwrap();
+    assert!(db.track_detail(t).unwrap().segments.iter().any(|s| s.pinned));
+}
+
+#[test]
 fn a_later_meeting_that_says_done_suggests_closing_an_open_action() {
     let db = Db::open_in_memory().unwrap();
     let mut r = Lcg::new(8);

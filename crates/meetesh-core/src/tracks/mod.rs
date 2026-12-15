@@ -13,6 +13,7 @@
 //! Matching is keyword statistics (`text`); the model only writes the track's name and running summary (`TrackModel`).
 
 pub mod commitments;
+pub mod gather;
 pub mod text;
 
 use crate::db::{seg_state, Db, TrackSegment};
@@ -39,11 +40,13 @@ pub struct Config {
     pub solo_words: u32,
     /// An action item belongs to a track at or above this likeness to a stretch of the same meeting.
     pub action_at: f32,
+    /// "Find related meetings" offers a stretch at or above this likeness to the track.
+    pub gather_at: f32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { window: 6, min_lines: 6, drop_below: 0.30, min_words: 40, join_at: 0.35, join_margin: 0.10, recur_at: 0.25, solo_words: 120, action_at: 0.12 }
+        Config { window: 6, min_lines: 6, drop_below: 0.30, min_words: 40, join_at: 0.35, join_margin: 0.10, recur_at: 0.25, solo_words: 120, action_at: 0.12, gather_at: 0.12 }
     }
 }
 
@@ -185,7 +188,7 @@ pub fn file_meeting(db: &Db, model: &dyn TrackModel, meeting_id: i64, cfg: &Conf
     let mut placed: Vec<Option<i64>> = vec![None; parts.len()];
     for (i, p) in parts.iter().enumerate() {
         let excerpt = p.text.chars().take(1500).collect::<String>();
-        if kept.iter().any(|k| k.state == seg_state::UNFILED && k.start_ms < p.end_ms && p.start_ms < k.end_ms) {
+        if kept.iter().any(|k| (k.state == seg_state::UNFILED || k.pinned) && k.start_ms < p.end_ms && p.start_ms < k.end_ms) {
             filed.unfiled += 1;
             continue; // the person already took this stretch out of a track
         }

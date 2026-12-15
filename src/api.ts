@@ -367,6 +367,19 @@ export interface Track {
   /** What the person says it is about ("" for tracks the app found). */
   description: string;
 }
+/** A stretch of a meeting that looks like it belongs to a track ("Find related meetings"). */
+export interface GatherSuggestion {
+  meeting_id: number;
+  meeting_title: string;
+  meeting_at: number;
+  start_ms: number;
+  end_ms: number;
+  excerpt: string;
+  words: number;
+  score: number;
+  /** The track the app filed it under, if any (adding it moves it). */
+  now_in: string | null;
+}
 /** How far "Find tracks" has got. */
 export interface FindProgress {
   done: number;
@@ -430,6 +443,9 @@ export const api = {
   trackRejectSegment: (segmentId: number) => invoke<void>("track_reject_segment", { segmentId }),
   trackSetActionDone: (id: number, done: boolean) => invoke<void>("track_set_action_done", { id, done }),
   tracksFind: (meetingId: number | null, redo: boolean) => invoke<number>("tracks_find", { meetingId, redo }),
+  trackGather: (id: number) => invoke<GatherSuggestion[]>("track_gather", { id }),
+  trackGatherAccept: (id: number, suggestion: GatherSuggestion) => invoke<void>("track_gather_accept", { id, suggestion }),
+  trackGatherReject: (id: number, suggestion: GatherSuggestion) => invoke<void>("track_gather_reject", { id, suggestion }),
   trackCreate: (name: string, description: string) => invoke<number>("track_create", { name, description }),
   trackSetDescription: (id: number, description: string) => invoke<void>("track_set_description", { id, description }),
   onTracksFindProgress: (cb: (p: FindProgress) => void) => listen<FindProgress>("tracks-find-progress", (e) => cb(e.payload)),

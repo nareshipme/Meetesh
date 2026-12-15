@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, FindProgress, Track, TrackDetail } from "../api";
+import { api, FindProgress, GatherSuggestion, Track, TrackDetail } from "../api";
 import type { Notify } from "./useToasts";
 import { errorText } from "../lib/format";
 
@@ -96,6 +96,9 @@ export function useTracks(notify: Notify, open: boolean) {
     setActionsDone: (ids: number[], done: boolean) => act(() => api.actionsSetDoneMany(ids, done)),
     removeActions: (ids: number[]) => act(() => api.actionsDeleteMany(ids)),
     finding,
+    gather: (id: number) => api.trackGather(id),
+    acceptGathered: (id: number, s: GatherSuggestion) => act(() => api.trackGatherAccept(id, s)),
+    rejectGathered: (id: number, s: GatherSuggestion) => act(() => api.trackGatherReject(id, s)),
     /** Look for tracks in every meeting not looked at yet (or, with `redo`, in all of them). Says how many it will look at. */
     find: async (redo: boolean) => {
       try {
