@@ -443,6 +443,16 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 3. Open a track, **Write a clearer title** changes just that one. **Undo** brings every old name back.
 4. With no notes model downloaded: an error message appears, names unchanged.
 
+## 7a. Chat with Meetesh
+
+1. Have two or three meetings with transcripts. Sidebar > **Chat**. Ask something one of them said, in its own words.
+2. An answer streams in; chips under it name the meetings (cited ones outlined, hover shows the excerpt). Click a chip: that meeting opens.
+3. Ask about something never said: it says it could not find it.
+4. Start a recording, say a sentence, open Chat, ask "What was just said in this meeting?". Live transcription keeps up while it answers.
+5. **Stop** during an answer ends it. Restart the app: the conversation is still there. **Clear** asks first; **Remove** deletes one message.
+6. Settings > Features > Chat with Meetesh off: asking shows an error, and the Ask box disappears from the live screen.
+7. While recording, the side column's **Ask Meetesh** box answers a question with chips under it (same as the Chat page).
+
 ## 6y. Find related meetings
 
 1. Tracks page, open a track (add a description first if it has none), click **Find related meetings**.

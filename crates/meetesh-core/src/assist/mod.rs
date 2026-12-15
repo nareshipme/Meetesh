@@ -5,6 +5,7 @@
 //! - `Assistant` is the backend-agnostic interface. The llama.cpp backend (`llm` feature) is one
 //!   implementation; a fake one drives the tests. Models are chosen by id from the manifest.
 
+pub mod chat;
 pub mod gate;
 pub mod memory;
 pub mod points;

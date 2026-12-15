@@ -27,6 +27,8 @@ interface Props {
   onOpenSettings: () => void;
   onOpenTracks: (id?: number) => void;
   tracksOpen: boolean;
+  onOpenChat: () => void;
+  chatOpen: boolean;
   tracks: Track[];
   listenMode: ListenState["mode"];
   hidden: boolean; // on narrow screens only one pane shows at a time
@@ -50,7 +52,7 @@ function modelStatus(ms: ModelsState): { dot: string; text: string } {
   return { dot: "dot-ok", text: "Models ready" };
 }
 
-export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onDeleteMany, onChanged, notify, onNewRecording, onNewNotes, onImport, onOpenSettings, onOpenTracks, tracksOpen, tracks, listenMode, hidden }: Props) {
+export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onDeleteMany, onChanged, notify, onNewRecording, onNewNotes, onImport, onOpenSettings, onOpenTracks, tracksOpen, onOpenChat, chatOpen, tracks, listenMode, hidden }: Props) {
   const status = modelStatus(models);
   const [query, setQuery] = useState("");
   const search = useSearch(query);
@@ -175,13 +177,16 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
           </div>
         )}
         <nav className="side-nav" aria-label="Sections">
-          <button className={!tracksOpen ? "nav-item active" : "nav-item"} aria-current={!tracksOpen ? "page" : undefined} onClick={() => onSelect(-1)}>
+          <button className={!tracksOpen && !chatOpen ? "nav-item active" : "nav-item"} aria-current={!tracksOpen && !chatOpen ? "page" : undefined} onClick={() => onSelect(-1)}>
             <span className="nav-label">Meetings</span>
             <span className="nav-count">{meetings.length}</span>
           </button>
           <button className={tracksOpen ? "nav-item active" : "nav-item"} aria-current={tracksOpen ? "page" : undefined} onClick={() => onOpenTracks()} title="Threads of work that come back across meetings">
             <span className="nav-label">Tracks</span>
             <span className="nav-count">{openActions > 0 ? `${openActions} open` : tracks.length}</span>
+          </button>
+          <button className={chatOpen ? "nav-item active" : "nav-item"} aria-current={chatOpen ? "page" : undefined} onClick={onOpenChat} title="Ask questions about your meetings">
+            <span className="nav-label">Chat</span>
           </button>
         </nav>
         {focus.length > 0 && (

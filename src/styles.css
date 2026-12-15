@@ -527,3 +527,27 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 .add-track { display: flex; flex-direction: column; gap: 6px; padding: 10px; margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; max-width: 520px; }
 .track-desc { margin: 4px 0 8px; }
+
+/* Chat with Meetesh */
+.chat { display: flex; flex-direction: column; gap: 10px; min-height: 100%; }
+.chat-note { margin: 0; max-width: 64ch; }
+.chat-log { flex: 1 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px; }
+.chat-msg { max-width: 72ch; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); position: relative; }
+.chat-msg.me { align-self: flex-end; background: var(--accent-soft, var(--panel)); }
+.chat-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-del { position: absolute; top: 4px; right: 8px; font-size: 11px; opacity: 0; }
+.chat-msg:hover .chat-del, .chat-del:focus { opacity: 1; }
+.chat-sources { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chat-sources .chip { font-size: 12px; font-weight: 500; margin: 0; padding: 3px 10px; border: 1px solid var(--border); background: var(--bg); color: inherit; cursor: pointer; }
+.chat-sources .chip-cited { border-color: var(--accent); }
+.chat-sources .chip-n { display: inline-block; min-width: 14px; font-weight: 600; }
+.chat-error { color: var(--danger); padding: 6px 2px; }
+.chat-empty ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.chat-compose { position: sticky; bottom: 0; background: var(--bg); padding: 8px 0 12px; display: flex; gap: 8px; align-items: flex-end; }
+.chat-compose textarea { flex: 1; resize: none; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: inherit; }
+
+.ask-panel { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.assist-sub { margin: 0; font-size: 13px; }
+.ask-form { display: flex; gap: 6px; }
+.ask-form input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: inherit; }
+.ask-answer { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }

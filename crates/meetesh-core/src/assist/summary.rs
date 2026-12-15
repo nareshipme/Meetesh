@@ -239,7 +239,7 @@ impl SummaryRun {
         SummaryRun { cancel, yield_to: None, gate: None, cpu_bound: false, on_pause: None }
     }
 
-    fn opts(&self, max_tokens: usize) -> GenOptions {
+    pub(crate) fn opts(&self, max_tokens: usize) -> GenOptions {
         let mut o = GenOptions::notes(self.cancel.clone(), max_tokens);
         if let Some(p) = &self.yield_to {
             o = o.yielding_to(p.clone());

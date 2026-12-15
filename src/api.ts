@@ -388,6 +388,30 @@ export interface GatherSuggestion {
   now_in: string | null;
 }
 /** How far "Find tracks" has got. */
+/** A place a chat answer was based on. */
+export interface ChatSource {
+  /** null for the meeting being recorded right now. */
+  meeting_id: number | null;
+  title: string;
+  day: string;
+  excerpt: string;
+  start_ms: number | null;
+  /** The answer cites this place as [n]. */
+  cited: boolean;
+}
+export interface ChatEntry {
+  id: number;
+  role: "user" | "assistant";
+  text: string;
+  sources: ChatSource[];
+  created_at: number;
+}
+export interface ChatDone {
+  entry: ChatEntry | null;
+  sources: ChatSource[];
+  cancelled: boolean;
+  error: string | null;
+}
 export interface FindProgress {
   done: number;
   total: number;
@@ -449,6 +473,13 @@ export const api = {
   trackSplit: (id: number, segmentIds: number[], name: string) => invoke<number>("track_split", { id, segmentIds, name }),
   trackRejectSegment: (segmentId: number) => invoke<void>("track_reject_segment", { segmentId }),
   trackSetActionDone: (id: number, done: boolean) => invoke<void>("track_set_action_done", { id, done }),
+  chatSend: (question: string) => invoke<ChatEntry>("chat_send", { question }),
+  chatCancel: () => invoke<void>("chat_cancel"),
+  chatHistory: () => invoke<ChatEntry[]>("chat_history"),
+  chatClear: () => invoke<void>("chat_clear"),
+  chatDelete: (id: number) => invoke<void>("chat_delete", { id }),
+  onChatPiece: (cb: (p: { text: string; restart: boolean }) => void) => listen<{ text: string; restart: boolean }>("chat-piece", (e) => cb(e.payload)),
+  onChatDone: (cb: (d: ChatDone) => void) => listen<ChatDone>("chat-done", (e) => cb(e.payload)),
   tracksFind: (meetingId: number | null, redo: boolean) => invoke<number>("tracks_find", { meetingId, redo }),
   trackGather: (id: number) => invoke<GatherSuggestion[]>("track_gather", { id }),
   trackGatherAccept: (id: number, suggestion: GatherSuggestion) => invoke<void>("track_gather_accept", { id, suggestion }),

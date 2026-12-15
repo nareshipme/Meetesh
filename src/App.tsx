@@ -17,6 +17,7 @@ import { useFeatures } from "./hooks/useFeatures";
 import Home from "./components/Home";
 import ImportDialog from "./components/ImportDialog";
 import TracksView from "./components/TracksView";
+import ChatView from "./components/ChatView";
 import { useTrackSummaries } from "./hooks/useTrackSummaries";
 
 export default function App() {
@@ -30,12 +31,14 @@ export default function App() {
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const [selectedId, setSelectedIdRaw] = useState<number | null>(null);
   const [tracksOpen, setTracksOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [trackFocus, setTrackFocus] = useState<number | null>(null);
   const trackSummaries = useTrackSummaries();
   // Opening a meeting leaves the tracks page.
   const setSelectedId = useCallback((v: number | null | ((cur: number | null) => number | null)) => {
     setSelectedIdRaw(v);
     setTracksOpen(false);
+    setChatOpen(false);
   }, []);
   // A meeting started or ended by itself: read the list again, and show the new one if nothing is open.
   const listening = useListening(
@@ -179,6 +182,7 @@ export default function App() {
 
   const openTrack = (id: number) => {
     setSelectedIdRaw(null);
+    setChatOpen(false);
     setTracksOpen(true);
     setTrackFocus(id);
   };
@@ -208,17 +212,24 @@ export default function App() {
         onNewNotes={newNotes}
         onImport={() => setImportOpen(true)}
         onOpenSettings={openSettings}
+        onOpenChat={() => {
+          setSelectedIdRaw(null);
+          setTracksOpen(false);
+          setChatOpen(true);
+        }}
+        chatOpen={chatOpen}
         onOpenTracks={(id) => {
           setSelectedIdRaw(null);
+          setChatOpen(false);
           setTracksOpen(true);
           setTrackFocus(id ?? null);
         }}
         tracksOpen={tracksOpen}
         tracks={trackSummaries}
         listenMode={listening.state.mode}
-        hidden={selected !== null || showSetup || tracksOpen}
+        hidden={selected !== null || showSetup || tracksOpen || chatOpen}
       />
-      <main className={selected || showSetup || tracksOpen ? "main" : "main hide-on-mobile"}>
+      <main className={selected || showSetup || tracksOpen || chatOpen ? "main" : "main hide-on-mobile"}>
         <LoadingBanner ms={models} />
         <ListeningBar
           state={listening.state}
@@ -229,7 +240,9 @@ export default function App() {
           onOpenMeeting={setSelectedId}
           viewingId={selectedId}
         />
-        {tracksOpen ? (
+        {chatOpen ? (
+          <ChatView notify={notify} recording={recordingId !== null} onOpenMeeting={setSelectedId} onBack={() => setChatOpen(false)} />
+        ) : tracksOpen ? (
           <TracksView focusId={trackFocus} notify={notify} onOpenMeeting={setSelectedId} onBack={() => setTracksOpen(false)} />
         ) : selected ? (
           <MeetingView

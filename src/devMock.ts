@@ -126,6 +126,7 @@ export function installMock(variant: string) {
     { id: "live_hints", name: "Hints", description: "A Hint button (and shortcut) that writes a short suggestion from the last few minutes, using the on-device model.", group: "hints", def: true, needs: [] },
     { id: "auto_hints", name: "Automatic hints", description: "Offers a hint by itself when the other side asks a question, and optionally after a pause.", group: "hints", def: false, needs: ["live_hints"] },
     { id: "hint_memory", name: "Hints remember earlier meetings", description: "Lets a hint use short excerpts from your other meetings when they talk about the same thing.", group: "hints", def: true, needs: ["live_hints"] },
+    { id: "chat", name: "Chat with Meetesh", description: "Ask questions about your meetings and get answers with the places they came from.", group: "notes", def: true, needs: [] },
     { id: "live_points", name: "Live points", description: "A short list of what is being discussed, updated about once a minute while recording. Uses the processor for part of each minute.", group: "hints", def: true, needs: [] },
     { id: "auto_notes", name: "Write notes automatically", description: "After a meeting, write its summary, decisions and action items by itself. Off: only when you click \"Write meeting notes\".", group: "notes", def: true, needs: [] },
     { id: "auto_titles", name: "Name meetings from their notes", description: "Give a meeting a short title from its notes, unless you named it yourself.", group: "notes", def: true, needs: [] },
@@ -381,6 +382,9 @@ export function installMock(variant: string) {
   // Tracks of work: a few threads across the sample meetings, with corrections that can be undone.
   const day = 86400;
   const mkSeg = (id: number, track: number | null, mid: number, title: string, ago: number, excerpt: string): any => ({ id, track_id: track, meeting_id: mid, meeting_title: title, meeting_at: Math.floor(Date.now() / 1000) - ago * day, start_ms: 0, end_ms: 600000, excerpt, words: 180, state: track ? "assigned" : "unfiled", rejected_from: null });
+  const chatLog: any[] = [];
+  let chatSeq = 0;
+  let chatCancelled = false;
   let tTracks: any[] = [
     { id: 1, name: "Acme contract renewal", name_source: "auto", summary: "- Legal sent a redline on the liability cap; Priya is reviewing it.\n- Acme wants a 12-month term with a 60-day exit.\n- Signature slipped from the 14th to the 21st.", created_at: 0, updated_at: 0, meetings: 3, open_actions: 2, priority: "now", status: "Done: Send the redline (Priya)\nIn progress: Priya to review the liability cap\nBlocked on: -\nNext step: Send Acme the new signature date due Mon 21 Dec\nChanged: discussed in Legal check-in, 1 new action item", description: "" },
     { id: 2, name: "Spring launch", name_source: "auto", summary: "- Launch date holds for 4 April.\n- Pricing page copy still needs a final pass.", created_at: 0, updated_at: 0, meetings: 2, open_actions: 1, priority: "next", status: "Done: -\nIn progress: Lock pricing page copy\nBlocked on: -\nNext step: Lock pricing page copy\nChanged: discussed in Legal check-in" , description: "Launch plan and pricing page" },
@@ -500,6 +504,47 @@ export function installMock(variant: string) {
           Object.assign(tTracks.find((t) => t.id === a.id), { name: a.name, name_source: "user" });
           tCount();
           return null;
+        case "chat_history":
+          return chatLog.map((m) => ({ ...m }));
+        case "chat_send": {
+          const q = String(a.question);
+          const asked = { id: ++chatSeq, role: "user", text: q, sources: [], created_at: now() };
+          chatLog.push(asked);
+          const srcs = [
+            { meeting_id: 4, title: "Daily stand-up", day: "Mon 14 Dec", excerpt: "Acme wants the liability cap at two million.", start_ms: 65_000, cited: true },
+            { meeting_id: 5, title: "Quarterly planning", day: "Fri 4 Dec", excerpt: "Procurement wants the signature page by the twentieth.", start_ms: null, cited: false },
+          ];
+          const full = "Acme asked for the liability cap to be two million, and procurement wants the signature page by the twentieth. [1]";
+          let i = 0;
+          const tick = () => {
+            i = Math.min(full.length, i + 12);
+            if (chatCancelled) {
+              chatCancelled = false;
+              emit("chat-done", { entry: null, sources: srcs, cancelled: true, error: null });
+              return;
+            }
+            emit("chat-piece", { text: full.slice(0, i), restart: false });
+            if (i < full.length) setTimeout(tick, 80);
+            else {
+              const entry = { id: ++chatSeq, role: "assistant", text: full, sources: srcs, created_at: now() };
+              chatLog.push(entry);
+              emit("chat-done", { entry, sources: srcs, cancelled: false, error: null });
+            }
+          };
+          setTimeout(tick, 300);
+          return asked;
+        }
+        case "chat_cancel":
+          chatCancelled = true;
+          return null;
+        case "chat_clear":
+          chatLog.length = 0;
+          return null;
+        case "chat_delete": {
+          const i = chatLog.findIndex((m) => m.id === a.id);
+          if (i >= 0) chatLog.splice(i, 1);
+          return null;
+        }
         case "tracks_find": {
           const n = meetings.length;
           setTimeout(() => emit("tracks-find-progress", { done: n, total: n, running: false }), 300);
