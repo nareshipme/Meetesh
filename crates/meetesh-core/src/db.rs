@@ -214,6 +214,14 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     // 21: a stretch the person put in a track themselves (from "Find related meetings") is `pinned`: filing the meeting
     //     again leaves it where it is.
     "ALTER TABLE track_segments ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;",
+    // 22: the conversation with Meetesh ("Chat"): one saved thread, each answer keeps the places it was based on (json).
+    "CREATE TABLE chat_messages (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        role       TEXT    NOT NULL CHECK (role IN ('user', 'assistant')),
+        text       TEXT    NOT NULL,
+        sources    TEXT    NOT NULL DEFAULT '[]',
+        created_at INTEGER NOT NULL
+     );",
 ];
 
 /// Values of `Meeting::title_source`.
@@ -277,12 +285,14 @@ pub struct Meeting {
 }
 
 mod meta;
+pub use chat::ChatEntry;
 pub use meta::STARTER_CATEGORIES;
 mod people;
 pub use people::{PersonInfo, Suggestion, MAX_SAMPLES_PER_PERSON};
 mod search;
 mod tracks;
 mod assist_log;
+mod chat;
 pub use assist_log::{AssistEntry, kind as assist_kind};
 pub use tracks::{seg_state, Track, TrackAction, TrackDetail, TrackSegment};
 pub use search::{Match, MatchKind, SearchResult, HIT_END, HIT_START};

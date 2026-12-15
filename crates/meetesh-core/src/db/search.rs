@@ -83,6 +83,23 @@ impl Db {
         Ok(vec![])
     }
 
+    /// Places in any meeting (the current one included) for a question's key words: all of them must appear;
+    /// if nothing matches, the best three, two, then each word on its own. Best first, at most `max_meetings`.
+    pub fn search_terms(&self, terms: &[String], max_meetings: usize) -> Result<Vec<SearchResult>> {
+        let words: Vec<&str> = terms.iter().map(String::as_str).filter(|k| !k.is_empty()).collect();
+        let mut sizes: Vec<usize> = vec![words.len().min(4), 3, 2, 1];
+        sizes.dedup();
+        for take in sizes.into_iter().filter(|&n| n >= 1 && n <= words.len()) {
+            let q = words[..take].iter().map(|w| format!("\"{w}\"*")).collect::<Vec<_>>().join(" ");
+            let mut found = self.run_search(&q, None)?;
+            if !found.is_empty() {
+                found.truncate(max_meetings);
+                return Ok(found);
+            }
+        }
+        Ok(vec![])
+    }
+
     fn run_search(&self, q: &str, exclude: Option<i64>) -> Result<Vec<SearchResult>> {
         let exclude = exclude.unwrap_or(-1);
         // meeting id -> (best rank, matches). bm25 ranks are negative; lower is better.
