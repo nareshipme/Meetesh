@@ -441,6 +441,12 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. Tracks, open a track with action items, **Edit** one: type a name in **For** and pick a **due date**, **Save**. The line under it shows "For <name> ... Due <day>".
 2. Edit again and clear both: the line disappears. **Undo** brings the earlier values back.
 3. Write the meeting's notes again: the values you set are still there.
+## 6z. Clearer track titles
+
+1. Tracks page with a few tracks named by the app (short names). Click **Write clearer titles**: the button counts "Titles… 1 of N", then the names become longer sentences.
+2. Rename one track yourself, click again: your name stays.
+3. Open a track, **Write a clearer title** changes just that one. **Undo** brings every old name back.
+4. With no notes model downloaded: an error message appears, names unchanged.
 
 ## 7a. Chat with Meetesh
 

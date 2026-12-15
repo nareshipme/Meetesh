@@ -20,7 +20,7 @@ pub mod seg_state {
 pub struct Track {
     pub id: i64,
     pub name: String,
-    /// "auto" or "user" (a name the person chose is never replaced).
+    /// "auto" (words counted by the app), "model" (written by the notes model) or "user" (a name the person chose is never replaced).
     pub name_source: String,
     pub summary: String,
     pub created_at: i64,
@@ -160,6 +160,24 @@ impl Db {
         let t = now();
         self.conn.execute("INSERT INTO tracks (name, name_source, summary, created_at, updated_at) VALUES (?1, ?2, '', ?3, ?3)", params![name, if user_named { "user" } else { "auto" }, t])?;
         Ok(self.conn.last_insert_rowid())
+    }
+
+    /// A title written by the notes model. Never replaces a name the person chose; says whether it was used.
+    pub fn set_model_track_name(&self, id: i64, name: &str) -> Result<bool> {
+        let name = clean_name(name)?;
+        if name.is_empty() {
+            return Ok(false);
+        }
+        let n = self.conn.execute("UPDATE tracks SET name = ?1, name_source = 'model' WHERE id = ?2 AND name_source <> 'user'", params![name, id])?;
+        Ok(n > 0)
+    }
+
+    /// What the title writer is shown: the track's own text, a few excerpts (newest first) and its open actions.
+    pub fn track_title_input(&self, id: i64) -> Result<(String, String, String, Vec<String>, Vec<String>)> {
+        let d = self.track_detail(id)?;
+        let excerpts = d.segments.iter().take(4).map(|s| s.excerpt.clone()).collect();
+        let actions = d.actions.iter().filter(|a| !a.done).take(5).map(|a| a.text.clone()).collect();
+        Ok((d.track.name, d.track.description, d.track.summary, excerpts, actions))
     }
 
     /// A track the person starts by hand, with a line or two on what it is about.
@@ -440,7 +458,7 @@ impl Db {
     /// Tracks left with no segments (all their meetings were deleted or re-filed) are removed, unless the person named them.
     pub fn drop_empty_tracks(&self) -> Result<()> {
         self.conn.execute(
-            "DELETE FROM tracks WHERE name_source = 'auto' AND NOT EXISTS (SELECT 1 FROM track_segments WHERE track_id = tracks.id AND state = 'assigned')",
+            "DELETE FROM tracks WHERE name_source IN ('auto','model') AND NOT EXISTS (SELECT 1 FROM track_segments WHERE track_id = tracks.id AND state = 'assigned')",
             [],
         )?;
         Ok(())

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, FindProgress, GatherSuggestion, Track, TrackDetail } from "../api";
+import { api, FindProgress, GatherSuggestion, Track, TrackDetail, TitleProgress } from "../api";
 import type { Notify } from "./useToasts";
 import { errorText } from "../lib/format";
 
@@ -11,6 +11,7 @@ export function useTracks(notify: Notify, open: boolean) {
   const [canUndo, setCanUndo] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [finding, setFinding] = useState<FindProgress | null>(null);
+  const [titling, setTitling] = useState<TitleProgress | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -29,9 +30,14 @@ export function useTracks(notify: Notify, open: boolean) {
     reload();
     const un = api.onTracksChanged(reload);
     const unp = api.onTracksFindProgress((p) => setFinding(p.running ? p : null));
+    const unt = api.onTracksTitlesProgress((p) => {
+      setTitling(p.running ? p : null);
+      if (p.error) notify("error", p.error);
+    });
     return () => {
       un.then((f) => f());
       unp.then((f) => f());
+      unt.then((f) => f());
     };
   }, [open, reload]);
 
@@ -96,6 +102,17 @@ export function useTracks(notify: Notify, open: boolean) {
     setActionsDone: (ids: number[], done: boolean) => act(() => api.actionsSetDoneMany(ids, done)),
     removeActions: (ids: number[]) => act(() => api.actionsDeleteMany(ids)),
     finding,
+    titling,
+    /** Ask the notes model for clearer titles: for these tracks, or (no ids) every track named by the app's word counting. */
+    writeTitles: async (ids: number[] | null) => {
+      try {
+        const n = await api.tracksWriteTitles(ids);
+        if (n === 0) notify("info", "Nothing to title (every track already has a title, or a search for titles is running).");
+        else setTitling({ done: 0, total: n, running: true, error: null });
+      } catch (e) {
+        notify("error", errorText(e));
+      }
+    },
     gather: (id: number) => api.trackGather(id),
     acceptGathered: (id: number, s: GatherSuggestion) => act(() => api.trackGatherAccept(id, s)),
     rejectGathered: (id: number, s: GatherSuggestion) => act(() => api.trackGatherReject(id, s)),

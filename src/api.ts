@@ -354,7 +354,7 @@ export interface McpInfo {
 export interface Track {
   id: number;
   name: string;
-  name_source: "auto" | "user";
+  name_source: "auto" | "model" | "user";
   summary: string;
   created_at: number;
   updated_at: number;
@@ -366,6 +366,13 @@ export interface Track {
   status: string;
   /** What the person says it is about ("" for tracks the app found). */
   description: string;
+}
+/** How far "Write clearer titles" has got. */
+export interface TitleProgress {
+  done: number;
+  total: number;
+  running: boolean;
+  error: string | null;
 }
 /** A stretch of a meeting that looks like it belongs to a track ("Find related meetings"). */
 export interface GatherSuggestion {
@@ -477,6 +484,8 @@ export const api = {
   trackGather: (id: number) => invoke<GatherSuggestion[]>("track_gather", { id }),
   trackGatherAccept: (id: number, suggestion: GatherSuggestion) => invoke<void>("track_gather_accept", { id, suggestion }),
   trackGatherReject: (id: number, suggestion: GatherSuggestion) => invoke<void>("track_gather_reject", { id, suggestion }),
+  tracksWriteTitles: (ids: number[] | null) => invoke<number>("tracks_write_titles", { ids }),
+  onTracksTitlesProgress: (cb: (p: TitleProgress) => void) => listen<TitleProgress>("tracks-titles-progress", (e) => cb(e.payload)),
   trackCreate: (name: string, description: string) => invoke<number>("track_create", { name, description }),
   trackSetDescription: (id: number, description: string) => invoke<void>("track_set_description", { id, description }),
   onTracksFindProgress: (cb: (p: FindProgress) => void) => listen<FindProgress>("tracks-find-progress", (e) => cb(e.payload)),

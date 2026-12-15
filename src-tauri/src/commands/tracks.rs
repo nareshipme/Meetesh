@@ -3,12 +3,18 @@
 //! were, so "Undo" can put them back. Filing and corrections only touch this computer's database.
 
 use meetesh_core::db::{Track, TrackDetail, TrackSegment};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use meetesh_core::assist::summary::SummaryRun;
+use meetesh_core::assist::track_title::{generate_track_title, TrackInput};
+use meetesh_core::assist::Assistant;
 use meetesh_core::tracks::gather::{self, Suggestion};
 use meetesh_core::tracks::{file_meeting, Config, HeuristicModel};
 use meetesh_core::Result;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::state::AppState;
+use crate::state::{get_notes_assistant, release_unused_assistants, AppState};
 
 /// The tracks changed; the window should read them again.
 pub const TRACKS_CHANGED: &str = "tracks-changed";
@@ -126,6 +132,103 @@ pub fn track_gather_accept(app: AppHandle, state: State<AppState>, id: i64, sugg
 #[tauri::command]
 pub fn track_gather_reject(app: AppHandle, state: State<AppState>, id: i64, suggestion: Suggestion) -> Result<()> {
     correct(&app, &state, |db| gather::reject(db, id, &suggestion))
+}
+
+/// Progress of "Write clearer titles".
+pub const TRACKS_TITLES_PROGRESS: &str = "tracks-titles-progress";
+
+static TITLING: AtomicBool = AtomicBool::new(false);
+
+struct TitlingGuard;
+
+impl Drop for TitlingGuard {
+    fn drop(&mut self) {
+        TITLING.store(false, Ordering::SeqCst);
+    }
+}
+
+#[derive(Clone, serde::Serialize)]
+struct TitleProgress {
+    done: usize,
+    total: usize,
+    running: bool,
+    /// Why it stopped early (no model, online notes misconfigured, ...), for the window to show.
+    error: Option<String>,
+}
+
+/// Ask the notes model for a clearer title for some tracks (`ids`), or for every track whose name the app picked by counting
+/// words. A name the person chose is never replaced. Runs in the background under the same rules as the notes (it waits for a
+/// hint or a recording rather than slowing them), and one Undo takes all the new titles back. If online notes are switched on
+/// the track text goes to that provider, like the notes do. Returns how many tracks it will look at.
+#[tauri::command]
+pub fn tracks_write_titles(app: AppHandle, state: State<AppState>, ids: Option<Vec<i64>>) -> Result<usize> {
+    let ids: Vec<i64> = match ids {
+        Some(v) => v,
+        None => state.db.lock().unwrap().tracks()?.into_iter().filter(|t| t.name_source == "auto").map(|t| t.id).collect(),
+    };
+    if ids.is_empty() || TITLING.swap(true, Ordering::SeqCst) {
+        return Ok(0);
+    }
+    let total = ids.len();
+    std::thread::spawn(move || {
+        let _guard = TitlingGuard;
+        write_titles(&app, ids);
+    });
+    Ok(total)
+}
+
+fn write_titles(app: &AppHandle, ids: Vec<i64>) {
+    let st = app.state::<AppState>();
+    let total = ids.len();
+    let report = |done: usize, running: bool, error: Option<String>| {
+        let _ = app.emit(TRACKS_TITLES_PROGRESS, TitleProgress { done, total, running, error });
+    };
+    let cancel = Arc::new(AtomicBool::new(false));
+    let remote = match crate::commands::online::active(&st) {
+        Ok(r) => r,
+        Err(e) => return report(0, false, Some(e.to_string())),
+    };
+    let local;
+    let (assistant, run): (&dyn Assistant, SummaryRun) = match &remote {
+        Some((r, _)) => (r, SummaryRun::plain(cancel.clone())),
+        None => match get_notes_assistant(app) {
+            Ok(a) => {
+                local = a;
+                let run = SummaryRun { cancel: cancel.clone(), yield_to: Some(st.asr_pending.clone()), gate: Some(st.gate.clone()), cpu_bound: !local.uses_gpu(), on_pause: None };
+                (local.as_ref(), run)
+            }
+            Err(e) => return report(0, false, Some(e.to_string())),
+        },
+    };
+    let before = st.db.lock().unwrap().tracks_snapshot().ok();
+    let mut changed = false;
+    let mut done = 0;
+    for id in ids {
+        let input = st.db.lock().unwrap().track_title_input(id);
+        if let Ok((name, description, summary, excerpts, actions)) = input {
+            let t = TrackInput { current_name: &name, description: &description, summary: &summary, excerpts: &excerpts, actions: &actions };
+            match generate_track_title(assistant, &t, &run) {
+                Ok(Some(title)) => {
+                    if st.db.lock().unwrap().set_model_track_name(id, &title).unwrap_or(false) {
+                        changed = true;
+                    }
+                }
+                Ok(None) => log::info!("tracks: the model gave no usable title for track {id}"),
+                Err(e) => {
+                    log::info!("tracks: no title for track {id}: {e}");
+                    report(done, false, Some(e.to_string()));
+                    break;
+                }
+            }
+        }
+        done += 1;
+        report(done, done < total, None);
+        let _ = app.emit(TRACKS_CHANGED, ());
+    }
+    if changed {
+        *st.tracks_undo.lock().unwrap() = before; // one Undo takes back every new title
+    }
+    release_unused_assistants(app);
 }
 
 /// Start a track by hand.
