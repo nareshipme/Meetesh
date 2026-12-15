@@ -334,8 +334,12 @@ pub fn actions_delete_many(app: AppHandle, state: State<AppState>, ids: Vec<i64>
 
 /// Change what an action item says (kept when its meeting is filed again).
 #[tauri::command]
-pub fn track_edit_action(app: AppHandle, state: State<AppState>, id: i64, text: String) -> Result<()> {
-    correct(&app, &state, |db| db.edit_action(id, &text))
+pub fn track_edit_action(app: AppHandle, state: State<AppState>, id: i64, text: String, owner: Option<String>, due: Option<String>) -> Result<()> {
+    // The window sends owner and due date only when the person could change them; without them just the words change.
+    correct(&app, &state, |db| match (&owner, &due) {
+        (Some(o), Some(d)) => db.edit_action_details(id, &text, o, d),
+        _ => db.edit_action(id, &text),
+    })
 }
 
 /// Remove an action item (it can be undone, and it is not made again).

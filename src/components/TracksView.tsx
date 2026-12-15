@@ -31,7 +31,7 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
   const [selActions, setSelActions] = useState<number[] | null>(null);
   const [mergeInto, setMergeInto] = useState("");
   const [confirmMany, setConfirmMany] = useState<number[] | null>(null);
-  const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: number; text: string; owner: string; due: string } | null>(null);
   const [adding, setAdding] = useState<{ name: string; description: string } | null>(null);
   const [editDesc, setEditDesc] = useState<string | null>(null);
   // "Find related meetings": what was offered for the open track (nothing is attached until you add it)
@@ -462,21 +462,23 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
                       />
                     )}
                     {editing?.id === a.id ? (
-                      <span className="row">
+                      <span className="row edit-action">
                         <input
                           aria-label="Action item text"
                           value={editing.text}
                           autoFocus
-                          onChange={(e) => setEditing({ id: a.id, text: e.target.value })}
+                          onChange={(e) => setEditing({ ...editing, text: e.target.value })}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" && editing.text.trim()) {
-                              t.editAction(a.id, editing.text);
+                              t.editAction(a.id, editing.text, editing.owner, editing.due);
                               setEditing(null);
                             }
                             if (e.key === "Escape") setEditing(null);
                           }}
                         />
-                        <button className="btn btn-sm" disabled={!editing.text.trim()} onClick={() => { t.editAction(a.id, editing.text); setEditing(null); }}>
+                        <input aria-label="Who it is for" placeholder="For (name)" size={12} value={editing.owner} onChange={(e) => setEditing({ ...editing, owner: e.target.value })} />
+                        <input aria-label="Due date" type="date" value={editing.due} onChange={(e) => setEditing({ ...editing, due: e.target.value })} />
+                        <button className="btn btn-sm" disabled={!editing.text.trim()} onClick={() => { t.editAction(a.id, editing.text, editing.owner, editing.due); setEditing(null); }}>
                           Save
                         </button>
                         <button className="btn btn-sm" onClick={() => setEditing(null)}>
@@ -489,7 +491,7 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
                           <input type="checkbox" checked={a.done} onChange={(e) => t.setActionDone(a.id, e.target.checked)} />
                           {a.text}
                         </label>
-                        <button className="btn btn-sm" aria-label={`Edit: ${a.text}`} onClick={() => setEditing({ id: a.id, text: a.text })}>
+                        <button className="btn btn-sm" aria-label={`Edit: ${a.text}`} onClick={() => setEditing({ id: a.id, text: a.text, owner: a.owner, due: a.due_at ? new Date(a.due_at * 1000).toISOString().slice(0, 10) : "" })}>
                           Edit
                         </button>
                         <button className="btn btn-sm btn-danger-text" aria-label={`Remove: ${a.text}`} title="Remove this action item (Undo is at the top)" onClick={() => t.removeAction(a.id)}>

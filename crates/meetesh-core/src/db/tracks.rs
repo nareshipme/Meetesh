@@ -408,6 +408,24 @@ impl Db {
         Ok(())
     }
 
+    /// Change what an action item says, who it is for and when it is due. `owner` may be empty (nobody named);
+    /// `due` is a day as `YYYY-MM-DD` (stored as that day's midnight UTC) or empty for no date. Kept when its
+    /// meeting is filed again, like `edit_action`.
+    pub fn edit_action_details(&self, id: i64, text: &str, owner: &str, due: &str) -> Result<()> {
+        let due = due.trim();
+        let due_at: Option<i64> = if due.is_empty() {
+            None
+        } else {
+            let ok = due.len() == 10 && due.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() });
+            let t: Option<i64> = if ok { self.conn.query_row("SELECT CAST(strftime('%s', ?1) AS INTEGER)", params![due], |r| r.get(0))? } else { None };
+            Some(t.ok_or_else(|| Error::Other("The due date must look like 2026-12-21.".into()))?)
+        };
+        let owner: String = owner.split_whitespace().collect::<Vec<_>>().join(" ").chars().filter(|c| !c.is_control()).take(60).collect();
+        self.edit_action(id, text)?;
+        self.conn.execute("UPDATE track_actions SET owner = ?2, due_at = ?3, hold = MAX(hold, 1) WHERE id = ?1", params![id, owner, due_at])?;
+        Ok(())
+    }
+
     /// Remove an action item for good: it is hidden everywhere and not made again when its meeting is filed again.
     pub fn delete_action(&self, id: i64) -> Result<()> {
         self.conn.execute("UPDATE track_actions SET hold = 2 WHERE id = ?1", params![id])?;
