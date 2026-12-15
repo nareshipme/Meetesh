@@ -5,6 +5,7 @@ import type { useLivePoints } from "../hooks/useLivePoints";
 import { useFeatures } from "../hooks/useFeatures";
 import type { Notify } from "../hooks/useToasts";
 import AgendaField from "./AgendaField";
+import AskPanel from "./AskPanel";
 import HintPanel from "./HintPanel";
 import LivePointsPanel from "./LivePointsPanel";
 
@@ -91,6 +92,8 @@ export default function LiveAssist({ meeting, hint, auto, points, assistReady, h
       ) : (
         <HintPanel state={hint.state} onCancel={hint.cancel} onDismiss={hint.dismiss} onOpenMeeting={onOpenMeeting} />
       )}
+
+      {isActive("chat") && <AskPanel notify={notify} onOpenMeeting={onOpenMeeting} />}
 
       <AgendaField meeting={meeting} notify={notify} onChange={onChange} />
     </section>
