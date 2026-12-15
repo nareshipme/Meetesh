@@ -154,15 +154,12 @@ pub fn run() {
             tracks::track_edit_action,
             tracks::tracks_find,
             tracks::track_create,
-<<<<<<< HEAD
             tracks::tracks_write_titles,
-=======
             chat::chat_send,
             chat::chat_cancel,
             chat::chat_history,
             chat::chat_clear,
             chat::chat_delete,
->>>>>>> origin/main
             tracks::track_gather,
             tracks::track_gather_accept,
             tracks::track_gather_reject,
