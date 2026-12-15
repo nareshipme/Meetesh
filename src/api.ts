@@ -364,6 +364,14 @@ export interface Track {
   priority: "none" | "now" | "next" | "later";
   /** Done / In progress / Blocked on / Next step / Changed, one per line. */
   status: string;
+  /** What the person says it is about ("" for tracks the app found). */
+  description: string;
+}
+/** How far "Find tracks" has got. */
+export interface FindProgress {
+  done: number;
+  total: number;
+  running: boolean;
 }
 /** One thing live assist said during a meeting: a hint, or a change in the "now discussing" list. */
 export interface AssistEntry {
@@ -421,6 +429,10 @@ export const api = {
   trackSplit: (id: number, segmentIds: number[], name: string) => invoke<number>("track_split", { id, segmentIds, name }),
   trackRejectSegment: (segmentId: number) => invoke<void>("track_reject_segment", { segmentId }),
   trackSetActionDone: (id: number, done: boolean) => invoke<void>("track_set_action_done", { id, done }),
+  tracksFind: (meetingId: number | null, redo: boolean) => invoke<number>("tracks_find", { meetingId, redo }),
+  trackCreate: (name: string, description: string) => invoke<number>("track_create", { name, description }),
+  trackSetDescription: (id: number, description: string) => invoke<void>("track_set_description", { id, description }),
+  onTracksFindProgress: (cb: (p: FindProgress) => void) => listen<FindProgress>("tracks-find-progress", (e) => cb(e.payload)),
   trackEditAction: (id: number, text: string) => invoke<void>("track_edit_action", { id, text }),
   trackDeleteAction: (id: number) => invoke<void>("track_delete_action", { id }),
   tracksDeleteMany: (ids: number[]) => invoke<void>("tracks_delete_many", { ids }),

@@ -86,6 +86,16 @@ pub const FEATURES: &[Feature] = &[
         privacy: None,
     },
     Feature {
+        id: "auto_tracks",
+        name: "Find tracks after every meeting",
+        description: "Look for tracks by itself when a meeting's notes are written. Off by default: use Find tracks on the Tracks page when you want it, and add tracks yourself. Runs on this computer.",
+        group: Group::Notes,
+        default_on: false,
+        needs: &["tracks"],
+        setup: None,
+        privacy: None,
+    },
+    Feature {
         id: "mcp",
         name: "Let other apps read my meetings",
         description: "Lets an AI app you set up (Claude Desktop, Cursor, ...) ask Meetesh for your meetings, live captions, notes and search through an MCP connection. Read-only: it cannot start or stop recording or change anything.",
@@ -261,7 +271,7 @@ mod tests {
     #[test]
     fn defaults_match_how_the_app_behaved_before_the_list_existed() {
         let d = describe(&stored(&[]));
-        for (id, on) in [("speaker_labels", true), ("people", true), ("mcp", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("tracks", true), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
+        for (id, on) in [("speaker_labels", true), ("people", true), ("mcp", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("tracks", true), ("auto_tracks", false), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
             assert_eq!(state(&d, id).on, on, "{id}");
         }
         // everything that is on and has no dependency problem is working

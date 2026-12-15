@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, Track, TrackDetail } from "../api";
+import { api, FindProgress, Track, TrackDetail } from "../api";
 import type { Notify } from "./useToasts";
 import { errorText } from "../lib/format";
 
@@ -10,6 +10,7 @@ export function useTracks(notify: Notify, open: boolean) {
   const [detail, setDetail] = useState<TrackDetail | null>(null);
   const [canUndo, setCanUndo] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [finding, setFinding] = useState<FindProgress | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -27,8 +28,10 @@ export function useTracks(notify: Notify, open: boolean) {
     if (!open) return;
     reload();
     const un = api.onTracksChanged(reload);
+    const unp = api.onTracksFindProgress((p) => setFinding(p.running ? p : null));
     return () => {
       un.then((f) => f());
+      unp.then((f) => f());
     };
   }, [open, reload]);
 
@@ -92,6 +95,24 @@ export function useTracks(notify: Notify, open: boolean) {
     setPriorityMany: (ids: number[], p: Track["priority"]) => act(() => api.tracksSetPriorityMany(ids, p)),
     setActionsDone: (ids: number[], done: boolean) => act(() => api.actionsSetDoneMany(ids, done)),
     removeActions: (ids: number[]) => act(() => api.actionsDeleteMany(ids)),
+    finding,
+    /** Look for tracks in every meeting not looked at yet (or, with `redo`, in all of them). Says how many it will look at. */
+    find: async (redo: boolean) => {
+      try {
+        const n = await api.tracksFind(null, redo);
+        if (n === 0) notify("info", redo ? "No meeting has a transcript to look at (or a search is already running)." : "Every meeting has been looked at already (or a search is already running).");
+        else setFinding({ done: 0, total: n, running: true });
+        return n;
+      } catch (e) {
+        notify("error", errorText(e));
+        return 0;
+      }
+    },
+    create: (name: string, description: string) =>
+      act(async () => {
+        setSelected(await api.trackCreate(name, description));
+      }),
+    setDescription: (id: number, description: string) => act(() => api.trackSetDescription(id, description)),
     undo: () => act(() => api.tracksUndo()),
   };
 }

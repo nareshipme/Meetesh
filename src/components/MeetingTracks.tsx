@@ -31,7 +31,42 @@ export default function MeetingTracks({ meetingId, notify, onOpenTrack }: Props)
     };
   }, [load]);
 
-  if (segs.length === 0) return null;
+  const [looking, setLooking] = useState(false);
+  const [looked, setLooked] = useState(false);
+  useEffect(() => {
+    const un = api.onTracksFindProgress((p) => {
+      if (!p.running) {
+        setLooking(false);
+        setLooked(true);
+      }
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+  if (segs.length === 0)
+    return (
+      <aside className="meeting-tracks" aria-label="Tracks this meeting touched">
+        <h3>TRACKS</h3>
+        <span className="muted small">{looked ? "No track found in this meeting." : "Tracks are found when you ask."}</span>{" "}
+        <button
+          className="link-btn"
+          disabled={looking}
+          onClick={() => {
+            setLooking(true);
+            api
+              .tracksFind(meetingId, true)
+              .then((n) => n === 0 && setLooking(false))
+              .catch((e) => {
+                setLooking(false);
+                notify("error", errorText(e));
+              });
+          }}
+        >
+          {looking ? "Looking…" : "Find tracks in this meeting"}
+        </button>
+      </aside>
+    );
   const ids = [...new Set(segs.map((s) => s.track_id as number))];
   return (
     <aside className="meeting-tracks" aria-label="Tracks this meeting touched">

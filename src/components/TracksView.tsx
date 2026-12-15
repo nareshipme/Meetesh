@@ -30,6 +30,8 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
   const [mergeInto, setMergeInto] = useState("");
   const [confirmMany, setConfirmMany] = useState<number[] | null>(null);
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
+  const [adding, setAdding] = useState<{ name: string; description: string } | null>(null);
+  const [editDesc, setEditDesc] = useState<string | null>(null);
   const d = t.detail;
 
   return (
@@ -39,10 +41,40 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
           ← Back
         </button>
         <h2>Tracks of work</h2>
+        <button className="btn btn-sm" onClick={() => setAdding(adding ? null : { name: "", description: "" })} aria-expanded={adding !== null}>
+          + Add track
+        </button>
+        <button className="btn btn-sm" disabled={t.finding !== null} onClick={() => t.find(false)} title="Look for tracks in the meetings that have not been looked at yet">
+          {t.finding ? `Looking… ${t.finding.done} of ${t.finding.total}` : "Find tracks"}
+        </button>
         <button className="btn btn-sm" onClick={t.undo} disabled={!t.canUndo} title="Put the tracks back as they were before your last change">
           ↶ Undo
         </button>
       </header>
+
+      {adding && (
+        <form
+          className="add-track"
+          aria-label="Add a track"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!adding.name.trim()) return;
+            t.create(adding.name, adding.description);
+            setAdding(null);
+          }}
+        >
+          <input aria-label="Track name" placeholder="Name, for example: Acme contract renewal" value={adding.name} maxLength={60} autoFocus onChange={(e) => setAdding({ ...adding, name: e.target.value })} />
+          <textarea aria-label="What it is about" placeholder="What is it about? A line or two helps Meetesh find the right meetings later." rows={2} maxLength={600} value={adding.description} onChange={(e) => setAdding({ ...adding, description: e.target.value })} />
+          <div className="row">
+            <button className="btn btn-sm btn-primary" type="submit" disabled={!adding.name.trim()}>
+              Add track
+            </button>
+            <button className="btn btn-sm" type="button" onClick={() => setAdding(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
 
       {confirmRemove && (
         <div className="confirm-bar" role="alert">
@@ -84,10 +116,13 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
       )}
 
       {t.loaded && t.tracks.length === 0 ? (
-        <p className="muted tracks-empty">
-          No tracks yet. After each meeting, Meetesh looks for threads of work that come back (a contract, a launch, a hire). A track appears
-          once a topic has come up in two meetings, or one meeting spent a long stretch on it and left action items. Small talk never makes one.
-        </p>
+        <div className="tracks-empty">
+          <p className="muted">
+            No tracks yet. <strong>Find tracks</strong> looks through your meetings for threads of work that come back (a contract, a launch, a hire): a track
+            appears once a topic has come up in two meetings, or one meeting spent a long stretch on it and left action items. Small talk never makes one. Or{" "}
+            <strong>add a track</strong> yourself. Meetesh only looks when you ask, unless you switch on “Find tracks after every meeting” in Settings &gt; Features.
+          </p>
+        </div>
       ) : (
         <div className="tracks-body">
           <nav className="track-list" aria-label="Tracks">
@@ -261,6 +296,31 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
                   </button>
                 ))}
               </div>
+
+              {editDesc === null ? (
+                <p className="track-desc">
+                  {d.track.description ? <span>{d.track.description}</span> : <span className="muted">No description.</span>}{" "}
+                  <button className="link-btn" onClick={() => setEditDesc(d.track.description)}>
+                    {d.track.description ? "Edit description" : "Add a description"}
+                  </button>
+                </p>
+              ) : (
+                <div className="row">
+                  <textarea aria-label="What this track is about" rows={2} maxLength={600} value={editDesc} autoFocus onChange={(e) => setEditDesc(e.target.value)} />
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => {
+                      t.setDescription(d.track.id, editDesc);
+                      setEditDesc(null);
+                    }}
+                  >
+                    Save
+                  </button>
+                  <button className="btn btn-sm" onClick={() => setEditDesc(null)}>
+                    Cancel
+                  </button>
+                </div>
+              )}
 
               {d.track.status && (
                 <>

@@ -31,6 +31,8 @@ pub struct Track {
     pub priority: String,
     /// Done / In progress / Blocked on / Next step / Changed, five lines (see `tracks::commitments`).
     pub status: String,
+    /// What the person says the track is about ("" for tracks found by the app).
+    pub description: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -74,7 +76,7 @@ pub struct TrackDetail {
 
 #[derive(Serialize, Deserialize)]
 pub struct Snapshot {
-    tracks: Vec<(i64, String, String, String, i64, i64, String, String)>,
+    tracks: Vec<(i64, String, String, String, i64, i64, String, String, String)>,
     segments: Vec<(i64, Option<i64>, i64, i64, i64, String, u32, String, Option<i64>)>,
     actions: Vec<(i64, Option<i64>, i64, String, bool, String, i64, String, String, Option<i64>, i64, String)>,
 }
@@ -107,11 +109,11 @@ impl Db {
             "SELECT t.id, t.name, t.name_source, t.summary, t.created_at, t.updated_at,
                     (SELECT COUNT(DISTINCT meeting_id) FROM track_segments WHERE track_id = t.id AND state = 'assigned'),
                     (SELECT COUNT(*) FROM track_actions WHERE track_id = t.id AND done = 0 AND hold < 2),
-                    t.priority, t.status
+                    t.priority, t.status, t.description
                FROM tracks t ORDER BY t.updated_at DESC, t.id DESC",
         )?;
         let rows = stmt.query_map([], |r| {
-            Ok(Track { id: r.get(0)?, name: r.get(1)?, name_source: r.get(2)?, summary: r.get(3)?, created_at: r.get(4)?, updated_at: r.get(5)?, meetings: r.get(6)?, open_actions: r.get(7)?, priority: r.get(8)?, status: r.get(9)? })
+            Ok(Track { id: r.get(0)?, name: r.get(1)?, name_source: r.get(2)?, summary: r.get(3)?, created_at: r.get(4)?, updated_at: r.get(5)?, meetings: r.get(6)?, open_actions: r.get(7)?, priority: r.get(8)?, status: r.get(9)?, description: r.get(10)? })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -155,6 +157,43 @@ impl Db {
         let t = now();
         self.conn.execute("INSERT INTO tracks (name, name_source, summary, created_at, updated_at) VALUES (?1, ?2, '', ?3, ?3)", params![name, if user_named { "user" } else { "auto" }, t])?;
         Ok(self.conn.last_insert_rowid())
+    }
+
+    /// A track the person starts by hand, with a line or two on what it is about.
+    pub fn create_track_described(&self, name: &str, description: &str) -> Result<i64> {
+        let id = self.create_track(name, true)?;
+        self.set_track_description(id, description)?;
+        Ok(id)
+    }
+
+    pub fn set_track_description(&self, id: i64, description: &str) -> Result<()> {
+        let d: String = description.split_whitespace().collect::<Vec<_>>().join(" ").chars().filter(|c| !c.is_control()).take(600).collect();
+        let n = self.conn.execute("UPDATE tracks SET description = ?1, updated_at = ?2 WHERE id = ?3", params![d, now(), id])?;
+        if n == 0 {
+            return Err(Error::Other("No such track".into()));
+        }
+        Ok(())
+    }
+
+    /// Meetings that have a transcript but have never been looked at for tracks, oldest first (tracks form in the order
+    /// the meetings happened).
+    pub fn meetings_not_yet_filed(&self) -> Result<Vec<i64>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT m.id FROM meetings m
+              WHERE m.status <> 'recording'
+                AND EXISTS (SELECT 1 FROM transcript_segments t WHERE t.meeting_id = m.id)
+                AND NOT EXISTS (SELECT 1 FROM track_segments s WHERE s.meeting_id = m.id)
+              ORDER BY m.created_at, m.id",
+        )?;
+        let ids = stmt.query_map([], |r| r.get::<_, i64>(0))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(ids)
+    }
+
+    /// Every meeting with a transcript, oldest first (to look at all of them again).
+    pub fn meetings_with_transcript(&self) -> Result<Vec<i64>> {
+        let mut stmt = self.conn.prepare("SELECT m.id FROM meetings m WHERE m.status <> 'recording' AND EXISTS (SELECT 1 FROM transcript_segments t WHERE t.meeting_id = m.id) ORDER BY m.created_at, m.id")?;
+        let ids = stmt.query_map([], |r| r.get::<_, i64>(0))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(ids)
     }
 
     pub fn rename_track(&self, id: i64, name: &str) -> Result<()> {
@@ -356,8 +395,8 @@ impl Db {
     }
 
     pub fn tracks_snapshot(&self) -> Result<String> {
-        let tracks = self.conn.prepare("SELECT id, name, name_source, summary, created_at, updated_at, priority, status FROM tracks")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        let tracks = self.conn.prepare("SELECT id, name, name_source, summary, created_at, updated_at, priority, status, description FROM tracks")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
         let segments = self.conn.prepare("SELECT id, track_id, meeting_id, start_ms, end_ms, excerpt, words, state, rejected_from FROM track_segments")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
         let actions = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at, hold, orig_text FROM track_actions")?
@@ -373,7 +412,7 @@ impl Db {
         tx.execute("DELETE FROM track_segments", [])?;
         tx.execute("DELETE FROM tracks", [])?;
         for t in &s.tracks {
-            tx.execute("INSERT INTO tracks (id, name, name_source, summary, created_at, updated_at, priority, status) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)", params![t.0, t.1, t.2, t.3, t.4, t.5, t.6, t.7])?;
+            tx.execute("INSERT INTO tracks (id, name, name_source, summary, created_at, updated_at, priority, status, description) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)", params![t.0, t.1, t.2, t.3, t.4, t.5, t.6, t.7, t.8])?;
         }
         for g in &s.segments {
             let exists: i64 = tx.query_row("SELECT COUNT(*) FROM meetings WHERE id = ?1", params![g.2], |r| r.get(0))?;

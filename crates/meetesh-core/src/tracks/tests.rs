@@ -271,6 +271,29 @@ fn several_tracks_and_actions_can_be_changed_at_once_and_a_bad_one_changes_nothi
 }
 
 #[test]
+fn a_track_made_by_hand_keeps_its_description_and_meetings_not_yet_looked_at_are_listed_oldest_first() {
+    let db = Db::open_in_memory().unwrap();
+    let mut r = Lcg::new(51);
+    let a = add_meeting(&db, "first", &lines_about(CONTRACT, 12, &mut r), &[]);
+    let b = add_meeting(&db, "second", &lines_about(LAUNCH, 12, &mut r), &[]);
+    let empty = db.create_meeting(Some("no transcript")).unwrap().id;
+    assert_eq!(db.meetings_not_yet_filed().unwrap(), vec![a, b], "a meeting with no transcript is not listed");
+    file_meeting(&db, &HeuristicModel, a, &Config::default()).unwrap();
+    assert_eq!(db.meetings_not_yet_filed().unwrap(), vec![b], "looked at once, even if it made no track");
+    assert_eq!(db.meetings_with_transcript().unwrap(), vec![a, b]);
+    let _ = empty;
+    let t = db.create_track_described("Vendor deal", "  the renewal\n and pricing with Acme ").unwrap();
+    assert_eq!(db.tracks().unwrap().iter().find(|x| x.id == t).unwrap().description, "the renewal and pricing with Acme");
+    assert!(db.create_track_described("   ", "x").is_err());
+    let snap = db.tracks_snapshot().unwrap();
+    db.delete_track(t).unwrap();
+    db.tracks_restore(&snap).unwrap();
+    assert_eq!(db.tracks().unwrap().iter().find(|x| x.id == t).unwrap().description, "the renewal and pricing with Acme", "undo keeps it");
+    db.set_track_description(t, "").unwrap();
+    assert!(db.set_track_description(9999, "x").is_err());
+}
+
+#[test]
 fn a_later_meeting_that_says_done_suggests_closing_an_open_action() {
     let db = Db::open_in_memory().unwrap();
     let mut r = Lcg::new(8);
