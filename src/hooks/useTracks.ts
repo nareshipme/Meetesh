@@ -84,7 +84,7 @@ export function useTracks(notify: Notify, open: boolean) {
       }),
     reject: (segmentId: number) => act(() => api.trackRejectSegment(segmentId)),
     setActionDone: (id: number, done: boolean) => act(() => api.trackSetActionDone(id, done)),
-    editAction: (id: number, text: string) => act(() => api.trackEditAction(id, text)),
+    editAction: (id: number, text: string, owner: string | null = null, due: string | null = null) => act(() => api.trackEditAction(id, text, owner, due)),
     removeAction: (id: number) => act(() => api.trackDeleteAction(id)),
     removeMany: (ids: number[]) => act(() => api.tracksDeleteMany(ids)),
     mergeMany: (from: number[], into: number) =>

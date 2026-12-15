@@ -612,7 +612,12 @@ export function installMock(variant: string) {
           return null;
         case "track_edit_action":
           tSnap();
-          tActions.forEach((x) => x.id === a.id && (x.text = String(a.text).trim() || x.text));
+          tActions.forEach((x) => {
+            if (x.id !== a.id) return;
+            x.text = String(a.text).trim() || x.text;
+            if (a.owner !== null && a.owner !== undefined) x.owner = String(a.owner).trim();
+            if (a.due !== null && a.due !== undefined) x.due_at = a.due ? Math.floor(Date.parse(a.due + "T00:00:00Z") / 1000) : null;
+          });
           tCount();
           return null;
         case "track_delete_action": {

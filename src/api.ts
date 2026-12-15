@@ -480,7 +480,7 @@ export const api = {
   trackCreate: (name: string, description: string) => invoke<number>("track_create", { name, description }),
   trackSetDescription: (id: number, description: string) => invoke<void>("track_set_description", { id, description }),
   onTracksFindProgress: (cb: (p: FindProgress) => void) => listen<FindProgress>("tracks-find-progress", (e) => cb(e.payload)),
-  trackEditAction: (id: number, text: string) => invoke<void>("track_edit_action", { id, text }),
+  trackEditAction: (id: number, text: string, owner: string | null = null, due: string | null = null) => invoke<void>("track_edit_action", { id, text, owner, due }),
   trackDeleteAction: (id: number) => invoke<void>("track_delete_action", { id }),
   tracksDeleteMany: (ids: number[]) => invoke<void>("tracks_delete_many", { ids }),
   tracksMergeMany: (from: number[], into: number) => invoke<void>("tracks_merge_many", { from, into }),

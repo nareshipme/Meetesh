@@ -243,6 +243,22 @@ fn an_action_you_edited_or_removed_stays_that_way_when_its_meeting_is_filed_agai
 }
 
 #[test]
+fn who_an_action_is_for_and_when_it_is_due_can_be_set_by_hand_and_stays() {
+    let db = Db::open_in_memory().unwrap();
+    let m = db.create_meeting(Some("Sync")).unwrap().id;
+    let t = db.create_track("Acme", true).unwrap();
+    let a = db.add_track_action(Some(t), m, "Send the invoice").unwrap();
+    db.edit_action_details(a, "Send the invoice", "Maria", "2026-12-21").unwrap();
+    let got = |db: &Db| db.track_detail(t).unwrap().actions.remove(0);
+    assert_eq!((got(&db).owner.as_str(), got(&db).due_at), ("Maria", Some(1_797_811_200)));
+    assert!(db.edit_action_details(a, "x", "", "21/12/2026").is_err(), "a date in another shape is refused, nothing changes");
+    assert!(db.edit_action_details(a, "x", "", "2026-13-40").is_err());
+    assert_eq!(got(&db).owner, "Maria");
+    db.edit_action_details(a, "Send the invoice", "", "").unwrap();
+    assert_eq!((got(&db).owner.as_str(), got(&db).due_at), ("", None), "both can be cleared");
+}
+
+#[test]
 fn several_tracks_and_actions_can_be_changed_at_once_and_a_bad_one_changes_nothing() {
     let db = Db::open_in_memory().unwrap();
     let a = db.create_track("A", true).unwrap();
