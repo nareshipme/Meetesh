@@ -126,6 +126,7 @@ export function installMock(variant: string) {
     { id: "live_hints", name: "Hints", description: "A Hint button (and shortcut) that writes a short suggestion from the last few minutes, using the on-device model.", group: "hints", def: true, needs: [] },
     { id: "auto_hints", name: "Automatic hints", description: "Offers a hint by itself when the other side asks a question, and optionally after a pause.", group: "hints", def: false, needs: ["live_hints"] },
     { id: "hint_memory", name: "Hints remember earlier meetings", description: "Lets a hint use short excerpts from your other meetings when they talk about the same thing.", group: "hints", def: true, needs: ["live_hints"] },
+    { id: "chat", name: "Chat with Meetesh", description: "Ask questions about your meetings and get answers with the places they came from.", group: "notes", def: true, needs: [] },
     { id: "live_points", name: "Live points", description: "A short list of what is being discussed, updated about once a minute while recording. Uses the processor for part of each minute.", group: "hints", def: true, needs: [] },
     { id: "auto_notes", name: "Write notes automatically", description: "After a meeting, write its summary, decisions and action items by itself. Off: only when you click \"Write meeting notes\".", group: "notes", def: true, needs: [] },
     { id: "auto_titles", name: "Name meetings from their notes", description: "Give a meeting a short title from its notes, unless you named it yourself.", group: "notes", def: true, needs: [] },

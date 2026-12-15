@@ -449,7 +449,8 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 3. Ask about something never said: it says it could not find it.
 4. Start a recording, say a sentence, open Chat, ask "What was just said in this meeting?". Live transcription keeps up while it answers.
 5. **Stop** during an answer ends it. Restart the app: the conversation is still there. **Clear** asks first; **Remove** deletes one message.
-6. Settings > Features > Chat with Meetesh off: asking shows an error.
+6. Settings > Features > Chat with Meetesh off: asking shows an error, and the Ask box disappears from the live screen.
+7. While recording, the side column's **Ask Meetesh** box answers a question with chips under it (same as the Chat page).
 
 ## 6y. Find related meetings
 
