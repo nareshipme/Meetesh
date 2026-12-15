@@ -51,6 +51,11 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
         <button className="btn btn-sm" disabled={t.finding !== null} onClick={() => t.find(false)} title="Look for tracks in the meetings that have not been looked at yet">
           {t.finding ? `Looking… ${t.finding.done} of ${t.finding.total}` : "Find tracks"}
         </button>
+        {t.tracks.some((x) => x.name_source === "auto") && (
+          <button className="btn btn-sm" disabled={t.titling !== null} onClick={() => t.writeTitles(null)} title="Ask the notes model for a title of a few more words, for the tracks named by counting words. A name you typed is never changed.">
+            {t.titling ? `Titles… ${t.titling.done} of ${t.titling.total}` : "Write clearer titles"}
+          </button>
+        )}
         <button className="btn btn-sm" onClick={t.undo} disabled={!t.canUndo} title="Put the tracks back as they were before your last change">
           ↶ Undo
         </button>
@@ -232,6 +237,11 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
                   <button className="btn btn-sm" onClick={() => setRenaming(renaming === null ? d.track.name : null)}>
                     {renaming === null ? "Rename" : "Cancel"}
                   </button>
+                  {d.track.name_source !== "user" && (
+                    <button className="btn btn-sm" disabled={t.titling !== null} onClick={() => t.writeTitles([d.track.id])} title="Ask the notes model for a title of a few more words">
+                      {t.titling ? "Writing…" : "Write a clearer title"}
+                    </button>
+                  )}
                   {t.tracks.length > 1 && (
                     <select
                       aria-label="Merge into another track"

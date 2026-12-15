@@ -550,6 +550,20 @@ export function installMock(variant: string) {
           setTimeout(() => emit("tracks-find-progress", { done: n, total: n, running: false }), 300);
           return n;
         }
+        case "tracks_write_titles": {
+          const ids: number[] = a.ids ?? tTracks.filter((t) => t.name_source === "auto").map((t) => t.id);
+          if (ids.length === 0) return 0;
+          tSnap();
+          setTimeout(() => {
+            for (const id of ids) {
+              const t = tTracks.find((x) => x.id === id);
+              if (t && t.name_source !== "user") Object.assign(t, { name: t.id === 1 ? "Acme contract renewal: liability cap and signing date" : "Spring launch: pricing page and 4 April date", name_source: "model" });
+            }
+            emit("tracks-changed", null);
+            emit("tracks-titles-progress", { done: ids.length, total: ids.length, running: false, error: null });
+          }, 300);
+          return ids.length;
+        }
         case "track_gather":
           return [
             { meeting_id: 4, meeting_title: "Daily stand-up", meeting_at: now() - 3600 * 24 * 12, start_ms: 60_000, end_ms: 180_000, excerpt: "Acme asked again about the exit clause and whether the renewal price holds if we sign before the end of the month.", words: 120, score: 0.41, now_in: null },

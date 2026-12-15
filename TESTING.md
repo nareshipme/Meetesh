@@ -436,6 +436,13 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. **+ Add track**: type a name and a description, **Add track**. It shows in the list with its description; **Edit description** changes it.
 5. Remove it and look at **Find tracks** again: a removed track does not come back.
 
+## 6z. Clearer track titles
+
+1. Tracks page with a few tracks named by the app (short names). Click **Write clearer titles**: the button counts "Titles… 1 of N", then the names become longer sentences.
+2. Rename one track yourself, click again: your name stays.
+3. Open a track, **Write a clearer title** changes just that one. **Undo** brings every old name back.
+4. With no notes model downloaded: an error message appears, names unchanged.
+
 ## 7a. Chat with Meetesh
 
 1. Have two or three meetings with transcripts. Sidebar > **Chat**. Ask something one of them said, in its own words.
