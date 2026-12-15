@@ -14,6 +14,16 @@ Order is chosen so each day ends with something mergeable (draft PR, green CI, m
   a free question, during or after a meeting.
 - Actions: mark done exists; no edit text, no delete, no multi-select.
 
+## Status (updated Tue 15 Dec night)
+
+Done and merged: Mon removal fix and action edit; Tue multi-select (tracks, actions, meetings); Wed stars, labels, categories and grouping by date or category;
+Thu tracks on demand, add by hand with a description, Find related meetings (Gather), clearer titles written by the notes model on request; Fri Chat
+(page, saved conversation, source chips, Stop, live meeting included) and an Ask box in the live screen; action owner and due date by hand.
+
+Not done: chat answers not tried with a real model (quality unknown); grouping by label or track; searching by label or category in the search box;
+Home track cards (rename/remove stays on the Tracks page); A1 (MCP) is waiting for the maintainer's answer on which app and what message.
+Shell (Tauri) code for all of this was compiled only by CI.
+
 ## Decisions needed (my recommendation first; I will build the recommendation unless told otherwise)
 
 1. **Automatic tracks when a meeting ends**: recommend **off by default**, replaced by an **"Find tracks"** button (per meeting and
