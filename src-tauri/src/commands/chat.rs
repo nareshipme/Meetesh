@@ -158,18 +158,19 @@ fn run(app: &AppHandle, st: &AppState, question: &str, history: &[(String, Strin
         }
     };
     run.yield_to = Some(st.asr_pending.clone()); // live transcription goes first
-    let mut so_far = String::new();
+    let so_far = std::cell::RefCell::new(String::new());
     let text = answer(
         assistant,
         &run,
         &messages,
         &mut |piece| {
-            so_far.push_str(piece);
-            let _ = app.emit(CHAT_PIECE, ChatPiece { text: so_far.clone(), restart: false });
+            let mut shown = so_far.borrow_mut();
+            shown.push_str(piece);
+            let _ = app.emit(CHAT_PIECE, ChatPiece { text: shown.clone(), restart: false });
             !cancel.load(Ordering::Relaxed)
         },
         &mut || {
-            so_far.clear();
+            so_far.borrow_mut().clear();
             let _ = app.emit(CHAT_PIECE, ChatPiece { text: String::new(), restart: true });
         },
     );
