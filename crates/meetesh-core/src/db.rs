@@ -285,6 +285,7 @@ pub struct Meeting {
 }
 
 mod meta;
+pub use chat::ChatEntry;
 pub use meta::STARTER_CATEGORIES;
 mod people;
 pub use people::{PersonInfo, Suggestion, MAX_SAMPLES_PER_PERSON};

@@ -126,6 +126,16 @@ pub const FEATURES: &[Feature] = &[
         privacy: None,
     },
     Feature {
+        id: "chat",
+        name: "Chat with Meetesh",
+        description: "Ask questions about your meetings, and about the one being recorded, and get answers with the places they came from. Uses the on-device model unless online notes are on.",
+        group: Group::Notes,
+        default_on: true,
+        needs: &[],
+        setup: None,
+        privacy: None,
+    },
+    Feature {
         id: "hint_memory",
         name: "Hints remember earlier meetings",
         description: "Lets a hint use short excerpts from your other meetings when they talk about the same thing.",
@@ -271,7 +281,7 @@ mod tests {
     #[test]
     fn defaults_match_how_the_app_behaved_before_the_list_existed() {
         let d = describe(&stored(&[]));
-        for (id, on) in [("speaker_labels", true), ("people", true), ("mcp", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("tracks", true), ("auto_tracks", false), ("hint_memory", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
+        for (id, on) in [("speaker_labels", true), ("people", true), ("mcp", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("tracks", true), ("auto_tracks", false), ("hint_memory", true), ("chat", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
             assert_eq!(state(&d, id).on, on, "{id}");
         }
         // everything that is on and has no dependency problem is working

@@ -2,6 +2,7 @@
 
 pub mod about;
 pub mod assist;
+pub mod chat;
 pub mod downloads;
 pub mod features;
 pub mod import;
