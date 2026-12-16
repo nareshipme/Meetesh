@@ -988,9 +988,51 @@ export function installMock(variant: string) {
         case "rename_speaker": {
           const name = String(a.name).split(/\s+/).filter(Boolean).join(" ");
           if (name.length > 60) throw "A name can be at most 60 characters";
-          if (a.speaker >= 8) throw "There is no such speaker";
-          transcripts.set(a.id, (transcripts.get(a.id) ?? []).map((s: any) => (s.speaker === a.speaker ? { ...s, speaker_name: name || null } : s)));
+          const isOthers = a.speaker === 200;
+          if (a.speaker >= 8 && !isOthers) throw "There is no such speaker";
+          transcripts.set(a.id, (transcripts.get(a.id) ?? []).map((s: any) => {
+            const hit = isOthers ? s.source === "system" && (s.speaker === undefined || s.speaker === null) : s.speaker === a.speaker;
+            return hit ? { ...s, speaker_name: name || null } : s;
+          }));
           return null;
+        }
+        case "meeting_speakers": {
+          const segs: any[] = transcripts.get(a.id) ?? [];
+          const by = new Map<string, any>();
+          for (const x of segs) {
+            const key = x.speaker !== undefined && x.speaker !== null ? x.speaker : x.source === "system" ? 200 : null;
+            const k = String(key);
+            const e = by.get(k) ?? { key, label: key === null ? "You" : key === 200 ? "Others" : `Speaker ${key + 1}`, name: null, lines: 0, talk_ms: 0 };
+            if (x.speaker_name) { e.name = x.speaker_name; e.label = x.speaker_name; }
+            e.lines++; e.talk_ms += Math.max(0, x.end_ms - x.start_ms);
+            by.set(k, e);
+          }
+          const list = [...by.values()].filter((e) => e.key !== null || by.size > 1);
+          return list.sort((p, q) => q.talk_ms - p.talk_ms);
+        }
+        case "named_speakers": {
+          const out = new Map<string, any>();
+          for (const [id, segs] of transcripts.entries()) {
+            const m: any = find(id as number);
+            for (const x of segs as any[]) {
+              if (!x.speaker_name) continue;
+              const e = out.get(x.speaker_name.toLowerCase()) ?? { name: x.speaker_name, meetings: [] };
+              if (!e.meetings.some((y: any) => y.id === id)) e.meetings.push({ id, title: m?.title ?? "Meeting", created_at: m?.created_at ?? 0 });
+              out.set(x.speaker_name.toLowerCase(), e);
+            }
+          }
+          return [...out.values()].sort((p, q) => q.meetings.length - p.meetings.length);
+        }
+        case "rename_speaker_everywhere": {
+          let n = 0;
+          const name = String(a.new).split(/\s+/).filter(Boolean).join(" ");
+          for (const [id, segs] of transcripts.entries()) {
+            transcripts.set(id, (segs as any[]).map((x: any) => {
+              if (x.speaker_name && x.speaker_name.toLowerCase() === String(a.old).toLowerCase()) { n++; return { ...x, speaker_name: name || null }; }
+              return x;
+            }));
+          }
+          return n;
         }
         case "label_speakers": {
           if (!isInstalled("sortformer-v3")) throw "Download the speaker model first (Settings > Models)";

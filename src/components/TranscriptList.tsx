@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { TranscriptSegment } from "../api";
 import { useFollowBottom } from "../hooks/useFollowBottom";
 import { fmtDuration } from "../lib/format";
-import { MAX_SPEAKER_NAME, who, whoClass } from "../lib/speakers";
+import { MAX_SPEAKER_NAME, speakerKey, who, whoClass } from "../lib/speakers";
 
 interface Props {
   segments: TranscriptSegment[];
@@ -34,24 +34,25 @@ export default function TranscriptList({ segments, following, empty, labelled, t
           <ol className="segments">
             {segments.map((s, i) => {
               const name = labelled ? who(s, twoSided) : null;
+              const key = speakerKey(s, twoSided);
               return (
                 <li key={`${s.start_ms}-${i}`}>
                   <time>{fmtDuration(s.start_ms)}</time>
                   <span>
-                    {name && onRename && s.speaker !== undefined && s.speaker !== null ? (
+                    {name && onRename && key !== null ? (
                       editing === i ? (
                         <input
                           className="who-input"
                           autoFocus
                           maxLength={MAX_SPEAKER_NAME}
                           defaultValue={s.speaker_name ?? ""}
-                          placeholder={`Speaker ${s.speaker + 1}`}
-                          aria-label={`Name for Speaker ${s.speaker + 1}`}
+                          placeholder={s.speaker !== undefined && s.speaker !== null ? `Speaker ${s.speaker + 1}` : "Others"}
+                          aria-label="Name for this speaker"
                           onKeyDown={(e) => {
-                            if (e.key === "Enter") finish(s.speaker as number, e.currentTarget.value, true);
-                            if (e.key === "Escape") finish(s.speaker as number, "", false);
+                            if (e.key === "Enter") finish(key, e.currentTarget.value, true);
+                            if (e.key === "Escape") finish(key, "", false);
                           }}
-                          onBlur={(e) => finish(s.speaker as number, e.currentTarget.value, e.currentTarget.value !== (s.speaker_name ?? ""))}
+                          onBlur={(e) => finish(key, e.currentTarget.value, e.currentTarget.value !== (s.speaker_name ?? ""))}
                         />
                       ) : (
                         <button className={`who who-button ${whoClass(s)}`} title="Click to name this speaker" onClick={() => setEditing(i)}>

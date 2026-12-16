@@ -143,3 +143,21 @@ fn work(app: &AppHandle, meeting_id: i64, progress: &dyn Fn(f32)) -> Result<u8> 
     seen.dedup();
     Ok(seen.len() as u8)
 }
+
+/// The speakers of one meeting (named or not), the most talkative first.
+#[tauri::command]
+pub fn meeting_speakers(state: tauri::State<AppState>, id: i64) -> Result<Vec<meetesh_core::db::MeetingSpeaker>> {
+    state.db.lock().unwrap().meeting_speakers(id)
+}
+
+/// Every name given to a speaker, with the meetings it is used in.
+#[tauri::command]
+pub fn named_speakers(state: tauri::State<AppState>) -> Result<Vec<meetesh_core::db::NamedSpeaker>> {
+    state.db.lock().unwrap().named_speakers()
+}
+
+/// Change a name in every meeting that uses it (empty removes it). Returns how many names changed.
+#[tauri::command]
+pub fn rename_speaker_everywhere(state: tauri::State<AppState>, old: String, new: String) -> Result<usize> {
+    state.db.lock().unwrap().rename_speaker_everywhere(&old, &new)
+}

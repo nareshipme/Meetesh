@@ -441,6 +441,12 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. Record or open a few meetings, open **Chat**, ask a question about one of them. Expected: the answer streams, then **Stop** goes away and the spinner stops; the rest of the app (sidebar, meetings, Settings) still reacts. (0.1.4 froze here on a Mac.)
 2. Ask with a name that may have been spelled differently in the transcript. Expected: if the other words match a meeting, it is shown as a source instead of "I could not find".
 3. Ask twice in a row; ask, press **Stop**, ask again.
+## 7d. Speakers list, per-meeting speakers, naming Others, notes follow names
+
+1. Open a finished meeting with speakers told apart, Transcript tab. Expected: a **Speakers** strip above the lines with each speaker and their time; click one, type a name, Enter: the lines and the strip show it.
+2. Open the Notes tab of that meeting. Expected: "Speaker 2" in the notes now shows the name (no model run).
+3. Open a meeting recorded with "others" audio where speakers were not told apart. Expected: click **Others** (strip or a line), name it; the lines say the name; **You** is not editable.
+4. Sidebar > **Speakers**. Expected: every typed name with its meetings; **Rename in all** changes it in each meeting; clicking a meeting opens it.
 
 ## 7b. Edit who an action is for and when it is due
 
