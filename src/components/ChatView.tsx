@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChatSource } from "../api";
+import type { ChatFormat, ChatSource } from "../api";
+import { api } from "../api";
+import ChatText from "./ChatText";
+import { errorText } from "../lib/format";
 import type { Notify } from "../hooks/useToasts";
 import { useChat } from "../hooks/useChat";
 import { fmtDuration } from "../lib/format";
@@ -12,6 +15,15 @@ interface Props {
   /** A meeting is being recorded right now: its latest lines can be asked about. */
   recording: boolean;
 }
+
+const FORMATS: { value: ChatFormat; label: string }[] = [
+  { value: "answer", label: "Answer" },
+  { value: "bullets", label: "Bullet list" },
+  { value: "table", label: "Table" },
+  { value: "email", label: "Email draft" },
+  { value: "status", label: "Status report" },
+  { value: "summary", label: "Summary" },
+];
 
 const EXAMPLES = ["What did we decide about pricing?", "What is open with Acme?", "When is the launch date?"];
 
@@ -42,14 +54,33 @@ export default function ChatView({ notify, onOpenMeeting, onBack, recording }: P
   const c = useChat(notify);
   const [text, setText] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const [format, setFormat] = useState<ChatFormat>("answer");
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: "end" });
   }, [c.messages.length, c.draft]);
 
+  const copy = (t: string) => {
+    navigator.clipboard
+      ?.writeText(t)
+      .then(() => notify("info", "Copied"))
+      .catch(() => notify("error", "Could not copy"));
+  };
+  // The question an answer belongs to is the message before it.
+  const saveNote = async (id: number, t: string) => {
+    const i = c.messages.findIndex((x) => x.id === id);
+    const q = [...c.messages.slice(0, i)].reverse().find((x) => x.role === "user")?.text ?? "";
+    try {
+      const m = await api.chatSaveNote(q, t);
+      notify("info", `Saved as the note "${m.title}"`);
+    } catch (e) {
+      notify("error", errorText(e));
+    }
+  };
+
   const submit = async () => {
     const q = text;
-    if (await c.send(q)) setText("");
+    if (await c.send(q, format)) setText("");
   };
 
   return (
@@ -87,8 +118,14 @@ export default function ChatView({ notify, onOpenMeeting, onBack, recording }: P
         )}
         {c.messages.map((m) => (
           <div key={m.id} className={m.role === "user" ? "chat-msg me" : "chat-msg"}>
-            <div className="chat-text">{m.text}</div>
+            {m.role === "assistant" ? <ChatText text={m.text} /> : <div className="chat-text">{m.text}</div>}
             {m.role === "assistant" && <Sources sources={m.sources} onOpen={onOpenMeeting} />}
+            {m.role === "assistant" && (
+              <span className="chat-actions">
+                <button className="link-btn" onClick={() => copy(m.text)}>Copy</button>
+                <button className="link-btn" onClick={() => saveNote(m.id, m.text)}>Save as a note</button>
+              </span>
+            )}
             <button className="link chat-del" onClick={() => c.remove(m.id)} aria-label="Remove this message">Remove</button>
           </div>
         ))}
@@ -121,6 +158,13 @@ export default function ChatView({ notify, onOpenMeeting, onBack, recording }: P
           aria-label="Your question"
           rows={2}
         />
+        <select aria-label="How to write the answer" value={format} onChange={(e) => setFormat(e.target.value as ChatFormat)} disabled={c.busy}>
+          {FORMATS.map((f) => (
+            <option key={f.value} value={f.value}>
+              {f.label}
+            </option>
+          ))}
+        </select>
         {c.busy ? (
           <button type="button" className="btn" onClick={c.stop}>Stop</button>
         ) : (

@@ -119,9 +119,56 @@ excerpts from their meetings below. Cite the excerpts you used like [1] or [2][3
 names and dates when the excerpts have them. If the excerpts do not contain the answer, say you could not find it in their \
 meetings and suggest what to search for; never guess or use outside knowledge about their meetings.";
 
+/// What the answer should look like. Chosen by the person next to the question.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ChatFormat {
+    #[default]
+    Answer,
+    Bullets,
+    Table,
+    Email,
+    Status,
+    Summary,
+}
+
+impl ChatFormat {
+    /// "answer", "bullets", "table", "email", "status", "summary"; anything else is a plain answer.
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "bullets" => Self::Bullets,
+            "table" => Self::Table,
+            "email" => Self::Email,
+            "status" => Self::Status,
+            "summary" => Self::Summary,
+            _ => Self::Answer,
+        }
+    }
+
+    /// The extra instruction for the model (empty for a plain answer).
+    fn instruction(self) -> &'static str {
+        match self {
+            Self::Answer => "",
+            Self::Bullets => "Write the answer as a short bulleted list, one \"- \" line per point.",
+            Self::Table => "Write the answer as a Markdown table (a header row, a |---| row, then one row per item) with columns that fit the question, for example Who, What, When. Nothing outside the table except one line of introduction.",
+            Self::Email => "Write the answer as a short email the person can send: a \"Subject:\" line, a greeting, a few short paragraphs or bullets, a sign-off. Use only facts from the excerpts; leave out anything you do not know rather than inventing it.",
+            Self::Status => "Write the answer as a status report with these headings, each followed by \"- \" lines (write \"- nothing\" when there is nothing): \"## Done\", \"## In progress\", \"## Blocked\", \"## Next\".",
+            Self::Summary => "Write the answer as a summary: one sentence of overview, then \"## Decisions\" and \"## Action items\" with \"- \" lines (leave out a heading that has nothing).",
+        }
+    }
+}
+
 /// The conversation so far (`history`: (role, text) oldest first, `user` / `assistant`) plus the question and its sources.
 pub fn chat_messages(question: &str, history: &[(String, String)], sources: &[ChatSource]) -> Vec<ChatMessage> {
-    let mut msgs = vec![ChatMessage::new(ChatRole::System, INSTRUCTIONS)];
+    chat_messages_as(question, history, sources, ChatFormat::Answer)
+}
+
+/// The same, with the answer written in the chosen `format`.
+pub fn chat_messages_as(question: &str, history: &[(String, String)], sources: &[ChatSource], format: ChatFormat) -> Vec<ChatMessage> {
+    let system = match format.instruction() {
+        "" => INSTRUCTIONS.to_string(),
+        extra => format!("{INSTRUCTIONS} {extra}"),
+    };
+    let mut msgs = vec![ChatMessage::new(ChatRole::System, system)];
     for (role, text) in history.iter().rev().take(HISTORY_TURNS).rev() {
         let role = if role == "assistant" { ChatRole::Assistant } else { ChatRole::User };
         msgs.push(ChatMessage::new(role, truncate_chars(text, 700)));
@@ -243,6 +290,16 @@ mod tests {
         assert_eq!(s[0].meeting_id, None);
         assert_eq!(s[0].day, "now");
         assert!(s[0].excerpt.contains("deploy slipped"));
+    }
+
+    #[test]
+    fn the_chosen_format_is_part_of_the_instructions_and_a_plain_answer_is_unchanged() {
+        let plain = chat_messages("cap?", &[], &[]);
+        assert_eq!(plain[0].content, chat_messages_as("cap?", &[], &[], ChatFormat::Answer)[0].content);
+        let table = chat_messages_as("who owes what?", &[], &[], ChatFormat::parse("table"));
+        assert!(table[0].content.starts_with(&plain[0].content) && table[0].content.contains("Markdown table"));
+        assert!(chat_messages_as("x", &[], &[], ChatFormat::parse("email"))[0].content.contains("Subject:"));
+        assert_eq!(ChatFormat::parse("nonsense"), ChatFormat::Answer);
     }
 
     #[test]

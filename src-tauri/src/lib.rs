@@ -161,6 +161,7 @@ pub fn run() {
             meetings::suggest_categories,
             meetings::meeting_facets,
             chat::chat_send,
+            chat::chat_save_note,
             chat::chat_cancel,
             chat::chat_history,
             chat::chat_clear,

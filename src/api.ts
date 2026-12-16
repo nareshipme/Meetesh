@@ -412,6 +412,8 @@ export interface MeetingFacets {
   tracks: string[];
   speakers: string[];
 }
+/** How an answer should be written. */
+export type ChatFormat = "answer" | "bullets" | "table" | "email" | "status" | "summary";
 
 export interface ChatSource {
   /** null for the meeting being recorded right now. */
@@ -497,7 +499,8 @@ export const api = {
   trackSplit: (id: number, segmentIds: number[], name: string) => invoke<number>("track_split", { id, segmentIds, name }),
   trackRejectSegment: (segmentId: number) => invoke<void>("track_reject_segment", { segmentId }),
   trackSetActionDone: (id: number, done: boolean) => invoke<void>("track_set_action_done", { id, done }),
-  chatSend: (question: string) => invoke<ChatEntry>("chat_send", { question }),
+  chatSend: (question: string, format?: ChatFormat) => invoke<ChatEntry>("chat_send", { question, format }),
+  chatSaveNote: (question: string, text: string) => invoke<Meeting>("chat_save_note", { question, text }),
   chatCancel: () => invoke<void>("chat_cancel"),
   chatHistory: () => invoke<ChatEntry[]>("chat_history"),
   chatClear: () => invoke<void>("chat_clear"),

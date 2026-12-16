@@ -36,6 +36,7 @@ function Notes({ text }: { text: string }) {
 /** Where the notes were written: on this device, or by an online model (the text was sent there). */
 function writtenBy(model: string): string {
   if (!model) return "";
+  if (model === "chat") return "Saved from a Chat answer";
   if (model.startsWith("online:")) return `Written online by ${model.slice(7)} (the transcript text was sent to that provider)`;
   return `Written on this device by ${model}`;
 }
