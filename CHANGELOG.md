@@ -5,6 +5,12 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+(nothing yet)
+
+## 0.1.4 (2026-12-16)
+
+[Release notes](docs/releases/v0.1.4.md). 0.1.3 was prepared but never tagged, so this version includes its fixes (listed under 0.1.3 below).
+
 - **Set who an action is for and when it is due, by hand.** **Edit** on an action item on a track page now also has **For (name)** and a **due date** (both can be cleared). They stay when the meeting is filed again, like an edited wording, and one Undo takes the change back. Dates are days (no time).
 - **Clearer track titles on request.** On the Tracks page **Write clearer titles** asks the notes model for a title of a few more words (up to nine) for every track the app named by counting words; a track page has **Write a clearer title** for one. A name you typed or edited is never replaced, a model title can be renamed like any other, it runs in the background after hints and recordings, and one Undo takes all the new titles back. With online notes switched on, the track's text goes to that provider, as notes do. Quality on a real model is not measured yet.
 - **Ask Meetesh while recording.** The live screen's side column has an **Ask Meetesh** box: type a question and get the answer under it with the meetings it came from (same search and model rules as the Chat page; the full conversation stays there). Hidden when Chat is switched off.
