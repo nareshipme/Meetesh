@@ -551,3 +551,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .ask-form { display: flex; gap: 6px; }
 .ask-form input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: inherit; }
 .ask-answer { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+
+.chat-table { border-collapse: collapse; margin: 6px 0; font-size: 13px; }
+.chat-table th, .chat-table td { border: 1px solid var(--border, #d5dae1); padding: 4px 8px; text-align: left; }
+.chat-text h4 { margin: 8px 0 2px; }
+.chat-text ul { margin: 2px 0 6px 18px; padding: 0; }
+.chat-actions { display: inline-flex; gap: 12px; margin-right: 12px; }
+.chat-compose select { align-self: flex-start; font-size: 13px; }

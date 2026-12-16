@@ -5,6 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Chat: choose how the answer is written, and do something with it.** Next to the question box a menu picks **Answer**, **Bullet list**, **Table**, **Email draft**, **Status report** or **Summary**; the model is told to write that shape from the same excerpts (a table is drawn as a table). Under each answer: **Copy** and **Save as a note** (a new meeting with no recording whose notes are the answer, titled with your question, marked "Saved from a Chat answer"). Not built yet: actions that change things from Chat ("add this as an action to a thread", "star this meeting", "set a category"); they need a confirm-first step. How well a small on-device model follows a table or email shape is not measured.
+
 - **Fixed: Chat froze the whole app (macOS spinning wheel) when an answer finished.** Saving the answer took the database lock twice in one step, so it waited on itself and everything that needs the database stopped. It now takes it once. Seen on a Mac with 0.1.4; the cause is understood from the code and fixed, but not yet run on a Mac.
 - **Chat finds more.** When no meeting has all the words of a question (a name the speech model spelled differently, such as "Shu" for "Xiu", or a word nobody used), it now looks for any of the words and ranks meetings with more of them first, instead of answering that it found nothing. Checked with a scripted meeting.
 

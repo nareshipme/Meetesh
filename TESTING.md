@@ -442,6 +442,12 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. Ask with a name that may have been spelled differently in the transcript. Expected: if the other words match a meeting, it is shown as a source instead of "I could not find".
 3. Ask twice in a row; ask, press **Stop**, ask again.
 
+## 7g. Chat formats and keeping an answer
+
+1. Chat: choose **Table**, ask "what is open with Acme?". Expected: the answer is a table (or a one-line "not found" if no meeting matches); try Bullet list, Email draft, Status report, Summary.
+2. Under an answer: **Copy** then paste elsewhere; **Save as a note**: a new meeting appears in the list with the question as its title and the answer as its notes ("Saved from a Chat answer").
+3. Ask with the default **Answer**: it should read as before.
+
 ## 7b. Edit who an action is for and when it is due
 
 1. Tracks, open a track with action items, **Edit** one: type a name in **For** and pick a **due date**, **Save**. The line under it shows "For <name> ... Due <day>".

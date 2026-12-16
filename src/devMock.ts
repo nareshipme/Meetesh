@@ -506,6 +506,11 @@ export function installMock(variant: string) {
           return null;
         case "chat_history":
           return chatLog.map((m) => ({ ...m }));
+        case "chat_save_note": {
+          const m = { id: meetings.length + 100, title: String(a.question).slice(0, 80) || "Note from Chat", created_at: now(), summary: String(a.text), status: "done", duration_ms: 0, audio_dir: "", transcript_model: "", agenda: "", has_system_audio: false, summary_model: "chat", title_source: "user", starred: false, category: "", labels: [] };
+          meetings.unshift(m as any);
+          return m;
+        }
         case "chat_send": {
           const q = String(a.question);
           const asked = { id: ++chatSeq, role: "user", text: q, sources: [], created_at: now() };
@@ -514,7 +519,13 @@ export function installMock(variant: string) {
             { meeting_id: 4, title: "Daily stand-up", day: "Mon 14 Dec", excerpt: "Acme wants the liability cap at two million.", start_ms: 65_000, cited: true },
             { meeting_id: 5, title: "Quarterly planning", day: "Fri 4 Dec", excerpt: "Procurement wants the signature page by the twentieth.", start_ms: null, cited: false },
           ];
-          const full = "Acme asked for the liability cap to be two million, and procurement wants the signature page by the twentieth. [1]";
+          const fmt = String(a.format ?? "answer");
+          const full =
+            fmt === "table" ? "Here is what is open:\n| Who | What | When |\n|---|---|---|\n| Acme | Liability cap at two million [1] | Mon 14 Dec |\n| Procurement | Signature page | the twentieth |"
+            : fmt === "bullets" ? "- Acme wants the liability cap at two million [1]\n- Procurement wants the signature page by the twentieth"
+            : fmt === "email" ? "Subject: Liability cap and signature page\n\nHi Priya,\n\n- Acme asked for the cap at two million [1].\n- Procurement needs the signature page by the twentieth.\n\nThanks"
+            : fmt === "status" ? "## Done\n- nothing\n## In progress\n- Liability cap talks [1]\n## Blocked\n- nothing\n## Next\n- Signature page by the twentieth"
+            : "Acme asked for the liability cap to be two million, and procurement wants the signature page by the twentieth. [1]";
           let i = 0;
           const tick = () => {
             i = Math.min(full.length, i + 12);

@@ -156,6 +156,7 @@ pub fn run() {
             tracks::track_create,
             tracks::tracks_write_titles,
             chat::chat_send,
+            chat::chat_save_note,
             chat::chat_cancel,
             chat::chat_history,
             chat::chat_clear,

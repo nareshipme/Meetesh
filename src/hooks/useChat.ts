@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ChatEntry, ChatSource } from "../api";
+import { api, ChatEntry, ChatFormat, ChatSource } from "../api";
 import type { Notify } from "./useToasts";
 import { errorText } from "../lib/format";
 
@@ -38,7 +38,7 @@ export function useChat(notify: Notify) {
   }, [reload]);
 
   const send = useCallback(
-    async (question: string) => {
+    async (question: string, format?: ChatFormat) => {
       const q = question.trim();
       if (!q || busyRef.current) return false;
       busyRef.current = true;
@@ -46,7 +46,7 @@ export function useChat(notify: Notify) {
       setError(null);
       setDraft("");
       try {
-        const asked = await api.chatSend(q);
+        const asked = await api.chatSend(q, format);
         setMessages((m) => [...m, asked]);
         return true;
       } catch (e) {
