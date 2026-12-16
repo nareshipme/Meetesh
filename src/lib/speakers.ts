@@ -4,8 +4,16 @@ import type { TranscriptSegment } from "../api";
 export function who(s: TranscriptSegment, twoSided: boolean): string | null {
   if (s.speaker !== undefined && s.speaker !== null) return s.speaker_name?.trim() || `Speaker ${s.speaker + 1}`;
   if (!twoSided) return null;
-  return s.source === "system" ? "Others" : "You";
+  return s.source === "system" ? s.speaker_name?.trim() || "Others" : "You";
 }
+
+/** What renaming a line's speaker needs: 0.. for Speaker N, 200 for "Others" (one other side, not told apart); null for You or unknown. */
+export function speakerKey(s: TranscriptSegment, twoSided: boolean): number | null {
+  if (s.speaker !== undefined && s.speaker !== null) return s.speaker;
+  return twoSided && s.source === "system" ? OTHERS_KEY : null;
+}
+
+export const OTHERS_KEY = 200;
 
 /** The longest name a speaker can be given (the same limit as in the database). */
 export const MAX_SPEAKER_NAME = 60;

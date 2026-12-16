@@ -451,6 +451,21 @@ export function installMock(variant: string) {
         case "meetings_add_label":
           a.ids.forEach((i: number) => !find(i).labels.includes(a.label.trim()) && (find(i).labels = [...find(i).labels, a.label.trim()].sort()));
           return null;
+        case "suggest_categories": {
+          const rules: [string, RegExp][] = [["Stand-up", /stand-?up|daily|scrum/i], ["1:1", /1:1|one.on.one|catch.?up/i], ["Planning", /planning|roadmap|sprint|kick.?off/i], ["Review", /review|retro|demo/i], ["Customer", /customer|client|prospect/i], ["Interview", /interview|candidate/i]];
+          return meetings.filter((m) => !m.category).flatMap((m) => {
+            const r = rules.find(([, re]) => re.test(m.title));
+            return r ? [{ meeting_id: m.id, title: m.title, category: r[0], reason: `the title says "${(m.title.match(r[1]) ?? [""])[0].toLowerCase()}"` }] : [];
+          });
+        }
+        case "meeting_facets": {
+          const pool = ["Acme contract", "Launch plan", "Hiring"];
+          return meetings.map((m) => ({
+            meeting_id: m.id,
+            tracks: m.id % 3 === 0 ? [] : [pool[m.id % 3], ...(m.id % 4 === 0 ? [pool[(m.id + 1) % 3]] : [])],
+            speakers: Array.from(new Set(((transcripts.get(m.id) ?? []) as any[]).map((x) => x.speaker_name).filter(Boolean))),
+          }));
+        }
         case "meeting_categories":
           return Array.from(new Set(["Stand-up", "1:1", "Planning", "Review", "Customer", "Interview", "Other", ...meetings.map((m) => m.category).filter(Boolean)]));
         case "meeting_labels":
@@ -506,6 +521,11 @@ export function installMock(variant: string) {
           return null;
         case "chat_history":
           return chatLog.map((m) => ({ ...m }));
+        case "chat_save_note": {
+          const m = { id: meetings.length + 100, title: String(a.question).slice(0, 80) || "Note from Chat", created_at: now(), summary: String(a.text), status: "done", duration_ms: 0, audio_dir: "", transcript_model: "", agenda: "", has_system_audio: false, summary_model: "chat", title_source: "user", starred: false, category: "", labels: [] };
+          meetings.unshift(m as any);
+          return m;
+        }
         case "chat_send": {
           const q = String(a.question);
           const asked = { id: ++chatSeq, role: "user", text: q, sources: [], created_at: now() };
@@ -514,7 +534,13 @@ export function installMock(variant: string) {
             { meeting_id: 4, title: "Daily stand-up", day: "Mon 14 Dec", excerpt: "Acme wants the liability cap at two million.", start_ms: 65_000, cited: true },
             { meeting_id: 5, title: "Quarterly planning", day: "Fri 4 Dec", excerpt: "Procurement wants the signature page by the twentieth.", start_ms: null, cited: false },
           ];
-          const full = "Acme asked for the liability cap to be two million, and procurement wants the signature page by the twentieth. [1]";
+          const fmt = String(a.format ?? "answer");
+          const full =
+            fmt === "table" ? "Here is what is open:\n| Who | What | When |\n|---|---|---|\n| Acme | Liability cap at two million [1] | Mon 14 Dec |\n| Procurement | Signature page | the twentieth |"
+            : fmt === "bullets" ? "- Acme wants the liability cap at two million [1]\n- Procurement wants the signature page by the twentieth"
+            : fmt === "email" ? "Subject: Liability cap and signature page\n\nHi Priya,\n\n- Acme asked for the cap at two million [1].\n- Procurement needs the signature page by the twentieth.\n\nThanks"
+            : fmt === "status" ? "## Done\n- nothing\n## In progress\n- Liability cap talks [1]\n## Blocked\n- nothing\n## Next\n- Signature page by the twentieth"
+            : "Acme asked for the liability cap to be two million, and procurement wants the signature page by the twentieth. [1]";
           let i = 0;
           const tick = () => {
             i = Math.min(full.length, i + 12);
@@ -988,9 +1014,51 @@ export function installMock(variant: string) {
         case "rename_speaker": {
           const name = String(a.name).split(/\s+/).filter(Boolean).join(" ");
           if (name.length > 60) throw "A name can be at most 60 characters";
-          if (a.speaker >= 8) throw "There is no such speaker";
-          transcripts.set(a.id, (transcripts.get(a.id) ?? []).map((s: any) => (s.speaker === a.speaker ? { ...s, speaker_name: name || null } : s)));
+          const isOthers = a.speaker === 200;
+          if (a.speaker >= 8 && !isOthers) throw "There is no such speaker";
+          transcripts.set(a.id, (transcripts.get(a.id) ?? []).map((s: any) => {
+            const hit = isOthers ? s.source === "system" && (s.speaker === undefined || s.speaker === null) : s.speaker === a.speaker;
+            return hit ? { ...s, speaker_name: name || null } : s;
+          }));
           return null;
+        }
+        case "meeting_speakers": {
+          const segs: any[] = transcripts.get(a.id) ?? [];
+          const by = new Map<string, any>();
+          for (const x of segs) {
+            const key = x.speaker !== undefined && x.speaker !== null ? x.speaker : x.source === "system" ? 200 : null;
+            const k = String(key);
+            const e = by.get(k) ?? { key, label: key === null ? "You" : key === 200 ? "Others" : `Speaker ${key + 1}`, name: null, lines: 0, talk_ms: 0 };
+            if (x.speaker_name) { e.name = x.speaker_name; e.label = x.speaker_name; }
+            e.lines++; e.talk_ms += Math.max(0, x.end_ms - x.start_ms);
+            by.set(k, e);
+          }
+          const list = [...by.values()].filter((e) => e.key !== null || by.size > 1);
+          return list.sort((p, q) => q.talk_ms - p.talk_ms);
+        }
+        case "named_speakers": {
+          const out = new Map<string, any>();
+          for (const [id, segs] of transcripts.entries()) {
+            const m: any = find(id as number);
+            for (const x of segs as any[]) {
+              if (!x.speaker_name) continue;
+              const e = out.get(x.speaker_name.toLowerCase()) ?? { name: x.speaker_name, meetings: [] };
+              if (!e.meetings.some((y: any) => y.id === id)) e.meetings.push({ id, title: m?.title ?? "Meeting", created_at: m?.created_at ?? 0 });
+              out.set(x.speaker_name.toLowerCase(), e);
+            }
+          }
+          return [...out.values()].sort((p, q) => q.meetings.length - p.meetings.length);
+        }
+        case "rename_speaker_everywhere": {
+          let n = 0;
+          const name = String(a.new).split(/\s+/).filter(Boolean).join(" ");
+          for (const [id, segs] of transcripts.entries()) {
+            transcripts.set(id, (segs as any[]).map((x: any) => {
+              if (x.speaker_name && x.speaker_name.toLowerCase() === String(a.old).toLowerCase()) { n++; return { ...x, speaker_name: name || null }; }
+              return x;
+            }));
+          }
+          return n;
         }
         case "label_speakers": {
           if (!isInstalled("sortformer-v3")) throw "Download the speaker model first (Settings > Models)";

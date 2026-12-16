@@ -441,6 +441,28 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. Record or open a few meetings, open **Chat**, ask a question about one of them. Expected: the answer streams, then **Stop** goes away and the spinner stops; the rest of the app (sidebar, meetings, Settings) still reacts. (0.1.4 froze here on a Mac.)
 2. Ask with a name that may have been spelled differently in the transcript. Expected: if the other words match a meeting, it is shown as a source instead of "I could not find".
 3. Ask twice in a row; ask, press **Stop**, ask again.
+## 7d. Speakers list, per-meeting speakers, naming Others, notes follow names
+
+1. Open a finished meeting with speakers told apart, Transcript tab. Expected: a **Speakers** strip above the lines with each speaker and their time; click one, type a name, Enter: the lines and the strip show it.
+2. Open the Notes tab of that meeting. Expected: "Speaker 2" in the notes now shows the name (no model run).
+3. Open a meeting recorded with "others" audio where speakers were not told apart. Expected: click **Others** (strip or a line), name it; the lines say the name; **You** is not editable.
+4. Sidebar > **Speakers**. Expected: every typed name with its meetings; **Rename in all** changes it in each meeting; clicking a meeting opens it.
+## 7e. Grouping any way, and suggested categories
+
+1. Sidebar > meeting list: **Group** by track, label, speaker, starred, category, date. Expected: sections named after them, "No ..." last; a meeting with two labels appears under both; the choice survives a restart.
+2. Pick **Then** a second choice. Expected: each section has sub-headings; both fold by clicking.
+3. With old meetings that have no category: **Suggest categories**. Expected: a list of guesses with a reason (only titles/openings that point to one); untick one, **Apply**. Expected: only the ticked ones get a category; nothing changes before Apply.
+## 7f. Threads (was Tracks): name, meeting tab, priority
+
+1. Sidebar, page title, buttons, Home and Settings > Features say **Threads**, never "Tracks" (MCP tool names in Settings > Other apps still say track).
+2. Open a finished meeting: tabs are Notes, Transcript, **Threads**, Goals. Expected: the threads it touched are in the Threads tab, not on top of Notes.
+3. Threads page: each row has a priority box. Change one; it shows on Home under Now / Next / Later; Undo works.
+
+## 7g. Chat formats and keeping an answer
+
+1. Chat: choose **Table**, ask "what is open with Acme?". Expected: the answer is a table (or a one-line "not found" if no meeting matches); try Bullet list, Email draft, Status report, Summary.
+2. Under an answer: **Copy** then paste elsewhere; **Save as a note**: a new meeting appears in the list with the question as its title and the answer as its notes ("Saved from a Chat answer").
+3. Ask with the default **Answer**: it should read as before.
 
 ## 7b. Edit who an action is for and when it is due
 

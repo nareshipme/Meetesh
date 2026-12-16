@@ -398,7 +398,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .tracks-head h2 { flex: 1; font-size: 18px; margin: 0; }
 .back-on-mobile { display: none; }
 @media (max-width: 760px) { .back-on-mobile { display: inline-flex; } }
-.tracks-body { display: grid; grid-template-columns: 210px 1fr; gap: 16px; align-items: start; }
+.tracks-body { display: grid; grid-template-columns: 270px 1fr; gap: 16px; align-items: start; }
 @media (max-width: 760px) { .tracks-body { grid-template-columns: 1fr; } }
 .track-list { display: flex; flex-direction: column; gap: 4px; }
 .track-row { display: flex; align-items: stretch; gap: 6px; }
@@ -551,3 +551,37 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .ask-form { display: flex; gap: 6px; }
 .ask-form input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: inherit; }
 .ask-answer { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+
+.meeting-speakers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; font-size: 13px; }
+.speaker-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+.speaker-list .row { display: flex; align-items: center; gap: 10px; }
+.speaker-list .chat-sources { margin-top: 8px; }
+.suggest-panel { margin: 8px 0; padding: 10px; }
+.suggest-list { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; max-height: 240px; overflow: auto; }
+.group-head.sub { padding-left: 14px; font-size: 12px; opacity: 0.9; }
+.sub-group { margin-left: 6px; }
+
+.list-controls { flex-wrap: wrap; gap: 4px; }
+.list-controls select, .list-controls .btn { font-size: 12px; padding: 3px 6px; width: auto; max-width: 100%; }
+.prio-select { font-size: 12px; padding: 2px 4px; border-radius: 6px; width: auto; }
+.prio-now { border-color: #d14343; }
+.prio-next { border-color: #c98a1b; }
+.prio-later { border-color: #7a8699; }
+
+/* Home action rows: the text may wrap, the side bits stay on their own line instead of overlapping. */
+.home-action { flex-wrap: wrap; }
+.home-action-text { flex: 1 1 200px; min-width: 0; }
+.home-mine-row .home-action > .muted, .home-mine-row .home-action > .chip { flex: 1 1 100%; padding-left: 28px; }
+.chat-table { border-collapse: collapse; margin: 6px 0; font-size: 13px; }
+.chat-table th, .chat-table td { border: 1px solid var(--border, #d5dae1); padding: 4px 8px; text-align: left; }
+.chat-text h4 { margin: 8px 0 2px; }
+.chat-text ul { margin: 2px 0 6px 18px; padding: 0; }
+.chat-actions { display: inline-flex; gap: 12px; margin-right: 12px; }
+.chat-compose select { align-self: flex-start; font-size: 13px; }
+
+/* Thread list rows: the title on top, then the priority and Remove under it. */
+.track-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 6px; align-items: center; }
+.track-row .track-item { grid-column: 1 / -1; }
+.track-row.selecting { display: flex; align-items: stretch; }
+.track-row .prio-select { justify-self: start; height: auto; align-self: center; }
+.track-row .track-row-remove { justify-self: end; }

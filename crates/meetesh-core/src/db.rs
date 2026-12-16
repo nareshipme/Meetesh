@@ -293,6 +293,10 @@ mod search;
 mod tracks;
 mod assist_log;
 mod chat;
+mod speakers;
+pub use speakers::{MeetingSpeaker, NamedSpeaker, SpeakerMeeting, OTHERS_KEY};
+mod facets;
+pub use facets::{suggest_category, CategorySuggestion, MeetingFacets};
 pub use assist_log::{AssistEntry, kind as assist_kind};
 pub use tracks::{seg_state, Track, TrackAction, TrackDetail, TrackSegment};
 pub use search::{Match, MatchKind, SearchResult, HIT_END, HIT_START};
@@ -459,7 +463,8 @@ impl Db {
         let mut stmt = self.conn.prepare(
             "SELECT s.start_ms, s.end_ms, s.text, s.source, s.speaker, n.name
                FROM transcript_segments s
-               LEFT JOIN speaker_names n ON n.meeting_id = s.meeting_id AND n.speaker = s.speaker
+               LEFT JOIN speaker_names n ON n.meeting_id = s.meeting_id
+                AND n.speaker = COALESCE(s.speaker, CASE WHEN s.source = 'system' THEN 200 END)
               WHERE s.meeting_id = ?1 ORDER BY s.start_ms, s.id",
         )?;
         let rows = stmt.query_map(params![id], |r| {
@@ -521,10 +526,21 @@ impl Db {
     /// Names belong to one meeting; nothing is remembered about the voice.
     pub fn set_speaker_name(&self, id: i64, speaker: u8, name: &str) -> Result<()> {
         self.get_meeting(id)?;
-        if usize::from(speaker) >= crate::diarize::MAX_SPEAKERS {
+        if usize::from(speaker) >= crate::diarize::MAX_SPEAKERS && speaker != OTHERS_KEY {
             return Err(Error::Other("There is no such speaker".into()));
         }
         let name = clean_name(name)?;
+        // A first name for "Speaker N": the notes written before it say "Speaker N", so they follow.
+        if !name.is_empty() && speaker != OTHERS_KEY {
+            let had: bool = self.conn.query_row("SELECT 1 FROM speaker_names WHERE meeting_id = ?1 AND speaker = ?2", params![id, speaker], |_| Ok(true)).unwrap_or(false);
+            if !had {
+                let notes = self.get_meeting(id)?.summary;
+                let fixed = speakers::replace_speaker_label(&notes, speaker, &name);
+                if fixed != notes {
+                    self.conn.execute("UPDATE meetings SET summary = ?1 WHERE id = ?2", params![fixed, id])?;
+                }
+            }
+        }
         if name.is_empty() {
             self.conn.execute("DELETE FROM speaker_names WHERE meeting_id = ?1 AND speaker = ?2", params![id, speaker])?;
         } else {
@@ -756,20 +772,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn notes_that_still_say_speaker_n_after_a_name_was_given_are_noticed() {
+    fn notes_that_say_speaker_n_for_a_named_speaker_are_noticed() {
         let db = Db::open_in_memory().unwrap();
         let m = db.create_meeting(Some("Call")).unwrap();
         assert!(db.notes_with_old_speaker_names(m.id).unwrap().is_empty(), "no notes yet");
+        // Naming a speaker rewrites the label in the notes that exist (see db::speakers), so nothing is left to notice.
         db.set_summary(m.id, "## Summary\nSpeaker 2 will send the draft. Speaker 20 agreed.", "x").unwrap();
-        assert!(db.notes_with_old_speaker_names(m.id).unwrap().is_empty(), "nobody is named yet");
         db.set_speaker_name(m.id, 1, "Priya").unwrap();
-        assert_eq!(db.notes_with_old_speaker_names(m.id).unwrap(), ["Speaker 2"]);
+        assert!(db.notes_with_old_speaker_names(m.id).unwrap().is_empty());
+        assert!(db.get_meeting(m.id).unwrap().summary.contains("Priya will send"));
+        // Notes written later by the model may still use the old label: that is noticed, never changed by the check.
+        db.set_summary(m.id, "## Summary\nSpeaker 2 will send the draft. Speaker 20 agreed.", "x").unwrap();
         db.set_speaker_name(m.id, 2, "Dan").unwrap();
         assert_eq!(db.notes_with_old_speaker_names(m.id).unwrap(), ["Speaker 2"], "Speaker 3 is not in the notes; Speaker 20 is not Speaker 2");
-        // Writing the notes again with the names clears it, and the notes are never touched by the check.
         db.set_summary(m.id, "## Summary\nPriya will send the draft.", "x").unwrap();
         assert!(db.notes_with_old_speaker_names(m.id).unwrap().is_empty());
-        assert!(db.get_meeting(m.id).unwrap().summary.contains("Priya will"));
     }
 
     #[test]

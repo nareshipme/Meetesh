@@ -5,9 +5,10 @@ import type { Notify } from "../hooks/useToasts";
 import { useSearch } from "../hooks/useSearch";
 import SearchResults from "./SearchResults";
 import type { ModelsState } from "../hooks/useModels";
-import { api } from "../api";
+import { api, MeetingFacets } from "../api";
 import { errorText, fmtDuration, fmtWhen } from "../lib/format";
-import { groupMeetings, GroupBy, STARTER_CATEGORIES } from "../lib/groupMeetings";
+import { groupMeetings, GroupBy, GROUP_OPTIONS, MeetingGroup, STARTER_CATEGORIES } from "../lib/groupMeetings";
+import CategorySuggestions from "./CategorySuggestions";
 
 interface Props {
   meetings: Meeting[];
@@ -29,6 +30,8 @@ interface Props {
   tracksOpen: boolean;
   onOpenChat: () => void;
   chatOpen: boolean;
+  onOpenSpeakers: () => void;
+  speakersOpen: boolean;
   tracks: Track[];
   listenMode: ListenState["mode"];
   hidden: boolean; // on narrow screens only one pane shows at a time
@@ -52,7 +55,7 @@ function modelStatus(ms: ModelsState): { dot: string; text: string } {
   return { dot: "dot-ok", text: "Models ready" };
 }
 
-export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onDeleteMany, onChanged, notify, onNewRecording, onNewNotes, onImport, onOpenSettings, onOpenTracks, tracksOpen, onOpenChat, chatOpen, tracks, listenMode, hidden }: Props) {
+export default function Sidebar({ meetings, selectedId, recordingId, transcribingId, models, onSelect, onDeleteMany, onChanged, notify, onNewRecording, onNewNotes, onImport, onOpenSettings, onOpenTracks, tracksOpen, onOpenChat, chatOpen, onOpenSpeakers, speakersOpen, tracks, listenMode, hidden }: Props) {
   const status = modelStatus(models);
   const [query, setQuery] = useState("");
   const search = useSearch(query);
@@ -63,23 +66,48 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
   const [deleting, setDeleting] = useState(false);
   // the meeting being recorded or transcribed cannot be deleted
   const busyId = (id: number) => id === recordingId || id === transcribingId;
-  // How the list is shown (remembered): sections by date by default, or by category, or none.
-  const [groupBy, setGroupByRaw] = useState<GroupBy>(() => {
+  // How the list is shown (remembered): sections by date by default; any of date, category, label, track, speaker, starred, or none,
+  // and optionally split again by a second choice.
+  const readBy = (k: string, def: GroupBy): GroupBy => {
     try {
-      const v = localStorage.getItem("meetesh.groupBy");
-      return v === "category" || v === "none" ? v : "date";
+      const v = localStorage.getItem(k);
+      return GROUP_OPTIONS.some((o) => o.value === v) ? (v as GroupBy) : def;
     } catch {
-      return "date";
+      return def;
     }
-  });
-  const setGroupBy = (g: GroupBy) => {
-    setGroupByRaw(g);
+  };
+  const [groupBy, setGroupByRaw] = useState<GroupBy>(() => readBy("meetesh.groupBy", "date"));
+  const [thenBy, setThenByRaw] = useState<GroupBy>(() => readBy("meetesh.thenBy", "none"));
+  const remember = (k: string, g: GroupBy) => {
     try {
-      localStorage.setItem("meetesh.groupBy", g);
+      localStorage.setItem(k, g);
     } catch {
       /* not remembered */
     }
   };
+  const setGroupBy = (g: GroupBy) => {
+    setGroupByRaw(g);
+    remember("meetesh.groupBy", g);
+    if (thenBy === g) {
+      setThenByRaw("none");
+      remember("meetesh.thenBy", "none");
+    }
+  };
+  const setThenBy = (g: GroupBy) => {
+    setThenByRaw(g);
+    remember("meetesh.thenBy", g);
+  };
+  // Tracks and named speakers of each meeting, read only when the list is grouped by them.
+  const [facets, setFacets] = useState<Map<number, MeetingFacets>>(new Map());
+  const needFacets = [groupBy, thenBy].some((g) => g === "track" || g === "speaker");
+  useEffect(() => {
+    if (!needFacets) return;
+    api
+      .meetingFacets()
+      .then((f) => setFacets(new Map(f.map((x) => [x.meeting_id, x]))))
+      .catch(() => setFacets(new Map()));
+  }, [needFacets, meetings]);
+  const [suggesting, setSuggesting] = useState(false);
   const [closed, setClosed] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem("meetesh.groupsClosed") ?? "[]");
@@ -103,7 +131,7 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
   const allLabels = Array.from(new Set(meetings.flatMap((m) => m.labels))).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
   const allCategories = Array.from(new Set([...STARTER_CATEGORIES, ...meetings.map((m) => m.category).filter(Boolean)]));
   const shown = meetings.filter((m) => (!onlyStarred || m.starred) && (!onlyCategory || m.category === onlyCategory) && (!onlyLabel || m.labels.includes(onlyLabel)));
-  const groups = groupMeetings(shown, groupBy);
+  const groups = groupMeetings(shown, groupBy, Date.now(), facets, thenBy);
   const filtering = onlyStarred || onlyCategory !== "" || onlyLabel !== "";
   const [bulkLabel, setBulkLabel] = useState("");
   async function tagMany(f: () => Promise<unknown>) {
@@ -130,6 +158,37 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  const renderItem = (m: Meeting) => (
+                <div key={m.id} className={picking ? "item-row picking" : "item-row"}>
+                  {picking && (
+                    <input
+                      type="checkbox"
+                      className="item-select"
+                      aria-label={`Select meeting ${m.title}`}
+                      disabled={busyId(m.id)}
+                      checked={picked.includes(m.id)}
+                      onChange={(e) => setPicked((cur) => (e.target.checked ? [...cur, m.id] : cur.filter((x) => x !== m.id)))}
+                    />
+                  )}
+                  <button
+                    className={m.id === selectedId ? "item active" : "item"}
+                    aria-current={m.id === selectedId ? "true" : undefined}
+                    onClick={() => (picking && !busyId(m.id) ? setPicked((cur) => (cur.includes(m.id) ? cur.filter((x) => x !== m.id) : [...cur, m.id])) : onSelect(m.id))}
+                  >
+                    <span className="item-title">
+                      {m.starred && <span className="item-star" aria-label="Starred">★ </span>}
+                      {m.title}
+                    </span>
+                    <span className="item-meta">
+                      {fmtWhen(m.created_at)}
+                      {m.category && <span className="chip chip-cat">{m.category}</span>}
+                      {m.duration_ms > 0 && <> · {fmtDuration(m.duration_ms)}</>}
+                      {statusChip(m, recordingId, transcribingId)}
+                    </span>
+                  </button>
+                </div>
+  );
 
   return (
     <aside className={hidden ? "sidebar hide-on-mobile" : "sidebar"}>
@@ -177,16 +236,19 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
           </div>
         )}
         <nav className="side-nav" aria-label="Sections">
-          <button className={!tracksOpen && !chatOpen ? "nav-item active" : "nav-item"} aria-current={!tracksOpen && !chatOpen ? "page" : undefined} onClick={() => onSelect(-1)}>
+          <button className={!tracksOpen && !chatOpen && !speakersOpen ? "nav-item active" : "nav-item"} aria-current={!tracksOpen && !chatOpen && !speakersOpen ? "page" : undefined} onClick={() => onSelect(-1)}>
             <span className="nav-label">Meetings</span>
             <span className="nav-count">{meetings.length}</span>
           </button>
           <button className={tracksOpen ? "nav-item active" : "nav-item"} aria-current={tracksOpen ? "page" : undefined} onClick={() => onOpenTracks()} title="Threads of work that come back across meetings">
-            <span className="nav-label">Tracks</span>
+            <span className="nav-label">Threads</span>
             <span className="nav-count">{openActions > 0 ? `${openActions} open` : tracks.length}</span>
           </button>
           <button className={chatOpen ? "nav-item active" : "nav-item"} aria-current={chatOpen ? "page" : undefined} onClick={onOpenChat} title="Ask questions about your meetings">
             <span className="nav-label">Chat</span>
+          </button>
+          <button className={speakersOpen ? "nav-item active" : "nav-item"} aria-current={speakersOpen ? "page" : undefined} onClick={onOpenSpeakers} title="Everyone you have named, and the meetings they were in">
+            <span className="nav-label">Speakers</span>
           </button>
         </nav>
         {focus.length > 0 && (
@@ -220,10 +282,22 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
         {query.trim() === "" && meetings.length > 0 && (
           <div className="list-controls row" role="group" aria-label="Show meetings">
             <select aria-label="Group meetings by" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
-              <option value="date">Group: date</option>
-              <option value="category">Group: category</option>
-              <option value="none">No groups</option>
+              {GROUP_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.value === "none" ? "No groups" : `Group: ${o.label}`}
+                </option>
+              ))}
             </select>
+            {groupBy !== "none" && (
+              <select aria-label="Then group by" value={thenBy} onChange={(e) => setThenBy(e.target.value as GroupBy)}>
+                <option value="none">Then: nothing</option>
+                {GROUP_OPTIONS.filter((o) => o.value !== "none" && o.value !== groupBy).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    Then: {o.label}
+                  </option>
+                ))}
+              </select>
+            )}
             <button className="btn btn-sm" aria-pressed={onlyStarred} title="Only starred meetings" onClick={() => setOnlyStarred(!onlyStarred)}>
               {onlyStarred ? "★" : "☆"} Starred
             </button>
@@ -235,6 +309,11 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
                 </option>
               ))}
             </select>
+            {meetings.some((m) => !m.category) && (
+              <button className="btn btn-sm" onClick={() => setSuggesting((v) => !v)} aria-pressed={suggesting} title="Guess a category for meetings that have none, from the title and the first minutes. You choose which to keep.">
+                Suggest categories
+              </button>
+            )}
             {allLabels.length > 0 && (
               <select aria-label="Only this label" value={onlyLabel} onChange={(e) => setOnlyLabel(e.target.value)}>
                 <option value="">Any label</option>
@@ -247,6 +326,7 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
             )}
           </div>
         )}
+        {suggesting && query.trim() === "" && <CategorySuggestions notify={notify} onClose={() => setSuggesting(false)} onApplied={onChanged} />}
         {picking && (
           <div className="bulk-bar" role="group" aria-label="Changes for the selected meetings">
             <strong>{picked.length} selected</strong>
@@ -351,36 +431,16 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
                 </button>
               )}
               {(g.label === "" || !closed.includes(g.key)) &&
-                g.items.map((m) => (
-                <div key={m.id} className={picking ? "item-row picking" : "item-row"}>
-                  {picking && (
-                    <input
-                      type="checkbox"
-                      className="item-select"
-                      aria-label={`Select meeting ${m.title}`}
-                      disabled={busyId(m.id)}
-                      checked={picked.includes(m.id)}
-                      onChange={(e) => setPicked((cur) => (e.target.checked ? [...cur, m.id] : cur.filter((x) => x !== m.id)))}
-                    />
-                  )}
-                  <button
-                    className={m.id === selectedId ? "item active" : "item"}
-                    aria-current={m.id === selectedId ? "true" : undefined}
-                    onClick={() => (picking && !busyId(m.id) ? setPicked((cur) => (cur.includes(m.id) ? cur.filter((x) => x !== m.id) : [...cur, m.id])) : onSelect(m.id))}
-                  >
-                    <span className="item-title">
-                      {m.starred && <span className="item-star" aria-label="Starred">★ </span>}
-                      {m.title}
-                    </span>
-                    <span className="item-meta">
-                      {fmtWhen(m.created_at)}
-                      {m.category && <span className="chip chip-cat">{m.category}</span>}
-                      {m.duration_ms > 0 && <> · {fmtDuration(m.duration_ms)}</>}
-                      {statusChip(m, recordingId, transcribingId)}
-                    </span>
-                  </button>
-                </div>
-                ))}
+                (g.sub
+                  ? g.sub.map((sg) => (
+                      <div key={sg.key} className="sub-group">
+                        <button className="group-head sub" aria-expanded={!closed.includes(sg.key)} onClick={() => toggleGroup(sg.key)}>
+                          <span aria-hidden>{closed.includes(sg.key) ? "▸" : "▾"}</span> {sg.label} <span className="muted small">{sg.items.length}</span>
+                        </button>
+                        {!closed.includes(sg.key) && sg.items.map(renderItem)}
+                      </div>
+                    ))
+                  : g.items.map(renderItem))}
             </section>
           ))}
       </nav>

@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use meetesh_core::assist::chat::{answer, chat_messages, gather_sources, mark_cited, ChatSource, LiveContext};
+use meetesh_core::assist::chat::{answer, chat_messages_as, gather_sources, mark_cited, ChatFormat, ChatSource, LiveContext};
 use meetesh_core::assist::prompt::{recent_window, transcript_lines};
 use meetesh_core::assist::summary::SummaryRun;
 use meetesh_core::assist::Assistant;
@@ -76,7 +76,8 @@ impl Drop for Clear {
 /// Ask a question. The question is saved at once; the answer streams as `chat-piece` events and ends with `chat-done`.
 /// When a meeting is being recorded, its latest lines are part of what can be asked about.
 #[tauri::command]
-pub fn chat_send(app: AppHandle, state: State<AppState>, question: String) -> Result<ChatEntry> {
+pub fn chat_send(app: AppHandle, state: State<AppState>, question: String, format: Option<String>) -> Result<ChatEntry> {
+    let format = ChatFormat::parse(format.as_deref().unwrap_or("answer"));
     let question = question.trim().to_string();
     if question.is_empty() {
         return Err(Error::Other("Type a question first.".into()));
@@ -106,14 +107,14 @@ pub fn chat_send(app: AppHandle, state: State<AppState>, question: String) -> Re
         let _interactive = interactive;
         let _clear = Clear;
         let st = app.state::<AppState>();
-        let done = run(&app, &st, &question, &history, &cancel);
+        let done = run(&app, &st, &question, &history, &cancel, format);
         let _ = app.emit(CHAT_DONE, done);
         release_unused_assistants(&app);
     });
     Ok(asked)
 }
 
-fn run(app: &AppHandle, st: &AppState, question: &str, history: &[(String, String)], cancel: &Arc<AtomicBool>) -> ChatDone {
+fn run(app: &AppHandle, st: &AppState, question: &str, history: &[(String, String)], cancel: &Arc<AtomicBool>, format: ChatFormat) -> ChatDone {
     let fail = |e: Error, sources: Vec<ChatSource>| ChatDone {
         entry: None,
         sources,
@@ -134,7 +135,7 @@ fn run(app: &AppHandle, st: &AppState, question: &str, history: &[(String, Strin
         Ok(s) => s,
         Err(e) => return fail(e, vec![]),
     };
-    let messages = chat_messages(question, history, &sources);
+    let messages = chat_messages_as(question, history, &sources, format);
 
     // Online notes provider if the person turned it on (their text then goes there, as for notes);
     // otherwise the on-device model: the small hints model while recording (it stays loaded and is quick),
@@ -190,4 +191,13 @@ fn run(app: &AppHandle, st: &AppState, question: &str, history: &[(String, Strin
         Ok(_) => fail(Error::Other("The model gave no answer. Try asking again.".into()), sources),
         Err(e) => fail(e, sources),
     }
+}
+
+/// Keep a chat answer as a note: a new meeting with no recording, titled with the question, whose notes are the answer.
+#[tauri::command]
+pub fn chat_save_note(state: State<AppState>, question: String, text: String) -> Result<meetesh_core::Meeting> {
+    let title: String = question.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+    let db = state.db.lock().unwrap();
+    let m = db.create_meeting(Some(if title.is_empty() { "Note from Chat" } else { &title }))?;
+    db.set_summary(m.id, text.trim(), "chat")
 }

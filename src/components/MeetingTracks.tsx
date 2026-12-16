@@ -46,9 +46,9 @@ export default function MeetingTracks({ meetingId, notify, onOpenTrack }: Props)
   }, []);
   if (segs.length === 0)
     return (
-      <aside className="meeting-tracks" aria-label="Tracks this meeting touched">
-        <h3>TRACKS</h3>
-        <span className="muted small">{looked ? "No track found in this meeting." : "Tracks are found when you ask."}</span>{" "}
+      <aside className="meeting-tracks" aria-label="Threads this meeting touched">
+        <h3>THREADS</h3>
+        <span className="muted small">{looked ? "No thread found in this meeting." : "Threads are found when you ask."}</span>{" "}
         <button
           className="link-btn"
           disabled={looking}
@@ -63,14 +63,14 @@ export default function MeetingTracks({ meetingId, notify, onOpenTrack }: Props)
               });
           }}
         >
-          {looking ? "Looking…" : "Find tracks in this meeting"}
+          {looking ? "Looking…" : "Find threads in this meeting"}
         </button>
       </aside>
     );
   const ids = [...new Set(segs.map((s) => s.track_id as number))];
   return (
-    <aside className="meeting-tracks" aria-label="Tracks this meeting touched">
-      <h3>TRACKS THIS TOUCHED</h3>
+    <aside className="meeting-tracks" aria-label="Threads this meeting touched">
+      <h3>THREADS THIS MEETING TOUCHED</h3>
       {ids.map((id) => {
         const t = tracks.find((x) => x.id === id);
         const mine = segs.filter((s) => s.track_id === id);
@@ -90,7 +90,7 @@ export default function MeetingTracks({ meetingId, notify, onOpenTrack }: Props)
                   .catch((e) => notify("error", errorText(e)))
               }
             >
-              Not this track
+              Not this thread
             </button>
           </div>
         );

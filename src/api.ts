@@ -389,6 +389,32 @@ export interface GatherSuggestion {
 }
 /** How far "Find tracks" has got. */
 /** A place a chat answer was based on. */
+/** One speaker of one meeting. `key` is what renaming needs (200 = Others); null for You. */
+export interface MeetingSpeaker {
+  key: number | null;
+  label: string;
+  name: string | null;
+  lines: number;
+  talk_ms: number;
+}
+export interface NamedSpeaker {
+  name: string;
+  meetings: { id: number; title: string; created_at: number }[];
+}
+export interface CategorySuggestion {
+  meeting_id: number;
+  title: string;
+  category: string;
+  reason: string;
+}
+export interface MeetingFacets {
+  meeting_id: number;
+  tracks: string[];
+  speakers: string[];
+}
+/** How an answer should be written. */
+export type ChatFormat = "answer" | "bullets" | "table" | "email" | "status" | "summary";
+
 export interface ChatSource {
   /** null for the meeting being recorded right now. */
   meeting_id: number | null;
@@ -473,7 +499,8 @@ export const api = {
   trackSplit: (id: number, segmentIds: number[], name: string) => invoke<number>("track_split", { id, segmentIds, name }),
   trackRejectSegment: (segmentId: number) => invoke<void>("track_reject_segment", { segmentId }),
   trackSetActionDone: (id: number, done: boolean) => invoke<void>("track_set_action_done", { id, done }),
-  chatSend: (question: string) => invoke<ChatEntry>("chat_send", { question }),
+  chatSend: (question: string, format?: ChatFormat) => invoke<ChatEntry>("chat_send", { question, format }),
+  chatSaveNote: (question: string, text: string) => invoke<Meeting>("chat_save_note", { question, text }),
   chatCancel: () => invoke<void>("chat_cancel"),
   chatHistory: () => invoke<ChatEntry[]>("chat_history"),
   chatClear: () => invoke<void>("chat_clear"),
@@ -508,6 +535,8 @@ export const api = {
   meetingAddLabel: (id: number, label: string) => invoke<Meeting>("meeting_add_label", { id, label }),
   meetingRemoveLabel: (id: number, label: string) => invoke<Meeting>("meeting_remove_label", { id, label }),
   meetingsSetStarred: (ids: number[], starred: boolean) => invoke<void>("meetings_set_starred", { ids, starred }),
+  suggestCategories: () => invoke<CategorySuggestion[]>("suggest_categories"),
+  meetingFacets: () => invoke<MeetingFacets[]>("meeting_facets"),
   meetingsSetCategory: (ids: number[], category: string) => invoke<void>("meetings_set_category", { ids, category }),
   meetingsAddLabel: (ids: number[], label: string) => invoke<void>("meetings_add_label", { ids, label }),
   meetingCategories: () => invoke<string[]>("meeting_categories"),
@@ -577,6 +606,9 @@ export const api = {
   openModelsFolder: () => invoke<void>("open_models_folder"),
   verifyModelFiles: (id: string) => invoke<string[]>("verify_model_files", { id }),
   notesOldNames: (id: number) => invoke<string[]>("notes_old_names", { id }),
+  meetingSpeakers: (id: number) => invoke<MeetingSpeaker[]>("meeting_speakers", { id }),
+  namedSpeakers: () => invoke<NamedSpeaker[]>("named_speakers"),
+  renameSpeakerEverywhere: (old: string, name: string) => invoke<number>("rename_speaker_everywhere", { old, new: name }),
   renameSpeaker: (id: number, speaker: number, name: string) => invoke<void>("rename_speaker", { id, speaker, name }),
   mcpInfo: () => invoke<McpInfo>("mcp_info"),
   setMcpEnabled: (on: boolean) => invoke<McpInfo>("set_mcp_enabled", { on }),

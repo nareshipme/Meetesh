@@ -9,6 +9,7 @@ import { useLivePoints } from "../hooks/useLivePoints";
 import type { Notify } from "../hooks/useToasts";
 import { useTranscript } from "../hooks/useTranscript";
 import { errorText, fmtDuration, fmtWhen } from "../lib/format";
+import MeetingSpeakers from "./MeetingSpeakers";
 import SpeakerHints from "./SpeakerHints";
 import { hasSpeakers, isTwoSided, who } from "../lib/speakers";
 import AssistHistory, { useAssistLog } from "./AssistHistory";
@@ -44,7 +45,7 @@ interface Props {
   onOpenTrack: (id: number) => void;
 }
 
-type TabId = "notes" | "transcript" | "assist" | "goals";
+type TabId = "notes" | "transcript" | "assist" | "goals" | "threads";
 
 export default function MeetingView(props: Props) {
   const { meeting, recording, notify, onChange, onBack, onDeleted } = props;
@@ -312,6 +313,7 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
         tabs={[
           { id: "notes", label: "Notes", badge: writing ? <span className="tab-dot busy" aria-label="being written" /> : undefined },
           { id: "transcript", label: "Transcript", badge: transcript.segments.length ? <span className="tab-count">{transcript.segments.length}</span> : undefined },
+          ...(isActive("tracks") ? [{ id: "threads", label: "Threads" }] : []),
           ...(assistLog.length > 0 ? [{ id: "assist", label: "Assist", badge: <span className="tab-count">{assistLog.length}</span> }] : []),
           { id: "goals", label: "Goals", badge: meeting.agenda ? <span className="tab-dot" aria-label="has text" /> : undefined },
         ]}
@@ -319,7 +321,6 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
       <div className="tab-panel" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === "notes" && (
           <>
-            {isActive("tracks") && <MeetingTracks meetingId={meeting.id} notify={notify} onOpenTrack={onOpenTrack} />}
             <SummaryPanel namesKey={transcript.segments.map((x) => x.speaker_name ?? "").filter((v, i, a) => a.indexOf(v) === i).join("|")} meeting={meeting} assistReady={assistReady} notify={notify} onChange={onChange} onOpenSettings={onOpenSettings} />
           </>
         )}
@@ -350,6 +351,7 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
               </div>
             )}
             <SpeakerHints meetingId={meeting.id} segments={transcript.segments} notify={notify} onNamed={transcript.reload} />
+            <MeetingSpeakers meetingId={meeting.id} version={transcript.segments} notify={notify} onRenamed={() => { transcript.reload(); onChange(); }} />
             <TranscriptList
               segments={transcript.segments}
               following={transcript.transcribing}
@@ -379,6 +381,7 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
             {meeting.transcript_model && transcript.segments.length > 0 && <small className="muted model-note">Model: {meeting.transcript_model}</small>}
           </>
         )}
+        {tab === "threads" && <MeetingTracks meetingId={meeting.id} notify={notify} onOpenTrack={onOpenTrack} />}
         {tab === "assist" && <AssistHistory entries={assistLog} />}
         {tab === "goals" && <AgendaField plain meeting={meeting} notify={notify} onChange={onChange} />}
       </div>
