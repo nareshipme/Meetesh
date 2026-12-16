@@ -10,6 +10,7 @@ import FeaturesPanel from "./FeaturesPanel";
 import AudioRetention from "./AudioRetention";
 import McpPanel from "./McpPanel";
 import PeoplePanel from "./PeoplePanel";
+import ProfilePanel from "./ProfilePanel";
 import AboutPanel from "./AboutPanel";
 import type { AutoHintMode } from "../api";
 
@@ -77,6 +78,17 @@ export default function SettingsDialog({ ms, auto, onClose }: Props) {
             <p className="muted small">Questions need the other participants recorded (system audio). Pauses work with a microphone alone.</p>
           </section>
         </>
+      ),
+    },
+    {
+      id: "profile",
+      label: "Profile",
+      words: "profile you name nickname role about who i am yours persona",
+      body: (
+        <section>
+          <h3 className="section-title">Profile</h3>
+          <ProfilePanel />
+        </section>
       ),
     },
     {

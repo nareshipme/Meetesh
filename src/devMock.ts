@@ -385,6 +385,7 @@ export function installMock(variant: string) {
   const chatLog: any[] = [];
   let chatSeq = 0;
   let chatCancelled = false;
+  let profile = { name: "", nicknames: [] as string[], role: "", about: "" };
   let tTracks: any[] = [
     { id: 1, name: "Acme contract renewal", name_source: "auto", summary: "- Legal sent a redline on the liability cap; Priya is reviewing it.\n- Acme wants a 12-month term with a 60-day exit.\n- Signature slipped from the 14th to the 21st.", created_at: 0, updated_at: 0, meetings: 3, open_actions: 2, priority: "now", status: "Done: Send the redline (Priya)\nIn progress: Priya to review the liability cap\nBlocked on: -\nNext step: Send Acme the new signature date due Mon 21 Dec\nChanged: discussed in Legal check-in, 1 new action item", description: "" },
     { id: 2, name: "Spring launch", name_source: "auto", summary: "- Launch date holds for 4 April.\n- Pricing page copy still needs a final pass.", created_at: 0, updated_at: 0, meetings: 2, open_actions: 1, priority: "next", status: "Done: -\nIn progress: Lock pricing page copy\nBlocked on: -\nNext step: Lock pricing page copy\nChanged: discussed in Legal check-in" , description: "Launch plan and pricing page" },
@@ -521,6 +522,13 @@ export function installMock(variant: string) {
           return null;
         case "chat_history":
           return chatLog.map((m) => ({ ...m }));
+        case "profile_get": return { ...profile };
+        case "profile_set": {
+          const n = (x: string) => String(x).split(/\s+/).filter(Boolean).join(" ");
+          if (n(a.profile.name).length > 60) throw "The name can be at most 60 characters";
+          profile = { name: n(a.profile.name), nicknames: (a.profile.nicknames as string[]).map(n).filter(Boolean), role: n(a.profile.role), about: n(a.profile.about) };
+          return { ...profile };
+        }
         case "chat_save_note": {
           const m = { id: meetings.length + 100, title: String(a.question).slice(0, 80) || "Note from Chat", created_at: now(), summary: String(a.text), status: "done", duration_ms: 0, audio_dir: "", transcript_model: "", agenda: "", has_system_audio: false, summary_model: "chat", title_source: "user", starred: false, category: "", labels: [] };
           meetings.unshift(m as any);

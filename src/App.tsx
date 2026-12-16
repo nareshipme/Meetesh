@@ -19,6 +19,7 @@ import ImportDialog from "./components/ImportDialog";
 import TracksView from "./components/TracksView";
 import ChatView from "./components/ChatView";
 import SpeakersView from "./components/SpeakersView";
+import { loadProfileNames } from "./components/ProfilePanel";
 import { useTrackSummaries } from "./hooks/useTrackSummaries";
 
 export default function App() {
@@ -32,6 +33,9 @@ export default function App() {
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const [selectedId, setSelectedIdRaw] = useState<number | null>(null);
   const [tracksOpen, setTracksOpen] = useState(false);
+  useEffect(() => {
+    void loadProfileNames(); // the names that count as "me" in action items
+  }, []);
   const [chatOpen, setChatOpen] = useState(false);
   const [speakersOpen, setSpeakersOpen] = useState(false);
   const [trackFocus, setTrackFocus] = useState<number | null>(null);

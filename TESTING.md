@@ -468,6 +468,12 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 1. Open a transcript with "um", "uh" or a doubled word. Tick **Hide ums and repeated words** above the lines. Expected: those words are gone, lines that were only "hmm" disappear, capital letters stay sensible. Untick: the words come back. The choice is remembered.
 2. Copy transcript, export and search are unchanged by the tick (they keep the words as spoken).
+## 7h. Profile
+
+1. Settings > **Profile**: type your name (and other names), **Save**. Expected: "Saved".
+2. Home: an action whose owner is that name now shows under **Yours**; the thread page lists it first with the "For you" mark.
+3. Chat: ask "what did I agree to?" with a name saved; the answer should be about that person's actions (quality on a real model is not measured).
+4. Clear every field and Save: back to only "You" counting as you.
 
 ## 7b. Edit who an action is for and when it is due
 
