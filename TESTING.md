@@ -452,6 +452,11 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. Sidebar > meeting list: **Group** by track, label, speaker, starred, category, date. Expected: sections named after them, "No ..." last; a meeting with two labels appears under both; the choice survives a restart.
 2. Pick **Then** a second choice. Expected: each section has sub-headings; both fold by clicking.
 3. With old meetings that have no category: **Suggest categories**. Expected: a list of guesses with a reason (only titles/openings that point to one); untick one, **Apply**. Expected: only the ticked ones get a category; nothing changes before Apply.
+## 7f. Threads (was Tracks): name, meeting tab, priority
+
+1. Sidebar, page title, buttons, Home and Settings > Features say **Threads**, never "Tracks" (MCP tool names in Settings > Other apps still say track).
+2. Open a finished meeting: tabs are Notes, Transcript, **Threads**, Goals. Expected: the threads it touched are in the Threads tab, not on top of Notes.
+3. Threads page: each row has a priority box. Change one; it shows on Home under Now / Next / Later; Undo works.
 
 ## 7b. Edit who an action is for and when it is due
 

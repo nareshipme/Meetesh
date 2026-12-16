@@ -77,8 +77,8 @@ pub const FEATURES: &[Feature] = &[
     },
     Feature {
         id: "tracks",
-        name: "Tracks of work",
-        description: "After each meeting, work out which threads of work it touched (\"the vendor contract\", \"the launch\") and keep a running summary and open action items for each. Automatic; you can rename, merge, split, remove and undo. Runs on this computer.",
+        name: "Threads",
+        description: "Keep a running summary, open action items and a priority for each thread of work that comes back across meetings (\"the vendor contract\", \"the launch\"). You add threads or ask Meetesh to find them; you can rename, merge, split, remove and undo. Runs on this computer.",
         group: Group::Notes,
         default_on: true,
         needs: &[],
@@ -87,8 +87,8 @@ pub const FEATURES: &[Feature] = &[
     },
     Feature {
         id: "auto_tracks",
-        name: "Find tracks after every meeting",
-        description: "Look for tracks by itself when a meeting's notes are written. Off by default: use Find tracks on the Tracks page when you want it, and add tracks yourself. Runs on this computer.",
+        name: "Find threads after every meeting",
+        description: "Look for threads by itself when a meeting's notes are written. Off by default: use Find threads on the Threads page when you want it, and add threads yourself. Runs on this computer.",
         group: Group::Notes,
         default_on: false,
         needs: &["tracks"],

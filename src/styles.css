@@ -563,3 +563,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 .list-controls { flex-wrap: wrap; gap: 4px; }
 .list-controls select, .list-controls .btn { font-size: 12px; padding: 3px 6px; width: auto; max-width: 100%; }
+.prio-select { font-size: 12px; padding: 2px 4px; border-radius: 6px; width: auto; }
+.prio-now { border-color: #d14343; }
+.prio-next { border-color: #c98a1b; }
+.prio-later { border-color: #7a8699; }
+
+/* Home action rows: the text may wrap, the side bits stay on their own line instead of overlapping. */
+.home-action { flex-wrap: wrap; }
+.home-action-text { flex: 1 1 200px; min-width: 0; }
+.home-mine-row .home-action > .muted, .home-mine-row .home-action > .chip { flex: 1 1 100%; padding-left: 28px; }
