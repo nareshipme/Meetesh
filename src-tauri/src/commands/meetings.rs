@@ -136,6 +136,8 @@ pub fn suggest_categories(state: State<AppState>) -> Result<Vec<meetesh_core::db
 #[tauri::command]
 pub fn meeting_facets(state: State<AppState>) -> Result<Vec<meetesh_core::db::MeetingFacets>> {
     state.db.lock().unwrap().meeting_facets()
+}
+
 /// How the person is called, their role and what they work on (written by them, kept here).
 #[tauri::command]
 pub fn profile_get(state: State<AppState>) -> Result<meetesh_core::db::Profile> {
