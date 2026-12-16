@@ -177,9 +177,11 @@ fn run(app: &AppHandle, st: &AppState, question: &str, history: &[(String, Strin
     match text {
         Ok(text) if !text.is_empty() => {
             mark_cited(&text, &mut sources);
-            let saved = st.db.lock().unwrap().add_chat_message("assistant", &text, &sources).and_then(|_| {
-                st.db.lock().unwrap().chat_history(1).map(|mut v| v.pop())
-            });
+            // One lock for both steps: taking it twice in one statement waits on itself and freezes the app.
+            let saved = {
+                let db = st.db.lock().unwrap();
+                db.add_chat_message("assistant", &text, &sources).and_then(|_| db.chat_history(1).map(|mut v| v.pop()))
+            };
             match saved {
                 Ok(entry) => ChatDone { entry, sources, cancelled: false, error: None },
                 Err(e) => fail(e, sources),

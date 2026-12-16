@@ -226,6 +226,12 @@ mod tests {
         assert_eq!(s[0].start_ms, Some(65_000));
         assert!(s[0].excerpt.contains("liability cap") && !s[0].excerpt.contains(HIT_START), "{}", s[0].excerpt);
 
+        // a name the speech model wrote differently ("Shu" for "Xiu") must not hide the rest of the question
+        let c = db.create_meeting(Some("Observability sync")).unwrap();
+        db.replace_transcript(c.id, "m", &[seg(5_000, "Shu asked whether the New Relic dashboard shows the error rate.")]).unwrap();
+        let s = gather_sources(&db, "Can you tell me what Xiu asked about New Relic dashboard?", None).unwrap();
+        assert!(s.iter().any(|x| x.meeting_id == Some(c.id) && x.excerpt.contains("New Relic")), "{s:?}");
+
         // no match -> nothing, and the prompt says so
         assert!(gather_sources(&db, "Tell me about the zeppelin budget", None).unwrap().is_empty());
         let m = chat_messages("zeppelin?", &[], &[]);

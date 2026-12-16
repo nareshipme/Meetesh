@@ -436,6 +436,12 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. **+ Add track**: type a name and a description, **Add track**. It shows in the list with its description; **Edit description** changes it.
 5. Remove it and look at **Find tracks** again: a removed track does not come back.
 
+## 7c. Chat must not freeze, and finds a question with one unlucky word
+
+1. Record or open a few meetings, open **Chat**, ask a question about one of them. Expected: the answer streams, then **Stop** goes away and the spinner stops; the rest of the app (sidebar, meetings, Settings) still reacts. (0.1.4 froze here on a Mac.)
+2. Ask with a name that may have been spelled differently in the transcript. Expected: if the other words match a meeting, it is shown as a source instead of "I could not find".
+3. Ask twice in a row; ask, press **Stop**, ask again.
+
 ## 7b. Edit who an action is for and when it is due
 
 1. Tracks, open a track with action items, **Edit** one: type a name in **For** and pick a **due date**, **Save**. The line under it shows "For <name> ... Due <day>".

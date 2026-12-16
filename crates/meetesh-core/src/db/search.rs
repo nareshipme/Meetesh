@@ -97,6 +97,14 @@ impl Db {
                 return Ok(found);
             }
         }
+        // Nothing has all the leading words (a name the speech model spelled differently, a word that was
+        // not used): look for any of them; meetings with more of the words rank higher.
+        if words.len() > 1 {
+            let q = words.iter().map(|w| format!("\"{w}\"*")).collect::<Vec<_>>().join(" OR ");
+            let mut found = self.run_search(&q, None)?;
+            found.truncate(max_meetings);
+            return Ok(found);
+        }
         Ok(vec![])
     }
 
