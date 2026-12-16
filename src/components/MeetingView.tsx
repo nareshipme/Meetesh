@@ -212,6 +212,7 @@ type TranscriptState = ReturnType<typeof useTranscript>;
 
 /** While recording: the transcript fills the left, hints and goals sit in a column on the right. */
 function LiveView({ meeting, modelReady, assistReady, assistLoad, notify, onChange, onOpenSettings, onOpenMeeting, autoConsent, onConsentClosed, transcript, labelled, twoSided }: Props & { transcript: TranscriptState; labelled: boolean; twoSided: boolean }) {
+  const { isActive } = useFeatures();
   const hint = useHint(meeting.id, notify);
   const auto = useAutoHints(notify);
   const points = useLivePoints(meeting.id, notify);
@@ -246,6 +247,11 @@ function LiveView({ meeting, modelReady, assistReady, assistLoad, notify, onChan
           <h2>
             Transcript <span className="live-badge">{modelReady ? "Live" : ""}</span>
           </h2>
+          {isActive("live_widget") && (
+            <button className="btn btn-sm" title="Open a small window that stays on top of other apps and shows the latest lines. It also shows in a screen share." onClick={() => api.widgetOpen().catch((e) => notify("error", errorText(e)))}>
+              Pop out captions
+            </button>
+          )}
         </div>
         <TranscriptList
           segments={transcript.segments}

@@ -468,6 +468,13 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 1. Open a transcript with "um", "uh" or a doubled word. Tick **Hide ums and repeated words** above the lines. Expected: those words are gone, lines that were only "hmm" disappear, capital letters stay sensible. Untick: the words come back. The choice is remembered.
 2. Copy transcript, export and search are unchanged by the tick (they keep the words as spoken).
+## 7j. Floating live captions
+
+1. Settings > Features: switch on **Floating live captions**.
+2. Start a recording; on the live screen press **Pop out captions**.
+3. Expect a small window over other apps showing the last lines as they are transcribed; A-/A+ change size; Pinned toggles always-on-top; Close closes it.
+4. Try over a full-screen app and another Space (macOS), and on Wayland. Not yet tried by a person.
+
 ## 7h. Profile
 
 1. Settings > **Profile**: type your name (and other names), **Save**. Expected: "Saved".
