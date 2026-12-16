@@ -46,7 +46,7 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
         </button>
         <h2>Threads</h2>
         <button className="btn btn-sm" onClick={() => setAdding(adding ? null : { name: "", description: "" })} aria-expanded={adding !== null}>
-          + Add track
+          + Add thread
         </button>
         <button className="btn btn-sm" disabled={t.finding !== null} onClick={() => t.find(false)} title="Look for threads in the meetings that have not been looked at yet">
           {t.finding ? `Looking… ${t.finding.done} of ${t.finding.total}` : "Find threads"}
@@ -189,7 +189,7 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
               </div>
             )}
             {t.tracks.map((tr) => (
-              <div key={tr.id} className="track-row">
+              <div key={tr.id} className={selTracks !== null ? "track-row selecting" : "track-row"}>
                 {selTracks !== null && (
                   <input
                     type="checkbox"

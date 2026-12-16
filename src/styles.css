@@ -398,7 +398,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .tracks-head h2 { flex: 1; font-size: 18px; margin: 0; }
 .back-on-mobile { display: none; }
 @media (max-width: 760px) { .back-on-mobile { display: inline-flex; } }
-.tracks-body { display: grid; grid-template-columns: 210px 1fr; gap: 16px; align-items: start; }
+.tracks-body { display: grid; grid-template-columns: 270px 1fr; gap: 16px; align-items: start; }
 @media (max-width: 760px) { .tracks-body { grid-template-columns: 1fr; } }
 .track-list { display: flex; flex-direction: column; gap: 4px; }
 .track-row { display: flex; align-items: stretch; gap: 6px; }
@@ -578,3 +578,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .chat-text ul { margin: 2px 0 6px 18px; padding: 0; }
 .chat-actions { display: inline-flex; gap: 12px; margin-right: 12px; }
 .chat-compose select { align-self: flex-start; font-size: 13px; }
+
+/* Thread list rows: the title on top, then the priority and Remove under it. */
+.track-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 6px; align-items: center; }
+.track-row .track-item { grid-column: 1 / -1; }
+.track-row.selecting { display: flex; align-items: stretch; }
+.track-row .prio-select { justify-self: start; height: auto; align-self: center; }
+.track-row .track-row-remove { justify-self: end; }
