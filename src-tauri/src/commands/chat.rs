@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use meetesh_core::assist::chat::{answer, chat_messages_as, gather_sources, mark_cited, ChatFormat, ChatSource, LiveContext};
+use meetesh_core::assist::chat::{answer, chat_messages_for, gather_sources, mark_cited, ChatFormat, ChatSource, LiveContext};
 use meetesh_core::assist::prompt::{recent_window, transcript_lines};
 use meetesh_core::assist::summary::SummaryRun;
 use meetesh_core::assist::Assistant;
@@ -135,7 +135,8 @@ fn run(app: &AppHandle, st: &AppState, question: &str, history: &[(String, Strin
         Ok(s) => s,
         Err(e) => return fail(e, vec![]),
     };
-    let messages = chat_messages_as(question, history, &sources, format);
+    let who = st.db.lock().unwrap().profile().map(|p| p.about_line()).unwrap_or_default();
+    let messages = chat_messages_for(question, history, &sources, format, &who);
 
     // Online notes provider if the person turned it on (their text then goes there, as for notes);
     // otherwise the on-device model: the small hints model while recording (it stays loaded and is quick),

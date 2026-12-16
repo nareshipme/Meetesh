@@ -1,4 +1,4 @@
-import { ME, mineFirst } from "../lib/mine";
+import { ME, mineFirst, useMyNames } from "../lib/mine";
 import { useEffect, useState } from "react";
 import type { Notify } from "../hooks/useToasts";
 import { useTracks } from "../hooks/useTracks";
@@ -16,6 +16,7 @@ interface Props {
 
 /** Threads of work that come back across meetings, found by themselves. Every change here can be undone. */
 export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: Props) {
+  useMyNames(); // re-render when the profile's names change
   const t = useTracks(notify, true);
   const { select } = t;
   useEffect(() => {

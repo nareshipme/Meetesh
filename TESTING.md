@@ -464,6 +464,13 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. Under an answer: **Copy** then paste elsewhere; **Save as a note**: a new meeting appears in the list with the question as its title and the answer as its notes ("Saved from a Chat answer").
 3. Ask with the default **Answer**: it should read as before.
 
+## 7h. Profile
+
+1. Settings > **Profile**: type your name (and other names), **Save**. Expected: "Saved".
+2. Home: an action whose owner is that name now shows under **Yours**; the thread page lists it first with the "For you" mark.
+3. Chat: ask "what did I agree to?" with a name saved; the answer should be about that person's actions (quality on a real model is not measured).
+4. Clear every field and Save: back to only "You" counting as you.
+
 ## 7b. Edit who an action is for and when it is due
 
 1. Tracks, open a track with action items, **Edit** one: type a name in **For** and pick a **due date**, **Save**. The line under it shows "For <name> ... Due <day>".

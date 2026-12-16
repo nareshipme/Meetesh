@@ -401,6 +401,13 @@ export interface NamedSpeaker {
   name: string;
   meetings: { id: number; title: string; created_at: number }[];
 }
+/** Who the person is, written by them in Settings > Profile. */
+export interface Profile {
+  name: string;
+  nicknames: string[];
+  role: string;
+  about: string;
+}
 export interface CategorySuggestion {
   meeting_id: number;
   title: string;
@@ -499,6 +506,8 @@ export const api = {
   trackSplit: (id: number, segmentIds: number[], name: string) => invoke<number>("track_split", { id, segmentIds, name }),
   trackRejectSegment: (segmentId: number) => invoke<void>("track_reject_segment", { segmentId }),
   trackSetActionDone: (id: number, done: boolean) => invoke<void>("track_set_action_done", { id, done }),
+  profileGet: () => invoke<Profile>("profile_get"),
+  profileSet: (profile: Profile) => invoke<Profile>("profile_set", { profile }),
   chatSend: (question: string, format?: ChatFormat) => invoke<ChatEntry>("chat_send", { question, format }),
   chatSaveNote: (question: string, text: string) => invoke<Meeting>("chat_save_note", { question, text }),
   chatCancel: () => invoke<void>("chat_cancel"),

@@ -160,6 +160,8 @@ pub fn run() {
             speakers::rename_speaker_everywhere,
             meetings::suggest_categories,
             meetings::meeting_facets,
+            meetings::profile_get,
+            meetings::profile_set,
             chat::chat_send,
             chat::chat_save_note,
             chat::chat_cancel,
