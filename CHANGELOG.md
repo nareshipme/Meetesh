@@ -5,7 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
-(nothing yet)
+- **Fixed: Chat froze the whole app (macOS spinning wheel) when an answer finished.** Saving the answer took the database lock twice in one step, so it waited on itself and everything that needs the database stopped. It now takes it once. Seen on a Mac with 0.1.4; the cause is understood from the code and fixed, but not yet run on a Mac.
+- **Chat finds more.** When no meeting has all the words of a question (a name the speech model spelled differently, such as "Shu" for "Xiu", or a word nobody used), it now looks for any of the words and ranks meetings with more of them first, instead of answering that it found nothing. Checked with a scripted meeting.
 
 ## 0.1.4 (2026-12-16)
 
