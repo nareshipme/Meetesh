@@ -5,6 +5,9 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Speakers: a list of everyone, and who spoke in each meeting.** New **Speakers** page in the sidebar lists every name you have given a speaker with the meetings it was used in, and **Rename in all** changes a name in all of those meetings at once (notes already written keep the old name). A meeting's Transcript tab has a **Speakers** strip (name, how long each spoke; click one to name it). When the other side of a call was not split into several speakers, **Others** can now be named too (it was not editable before). Only names you typed are listed; "Speaker 3" is not.
+- **Naming a speaker rewrites the notes.** The first time you name "Speaker 2", the words "Speaker 2" in this meeting's notes become that name straight away (plain text replacement, not a model; "Speaker 20" is left alone). Going back to no name leaves the notes as they are. The Notes tab still offers **Write again** for a full rewrite. Not changed: track pages and action items written before the name (they follow when the meeting is filed again).
+
 (nothing yet)
 
 ## 0.1.4 (2026-12-16)
