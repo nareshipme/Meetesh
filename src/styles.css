@@ -551,3 +551,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .ask-form { display: flex; gap: 6px; }
 .ask-form input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: inherit; }
 .ask-answer { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+
+.prio-select { font-size: 12px; padding: 2px 4px; border-radius: 6px; width: auto; }
+.prio-now { border-color: #d14343; }
+.prio-next { border-color: #c98a1b; }
+.prio-later { border-color: #7a8699; }
+
+/* Home action rows: the text may wrap, the side bits stay on their own line instead of overlapping. */
+.home-action { flex-wrap: wrap; }
+.home-action-text { flex: 1 1 200px; min-width: 0; }
+.home-mine-row .home-action > .muted, .home-mine-row .home-action > .chip { flex: 1 1 100%; padding-left: 28px; }

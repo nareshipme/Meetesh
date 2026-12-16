@@ -182,7 +182,7 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
             <span className="nav-count">{meetings.length}</span>
           </button>
           <button className={tracksOpen ? "nav-item active" : "nav-item"} aria-current={tracksOpen ? "page" : undefined} onClick={() => onOpenTracks()} title="Threads of work that come back across meetings">
-            <span className="nav-label">Tracks</span>
+            <span className="nav-label">Threads</span>
             <span className="nav-count">{openActions > 0 ? `${openActions} open` : tracks.length}</span>
           </button>
           <button className={chatOpen ? "nav-item active" : "nav-item"} aria-current={chatOpen ? "page" : undefined} onClick={onOpenChat} title="Ask questions about your meetings">

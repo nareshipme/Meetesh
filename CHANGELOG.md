@@ -5,6 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **"Tracks" are now "Threads", in their own meeting tab, with a priority on every row.** The word "track" was confusing, so the sidebar, page, buttons, Home and Settings now say **Threads** (a thread of work that comes back across meetings). Nothing is changed inside: the same data, the same Undo. On a meeting the threads it touched moved from the top of Notes to their own **Threads** tab next to Notes, Transcript and Goals. Each thread in the list now has a **priority** box (No priority, Now, Next, Later) so it can be set without opening it; only you change it. Home action rows no longer overlap on a narrow window. Not changed: the technical names in the database and the MCP tools (`list_tracks` and so on) still say "track".
+
 (nothing yet)
 
 ## 0.1.4 (2026-12-16)

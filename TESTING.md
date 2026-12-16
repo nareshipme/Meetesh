@@ -436,6 +436,12 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. **+ Add track**: type a name and a description, **Add track**. It shows in the list with its description; **Edit description** changes it.
 5. Remove it and look at **Find tracks** again: a removed track does not come back.
 
+## 7f. Threads (was Tracks): name, meeting tab, priority
+
+1. Sidebar, page title, buttons, Home and Settings > Features say **Threads**, never "Tracks" (MCP tool names in Settings > Other apps still say track).
+2. Open a finished meeting: tabs are Notes, Transcript, **Threads**, Goals. Expected: the threads it touched are in the Threads tab, not on top of Notes.
+3. Threads page: each row has a priority box. Change one; it shows on Home under Now / Next / Later; Undo works.
+
 ## 7b. Edit who an action is for and when it is due
 
 1. Tracks, open a track with action items, **Edit** one: type a name in **For** and pick a **due date**, **Save**. The line under it shows "For <name> ... Due <day>".

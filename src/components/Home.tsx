@@ -37,7 +37,7 @@ export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, o
         type="button"
         className="btn btn-sm btn-danger-text"
         aria-label={`Remove: ${a.text}`}
-        title="Remove this action item (Undo is on the Tracks page)"
+        title="Remove this action item (Undo is on the Threads page)"
         onClick={() => removeAction(a.id).catch(() => notify("error", "Could not remove the action"))}
       >
         Remove
@@ -87,10 +87,10 @@ export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, o
         {tracksOn && (
           <section className="home-actions" aria-label="Open actions">
             <h3>
-              Open actions <span className="muted">{total === 0 ? "none" : `${total} across ${groups.length} track${groups.length === 1 ? "" : "s"}`}</span>
+              Open actions <span className="muted">{total === 0 ? "none" : `${total} across ${groups.length} thread${groups.length === 1 ? "" : "s"}`}</span>
             </h3>
             {groups.length === 0 ? (
-              <p className="muted">Nothing open. Action items from your meetings collect here: yours first, then what you are waiting on, then the rest by track of work. Items with no owner found in the words are under the track.</p>
+              <p className="muted">Nothing open. Action items from your meetings collect here: yours first, then what you are waiting on, then the rest by thread. Items with no owner found in the words are under the thread.</p>
             ) : (
               <div className="home-card">
                 {mine.length > 0 && (
@@ -182,7 +182,7 @@ function HomeTracks({ tracks, onOpenTrack }: { tracks: Track[]; onOpenTrack: (id
   const marked = tracks.filter((t) => t.priority !== "none");
   if (marked.length === 0) return null;
   return (
-    <section className="home-lanes" aria-label="Your tracks by priority">
+    <section className="home-lanes" aria-label="Your threads by priority">
       <h3>Where things stand</h3>
       <div className="home-lanes-grid">
         {LANES.map((lane) => {
