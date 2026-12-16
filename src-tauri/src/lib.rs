@@ -155,6 +155,8 @@ pub fn run() {
             tracks::tracks_find,
             tracks::track_create,
             tracks::tracks_write_titles,
+            meetings::suggest_categories,
+            meetings::meeting_facets,
             chat::chat_send,
             chat::chat_cancel,
             chat::chat_history,

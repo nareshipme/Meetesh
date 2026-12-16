@@ -436,6 +436,12 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. **+ Add track**: type a name and a description, **Add track**. It shows in the list with its description; **Edit description** changes it.
 5. Remove it and look at **Find tracks** again: a removed track does not come back.
 
+## 7e. Grouping any way, and suggested categories
+
+1. Sidebar > meeting list: **Group** by track, label, speaker, starred, category, date. Expected: sections named after them, "No ..." last; a meeting with two labels appears under both; the choice survives a restart.
+2. Pick **Then** a second choice. Expected: each section has sub-headings; both fold by clicking.
+3. With old meetings that have no category: **Suggest categories**. Expected: a list of guesses with a reason (only titles/openings that point to one); untick one, **Apply**. Expected: only the ticked ones get a category; nothing changes before Apply.
+
 ## 7b. Edit who an action is for and when it is due
 
 1. Tracks, open a track with action items, **Edit** one: type a name in **For** and pick a **due date**, **Save**. The line under it shows "For <name> ... Due <day>".

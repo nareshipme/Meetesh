@@ -551,3 +551,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .ask-form { display: flex; gap: 6px; }
 .ask-form input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: inherit; }
 .ask-answer { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+
+.suggest-panel { margin: 8px 0; padding: 10px; }
+.suggest-list { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; max-height: 240px; overflow: auto; }
+.group-head.sub { padding-left: 14px; font-size: 12px; opacity: 0.9; }
+.sub-group { margin-left: 6px; }
+
+.list-controls { flex-wrap: wrap; gap: 4px; }
+.list-controls select, .list-controls .btn { font-size: 12px; padding: 3px 6px; width: auto; max-width: 100%; }

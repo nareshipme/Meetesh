@@ -5,6 +5,9 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Group the meeting list any way you like.** **Group** now offers date, category, label, track, speaker (a name you gave), starred or nothing, and a second choice **Then** splits each section again (for example by track, then by date). A meeting with several labels, tracks or speakers shows under each. Both choices are remembered. Tracks and speakers are read only when you group by them.
+- **Suggest categories for meetings that have none.** Meetings you have not categorised (all the old ones) are not grouped by category because Meetesh never guessed one. **Suggest categories** in the list controls now looks at each uncategorised meeting's title and first minutes with simple rules (stand-up, 1:1, planning, review, customer, interview) and lists its guesses with the reason; you untick the wrong ones and press **Apply**. Nothing is saved before that, and nothing is guessed when the title and opening do not point to a category. No model runs; automatic suggestion after each meeting is not built.
+
 (nothing yet)
 
 ## 0.1.4 (2026-12-16)
