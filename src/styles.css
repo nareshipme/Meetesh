@@ -585,3 +585,5 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .track-row.selecting { display: flex; align-items: stretch; }
 .track-row .prio-select { justify-self: start; height: auto; align-self: center; }
 .track-row .track-row-remove { justify-self: end; }
+
+.clean-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; }

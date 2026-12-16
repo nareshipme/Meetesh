@@ -464,6 +464,11 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. Under an answer: **Copy** then paste elsewhere; **Save as a note**: a new meeting appears in the list with the question as its title and the answer as its notes ("Saved from a Chat answer").
 3. Ask with the default **Answer**: it should read as before.
 
+## 7i. Hide ums and repeated words
+
+1. Open a transcript with "um", "uh" or a doubled word. Tick **Hide ums and repeated words** above the lines. Expected: those words are gone, lines that were only "hmm" disappear, capital letters stay sensible. Untick: the words come back. The choice is remembered.
+2. Copy transcript, export and search are unchanged by the tick (they keep the words as spoken).
+
 ## 7b. Edit who an action is for and when it is due
 
 1. Tracks, open a track with action items, **Edit** one: type a name in **For** and pick a **due date**, **Save**. The line under it shows "For <name> ... Due <day>".

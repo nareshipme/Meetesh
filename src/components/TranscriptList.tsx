@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { TranscriptSegment } from "../api";
 import { useFollowBottom } from "../hooks/useFollowBottom";
 import { fmtDuration } from "../lib/format";
+import { cleanFillers } from "../lib/fillers";
 import { MAX_SPEAKER_NAME, speakerKey, who, whoClass } from "../lib/speakers";
 
 interface Props {
@@ -16,10 +17,12 @@ interface Props {
   twoSided: boolean;
   /** Give a speaker a name in this meeting (an empty name goes back to "Speaker N"). Omit where it makes no sense (live). */
   onRename?: (speaker: number, name: string) => void;
+  /** Show the lines without ums, uhs and repeated words (display only). */
+  clean?: boolean;
 }
 
 /** The transcript lines in a scrolling box that stays on the newest line while it grows. */
-export default function TranscriptList({ segments, following, empty, labelled, twoSided, onRename }: Props) {
+export default function TranscriptList({ segments, following, empty, labelled, twoSided, onRename, clean }: Props) {
   const follow = useFollowBottom<HTMLDivElement>(following, [segments]);
   // The line whose speaker name is being edited.
   const [editing, setEditing] = useState<number | null>(null);
@@ -32,7 +35,9 @@ export default function TranscriptList({ segments, following, empty, labelled, t
       <div className="transcript-body" ref={follow.ref} onScroll={follow.onScroll}>
         {segments.length > 0 ? (
           <ol className="segments">
-            {segments.map((s, i) => {
+            {segments.map((seg, i) => {
+              const s = clean ? { ...seg, text: cleanFillers(seg.text) } : seg;
+              if (clean && s.text === "") return null; // only a hesitation: nothing to read
               const name = labelled ? who(s, twoSided) : null;
               const key = speakerKey(s, twoSided);
               return (

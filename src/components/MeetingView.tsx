@@ -265,6 +265,22 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
   const { isActive } = useFeatures(); // a hook: it must run before any early return below
   const [tab, setTab] = useState<TabId>(meeting.summary ? "notes" : "transcript");
   const [writing, setWriting] = useState(false); // notes are being written
+  // "Hide ums and repeated words" while reading the transcript (remembered; display only)
+  const [cleanRead, setCleanReadRaw] = useState(() => {
+    try {
+      return localStorage.getItem("meetesh.cleanRead") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setCleanRead = (v: boolean) => {
+    setCleanReadRaw(v);
+    try {
+      localStorage.setItem("meetesh.cleanRead", v ? "1" : "0");
+    } catch {
+      /* not remembered */
+    }
+  };
   const assistLog = useAssistLog(meeting.id, meeting.status);
   const picked = useRef(false); // the user chose a tab themselves: stop switching for them
   useEffect(() => {
@@ -352,7 +368,11 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
             )}
             <SpeakerHints meetingId={meeting.id} segments={transcript.segments} notify={notify} onNamed={transcript.reload} />
             <MeetingSpeakers meetingId={meeting.id} version={transcript.segments} notify={notify} onRenamed={() => { transcript.reload(); onChange(); }} />
+            <label className="check small clean-toggle" title="Leave out ums, uhs and repeated words while you read. The transcript itself, search, notes and exports keep the words as spoken.">
+              <input type="checkbox" checked={cleanRead} onChange={(e) => setCleanRead(e.target.checked)} /> Hide ums and repeated words
+            </label>
             <TranscriptList
+              clean={cleanRead}
               segments={transcript.segments}
               following={transcript.transcribing}
               labelled={labelled}
