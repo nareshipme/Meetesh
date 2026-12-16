@@ -158,6 +158,8 @@ pub fn run() {
             speakers::meeting_speakers,
             speakers::named_speakers,
             speakers::rename_speaker_everywhere,
+            meetings::suggest_categories,
+            meetings::meeting_facets,
             chat::chat_send,
             chat::chat_cancel,
             chat::chat_history,

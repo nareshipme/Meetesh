@@ -295,6 +295,8 @@ mod assist_log;
 mod chat;
 mod speakers;
 pub use speakers::{MeetingSpeaker, NamedSpeaker, SpeakerMeeting, OTHERS_KEY};
+mod facets;
+pub use facets::{suggest_category, CategorySuggestion, MeetingFacets};
 pub use assist_log::{AssistEntry, kind as assist_kind};
 pub use tracks::{seg_state, Track, TrackAction, TrackDetail, TrackSegment};
 pub use search::{Match, MatchKind, SearchResult, HIT_END, HIT_START};

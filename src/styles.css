@@ -556,3 +556,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .speaker-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
 .speaker-list .row { display: flex; align-items: center; gap: 10px; }
 .speaker-list .chat-sources { margin-top: 8px; }
+.suggest-panel { margin: 8px 0; padding: 10px; }
+.suggest-list { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; max-height: 240px; overflow: auto; }
+.group-head.sub { padding-left: 14px; font-size: 12px; opacity: 0.9; }
+.sub-group { margin-left: 6px; }
+
+.list-controls { flex-wrap: wrap; gap: 4px; }
+.list-controls select, .list-controls .btn { font-size: 12px; padding: 3px 6px; width: auto; max-width: 100%; }

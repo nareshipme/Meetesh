@@ -401,6 +401,17 @@ export interface NamedSpeaker {
   name: string;
   meetings: { id: number; title: string; created_at: number }[];
 }
+export interface CategorySuggestion {
+  meeting_id: number;
+  title: string;
+  category: string;
+  reason: string;
+}
+export interface MeetingFacets {
+  meeting_id: number;
+  tracks: string[];
+  speakers: string[];
+}
 
 export interface ChatSource {
   /** null for the meeting being recorded right now. */
@@ -521,6 +532,8 @@ export const api = {
   meetingAddLabel: (id: number, label: string) => invoke<Meeting>("meeting_add_label", { id, label }),
   meetingRemoveLabel: (id: number, label: string) => invoke<Meeting>("meeting_remove_label", { id, label }),
   meetingsSetStarred: (ids: number[], starred: boolean) => invoke<void>("meetings_set_starred", { ids, starred }),
+  suggestCategories: () => invoke<CategorySuggestion[]>("suggest_categories"),
+  meetingFacets: () => invoke<MeetingFacets[]>("meeting_facets"),
   meetingsSetCategory: (ids: number[], category: string) => invoke<void>("meetings_set_category", { ids, category }),
   meetingsAddLabel: (ids: number[], label: string) => invoke<void>("meetings_add_label", { ids, label }),
   meetingCategories: () => invoke<string[]>("meeting_categories"),

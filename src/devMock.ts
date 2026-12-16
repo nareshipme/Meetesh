@@ -451,6 +451,21 @@ export function installMock(variant: string) {
         case "meetings_add_label":
           a.ids.forEach((i: number) => !find(i).labels.includes(a.label.trim()) && (find(i).labels = [...find(i).labels, a.label.trim()].sort()));
           return null;
+        case "suggest_categories": {
+          const rules: [string, RegExp][] = [["Stand-up", /stand-?up|daily|scrum/i], ["1:1", /1:1|one.on.one|catch.?up/i], ["Planning", /planning|roadmap|sprint|kick.?off/i], ["Review", /review|retro|demo/i], ["Customer", /customer|client|prospect/i], ["Interview", /interview|candidate/i]];
+          return meetings.filter((m) => !m.category).flatMap((m) => {
+            const r = rules.find(([, re]) => re.test(m.title));
+            return r ? [{ meeting_id: m.id, title: m.title, category: r[0], reason: `the title says "${(m.title.match(r[1]) ?? [""])[0].toLowerCase()}"` }] : [];
+          });
+        }
+        case "meeting_facets": {
+          const pool = ["Acme contract", "Launch plan", "Hiring"];
+          return meetings.map((m) => ({
+            meeting_id: m.id,
+            tracks: m.id % 3 === 0 ? [] : [pool[m.id % 3], ...(m.id % 4 === 0 ? [pool[(m.id + 1) % 3]] : [])],
+            speakers: Array.from(new Set(((transcripts.get(m.id) ?? []) as any[]).map((x) => x.speaker_name).filter(Boolean))),
+          }));
+        }
         case "meeting_categories":
           return Array.from(new Set(["Stand-up", "1:1", "Planning", "Review", "Customer", "Interview", "Other", ...meetings.map((m) => m.category).filter(Boolean)]));
         case "meeting_labels":

@@ -125,3 +125,15 @@ pub fn export_markdown(state: State<AppState>, id: i64) -> Result<String> {
     std::fs::write(&path, md)?;
     Ok(path.to_string_lossy().into_owned())
 }
+
+/// Categories the app would suggest for meetings that have none (nothing is saved).
+#[tauri::command]
+pub fn suggest_categories(state: State<AppState>) -> Result<Vec<meetesh_core::db::CategorySuggestion>> {
+    state.db.lock().unwrap().suggest_categories()
+}
+
+/// The tracks and named speakers of each meeting, for grouping the list.
+#[tauri::command]
+pub fn meeting_facets(state: State<AppState>) -> Result<Vec<meetesh_core::db::MeetingFacets>> {
+    state.db.lock().unwrap().meeting_facets()
+}
