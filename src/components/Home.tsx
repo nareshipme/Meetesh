@@ -2,7 +2,7 @@ import { Meeting, Track } from "../api";
 import type { Notify } from "../hooks/useToasts";
 import { useHome } from "../hooks/useHome";
 import { fmtDuration, fmtWhen } from "../lib/format";
-import { isMine, isWaitingOn } from "../lib/mine";
+import { isMine, isWaitingOn, useMyNames } from "../lib/mine";
 
 interface Props {
   meetings: Meeting[];
@@ -16,6 +16,7 @@ interface Props {
 
 /** The page shown when nothing is open: where you left off, what is still to do, and what happened lately. */
 export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, onNewRecording, onNewNotes, notify }: Props) {
+  useMyNames(); // re-render when the profile's names change
   const { groups, tracks, chips, setDone, removeAction } = useHome(meetings, tracksOn);
   const finished = meetings.filter((m) => m.status !== "recording");
   const last = finished[0];

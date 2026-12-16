@@ -464,6 +464,24 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. Under an answer: **Copy** then paste elsewhere; **Save as a note**: a new meeting appears in the list with the question as its title and the answer as its notes ("Saved from a Chat answer").
 3. Ask with the default **Answer**: it should read as before.
 
+## 7i. Hide ums and repeated words
+
+1. Open a transcript with "um", "uh" or a doubled word. Tick **Hide ums and repeated words** above the lines. Expected: those words are gone, lines that were only "hmm" disappear, capital letters stay sensible. Untick: the words come back. The choice is remembered.
+2. Copy transcript, export and search are unchanged by the tick (they keep the words as spoken).
+## 7j. Floating live captions
+
+1. Settings > Features: switch on **Floating live captions**.
+2. Start a recording; on the live screen press **Pop out captions**.
+3. Expect a small window over other apps showing the last lines as they are transcribed; A-/A+ change size; Pinned toggles always-on-top; Close closes it.
+4. Try over a full-screen app and another Space (macOS), and on Wayland. Not yet tried by a person.
+
+## 7h. Profile
+
+1. Settings > **Profile**: type your name (and other names), **Save**. Expected: "Saved".
+2. Home: an action whose owner is that name now shows under **Yours**; the thread page lists it first with the "For you" mark.
+3. Chat: ask "what did I agree to?" with a name saved; the answer should be about that person's actions (quality on a real model is not measured).
+4. Clear every field and Save: back to only "You" counting as you.
+
 ## 7b. Edit who an action is for and when it is due
 
 1. Tracks, open a track with action items, **Edit** one: type a name in **For** and pick a **due date**, **Save**. The line under it shows "For <name> ... Due <day>".

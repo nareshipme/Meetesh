@@ -164,10 +164,19 @@ pub fn chat_messages(question: &str, history: &[(String, String)], sources: &[Ch
 
 /// The same, with the answer written in the chosen `format`.
 pub fn chat_messages_as(question: &str, history: &[(String, String)], sources: &[ChatSource], format: ChatFormat) -> Vec<ChatMessage> {
-    let system = match format.instruction() {
+    chat_messages_for(question, history, sources, format, "")
+}
+
+/// The same, telling the model who is asking (`who`, one line from the profile; empty for nothing), so "what did I agree to?" can be read.
+pub fn chat_messages_for(question: &str, history: &[(String, String)], sources: &[ChatSource], format: ChatFormat, who: &str) -> Vec<ChatMessage> {
+    let mut system = match format.instruction() {
         "" => INSTRUCTIONS.to_string(),
         extra => format!("{INSTRUCTIONS} {extra}"),
     };
+    if !who.trim().is_empty() {
+        system.push(' ');
+        system.push_str(who.trim());
+    }
     let mut msgs = vec![ChatMessage::new(ChatRole::System, system)];
     for (role, text) in history.iter().rev().take(HISTORY_TURNS).rev() {
         let role = if role == "assistant" { ChatRole::Assistant } else { ChatRole::User };
@@ -300,6 +309,13 @@ mod tests {
         assert!(table[0].content.starts_with(&plain[0].content) && table[0].content.contains("Markdown table"));
         assert!(chat_messages_as("x", &[], &[], ChatFormat::parse("email"))[0].content.contains("Subject:"));
         assert_eq!(ChatFormat::parse("nonsense"), ChatFormat::Answer);
+    }
+
+    #[test]
+    fn the_profile_line_tells_the_model_who_is_asking() {
+        let m = chat_messages_for("what did I agree to?", &[], &[], ChatFormat::Answer, "The person asking is Priya Nair, founder.");
+        assert!(m[0].content.ends_with("The person asking is Priya Nair, founder."), "{}", m[0].content);
+        assert_eq!(chat_messages_for("x", &[], &[], ChatFormat::Answer, "  ")[0].content, chat_messages("x", &[], &[])[0].content);
     }
 
     #[test]

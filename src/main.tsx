@@ -10,11 +10,25 @@ async function boot() {
   if (import.meta.env.DEV && params.has("mock")) {
     (await import("./devMock")).installMock(params.get("mock") ?? "");
   }
+  // The floating live transcript is a second window of the same app: it shows only the widget.
+  let widget = params.has("widget");
+  if (!widget && !params.has("mock")) {
+    try {
+      widget = (await import("@tauri-apps/api/webviewWindow")).getCurrentWebviewWindow().label === "widget";
+    } catch {
+      /* not inside the desktop app */
+    }
+  }
+  const WidgetView = widget ? (await import("./components/WidgetView")).default : null;
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
-      <FeaturesProvider>
-        <App />
-      </FeaturesProvider>
+      {WidgetView ? (
+        <WidgetView />
+      ) : (
+        <FeaturesProvider>
+          <App />
+        </FeaturesProvider>
+      )}
     </React.StrictMode>,
   );
 }

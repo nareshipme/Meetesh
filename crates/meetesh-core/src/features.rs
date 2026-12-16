@@ -96,6 +96,16 @@ pub const FEATURES: &[Feature] = &[
         privacy: None,
     },
     Feature {
+        id: "live_widget",
+        name: "Floating live transcript",
+        description: "A small window you can pop out from the live screen that stays on top of other apps and shows the last lines of the transcript. Off by default: if you share your screen, everyone who sees it sees the window too, so it is only opened when you press the button. Needs no extra system permission.",
+        group: Group::Notes,
+        default_on: false,
+        needs: &[],
+        setup: None,
+        privacy: Some("The window shows live text on your screen; it can appear in a screen share or recording. Nothing is sent anywhere."),
+    },
+    Feature {
         id: "mcp",
         name: "Let other apps read my meetings",
         description: "Lets an AI app you set up (Claude Desktop, Cursor, ...) ask Meetesh for your meetings, live captions, notes and search through an MCP connection. Read-only: it cannot start or stop recording or change anything.",
@@ -281,7 +291,7 @@ mod tests {
     #[test]
     fn defaults_match_how_the_app_behaved_before_the_list_existed() {
         let d = describe(&stored(&[]));
-        for (id, on) in [("speaker_labels", true), ("people", true), ("mcp", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("tracks", true), ("auto_tracks", false), ("hint_memory", true), ("chat", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
+        for (id, on) in [("speaker_labels", true), ("people", true), ("mcp", false), ("listen_mode", false), ("live_hints", true), ("live_points", true), ("auto_notes", true), ("auto_titles", true), ("tracks", true), ("auto_tracks", false), ("live_widget", false), ("hint_memory", true), ("chat", true), ("system_audio", true), ("auto_hints", false), ("online_notes", false)] {
             assert_eq!(state(&d, id).on, on, "{id}");
         }
         // everything that is on and has no dependency problem is working
