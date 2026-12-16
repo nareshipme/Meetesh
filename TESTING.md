@@ -436,6 +436,13 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. **+ Add track**: type a name and a description, **Add track**. It shows in the list with its description; **Edit description** changes it.
 5. Remove it and look at **Find tracks** again: a removed track does not come back.
 
+## 7d. Speakers list, per-meeting speakers, naming Others, notes follow names
+
+1. Open a finished meeting with speakers told apart, Transcript tab. Expected: a **Speakers** strip above the lines with each speaker and their time; click one, type a name, Enter: the lines and the strip show it.
+2. Open the Notes tab of that meeting. Expected: "Speaker 2" in the notes now shows the name (no model run).
+3. Open a meeting recorded with "others" audio where speakers were not told apart. Expected: click **Others** (strip or a line), name it; the lines say the name; **You** is not editable.
+4. Sidebar > **Speakers**. Expected: every typed name with its meetings; **Rename in all** changes it in each meeting; clicking a meeting opens it.
+
 ## 7b. Edit who an action is for and when it is due
 
 1. Tracks, open a track with action items, **Edit** one: type a name in **For** and pick a **due date**, **Save**. The line under it shows "For <name> ... Due <day>".
