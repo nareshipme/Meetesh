@@ -6,7 +6,7 @@ export const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
   { value: "date", label: "date" },
   { value: "category", label: "category" },
   { value: "label", label: "label" },
-  { value: "track", label: "track" },
+  { value: "track", label: "thread" },
   { value: "speaker", label: "speaker" },
   { value: "starred", label: "starred" },
   { value: "none", label: "nothing" },

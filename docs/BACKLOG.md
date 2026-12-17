@@ -40,6 +40,7 @@ Done in the PR that added `notes_with_old_speaker_names` (see CHANGELOG). Not do
 - N4 Suggested Now: threads relevant to the profile are offered on Home and in the Threads list, with the reason; suggest only (Set to Now / Not this one). Not done: reordering lists by relevance (left alone on purpose, nothing moves silently), using it in hints and notes (that is N5, with a measurement first).
 - N5 Profile in the notes: measured first (docs/bench/profile); the name line is on for the on-device notes model, role and work are not used. Not done: live hints with the profile (not measured), longer meetings, nicknames the speech engine spells differently.
 - N6 Fillers: measurement harness and first numbers (docs/bench/fillers); nothing filtered in the product. Not done: Parakeet and large models, real recordings, other languages, notes quality with and without fillers.
+- N8 README GIFs for Threads, chat and grouping (mock UI); speakers GIF skipped (sample data has no named speakers).
 - N7 (part) Nudges on Home: quiet thread and my action due soon / overdue, suggestions only. Not done: "someone senior asked" (needs a way to say who is senior), the finished-meeting tabs Notes / Transcript / Actions / Threads with a right panel (C3), drag to reorder Now / Next / Later.
 - N3 Optional category suggestion after each meeting: a Features switch (off by default) keeps a suggestion on the meeting to accept or dismiss; never applied by itself. Not done: suggestions from the model, non-English titles.
 
