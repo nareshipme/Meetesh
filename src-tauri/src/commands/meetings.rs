@@ -126,6 +126,18 @@ pub fn export_markdown(state: State<AppState>, id: i64) -> Result<String> {
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// The category suggestion waiting on a meeting (made by the optional "Suggest a category" feature), if any.
+#[tauri::command]
+pub fn pending_category_suggestion(state: State<AppState>, id: i64) -> Result<Option<meetesh_core::db::CategorySuggestion>> {
+    state.db.lock().unwrap().pending_category_suggestion(id)
+}
+
+/// Accept or dismiss that suggestion. Accepting sets the category; neither is suggested again.
+#[tauri::command]
+pub fn answer_category_suggestion(state: State<AppState>, id: i64, accept: bool) -> Result<meetesh_core::Meeting> {
+    state.db.lock().unwrap().answer_category_suggestion(id, accept)
+}
+
 /// Categories the app would suggest for meetings that have none (nothing is saved).
 #[tauri::command]
 pub fn suggest_categories(state: State<AppState>) -> Result<Vec<meetesh_core::db::CategorySuggestion>> {

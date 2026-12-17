@@ -477,6 +477,14 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 3. Expect a small window over other apps showing the last lines as they are transcribed; A-/A+ change size; Pinned toggles always-on-top; Close closes it.
 4. Try over a full-screen app and another Space (macOS), and on Wayland. Not yet tried by a person.
 
+## 7m. Suggested category (optional)
+
+1. Settings > Features: **Suggest a category for each meeting** is off. Record or import a meeting titled "Daily standup", write its notes: no suggestion appears, the category stays empty.
+2. Turn the feature on and do the same with a new meeting: after the notes are written, the meeting shows "Suggested category: Stand-up (the title says ...)". The category itself is still empty until you press **Use it**.
+3. **Use it**: the category is set. **No thanks** on another meeting: nothing is set, and the suggestion does not come back.
+4. Choose a category yourself while a suggestion is showing: the suggestion goes away and your choice stays.
+5. Not tried by a person on the real app: the shell hook after the notes are written and the two commands are compiled only by CI.
+
 ## 7k. Other languages
 
 1. Settings > Models & notes > Speech to text: choose **Whisper Small (many languages, compact)** and download it. Expected: a **Language spoken in your meetings** menu appears under it (Detect automatically, English, Hindi, Telugu, Chinese, French). With an English-only model it shows "understands English only"; with Parakeet it says it detects the language itself and does not cover Hindi, Telugu or Chinese.

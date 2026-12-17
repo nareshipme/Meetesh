@@ -601,3 +601,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 .lang-row { margin-top: 8px; }
 .lang-row select { margin-left: 6px; }
+
+/* A category the app suggests on a meeting (optional feature): shown, never applied by itself */
+.category-suggestion { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }

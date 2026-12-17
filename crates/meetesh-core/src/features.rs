@@ -186,6 +186,16 @@ pub const FEATURES: &[Feature] = &[
         privacy: None,
     },
     Feature {
+        id: "auto_category",
+        name: "Suggest a category for each meeting",
+        description: "After a meeting's notes are written, work out a category (Stand-up, 1:1, Planning, ...) from its title and opening words and show it on the meeting for you to accept or dismiss. It never sets a category by itself.",
+        group: Group::Notes,
+        default_on: false,
+        needs: &[],
+        setup: None,
+        privacy: None,
+    },
+    Feature {
         id: "online_notes",
         name: "Write notes with an online model",
         description: "Use a bigger online model (OpenRouter, Sarvam, ...) for meeting notes and titles.",

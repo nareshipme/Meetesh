@@ -34,6 +34,8 @@ with a test that the database is never written, and the docs say what it can and
 
 Done in the PR that added `notes_with_old_speaker_names` (see CHANGELOG). Not done: noticing that a name was changed from one name to another, and using names inside action items only.
 
+- N3 Optional category suggestion after each meeting: a Features switch (off by default) keeps a suggestion on the meeting to accept or dismiss; never applied by itself. Not done: suggestions from the model, non-English titles.
+
 ## Later
 
 - B20. Languages, next steps: measure on real recordings (Hindi, Telugu, Chinese, French, and Hindi-English / Telugu-English mixing); decide whether Telugu needs a different engine (AI4Bharat IndicConformer, Sarvam online speech-to-text); a with/without baseline for the English-notes instruction; Chat keyword search for Chinese questions; English-only parts (Hide ums, thread suggestions, name matching in other scripts); a per-meeting language override.

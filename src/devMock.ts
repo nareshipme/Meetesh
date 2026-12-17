@@ -134,6 +134,7 @@ export function installMock(variant: string) {
     { id: "chat", name: "Chat with Meetesh", description: "Ask questions about your meetings and get answers with the places they came from.", group: "notes", def: true, needs: [] },
     { id: "live_points", name: "Live points", description: "A short list of what is being discussed, updated about once a minute while recording. Uses the processor for part of each minute.", group: "hints", def: true, needs: [] },
     { id: "auto_notes", name: "Write notes automatically", description: "After a meeting, write its summary, decisions and action items by itself. Off: only when you click \"Write meeting notes\".", group: "notes", def: true, needs: [] },
+    { id: "auto_category", name: "Suggest a category for each meeting", description: "After a meeting's notes are written, work out a category from its title and opening words and show it on the meeting for you to accept or dismiss. It never sets a category by itself.", group: "notes", def: false, needs: [] },
     { id: "auto_titles", name: "Name meetings from their notes", description: "Give a meeting a short title from its notes, unless you named it yourself.", group: "notes", def: true, needs: [] },
     { id: "online_notes", name: "Write notes with an online model", description: "Use a bigger online model (OpenRouter, Sarvam, ...) for meeting notes and titles.", group: "privacy", def: false, needs: [], setup: "Set up the provider, key and consent under Settings > Meeting notes written online.", privacy: "Sends the transcript text of a meeting to the provider you choose. Audio is never sent." },
     { id: "mcp", name: "Let other apps read my meetings", description: "Lets an AI app you set up ask Meetesh for your meetings, live captions, notes and search through an MCP connection. Read-only.", group: "privacy", def: false, needs: [], setup: "Turn it on under Settings > Other apps: it shows what the connected app can see and the line to add to it.", privacy: "Any program that can run Meetesh on this computer can then read your meeting transcripts and notes while this is on." },
@@ -388,7 +389,8 @@ export function installMock(variant: string) {
   const day = 86400;
   const mkSeg = (id: number, track: number | null, mid: number, title: string, ago: number, excerpt: string): any => ({ id, track_id: track, meeting_id: mid, meeting_title: title, meeting_at: Math.floor(Date.now() / 1000) - ago * day, start_ms: 0, end_ms: 600000, excerpt, words: 180, state: track ? "assigned" : "unfiled", rejected_from: null });
   const chatLog: any[] = [];
-  let chatSeq = 0;
+const suggestionAnswered = new Set<number>();
+let chatSeq = 0;
   let chatCancelled = false;
   let profile = { name: "", nicknames: [] as string[], role: "", about: "" };
   let tTracks: any[] = [
@@ -536,6 +538,17 @@ export function installMock(variant: string) {
           if (n(a.profile.name).length > 60) throw "The name can be at most 60 characters";
           profile = { name: n(a.profile.name), nicknames: (a.profile.nicknames as string[]).map(n).filter(Boolean), role: n(a.profile.role), about: n(a.profile.about) };
           return { ...profile };
+        }
+        case "pending_category_suggestion": {
+          const m = find(a.id);
+          if (m.category || suggestionAnswered.has(a.id) || !/standup|stand-up|daily/i.test(m.title)) return null;
+          return { meeting_id: m.id, title: m.title, category: "Stand-up", reason: 'the title says "stand-up"' };
+        }
+        case "answer_category_suggestion": {
+          suggestionAnswered.add(a.id);
+          const m = find(a.id);
+          if (a.accept) m.category = "Stand-up";
+          return m;
         }
         case "chat_save_note": {
           const m = { id: meetings.length + 100, title: String(a.question).slice(0, 80) || "Note from Chat", created_at: now(), summary: String(a.text), status: "done", duration_ms: 0, audio_dir: "", transcript_model: "", agenda: "", has_system_audio: false, summary_model: "chat", title_source: "user", starred: false, category: "", labels: [] };
