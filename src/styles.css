@@ -610,3 +610,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .chat-proposal .confirm-bar { margin-top: 6px; }
 .chat-proposal-q { font-size: 0.85em; }
 .chat-done { display: flex; gap: 10px; align-items: baseline; }
+
+/* Home: threads that look relevant to you but that you have not placed (a suggestion only) */
+.home-suggested { display: grid; gap: 6px; margin: 10px 0; }
+.home-suggested-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

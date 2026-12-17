@@ -54,6 +54,27 @@ impl Profile {
         out
     }
 
+    /// One line for the notes model: who "You" is in the transcript, so what they said or took on can be written with
+    /// their name. With `background`, also their role and what they work on, marked as background that must not be
+    /// brought into the notes unless the meeting did. Empty without a name.
+    pub fn notes_line(&self, background: bool) -> String {
+        let name = self.name.trim();
+        if name.is_empty() {
+            return String::new();
+        }
+        let first = name.split_whitespace().next().unwrap_or(name);
+        let mut s = format!("The lines marked You are {name}");
+        if !self.nicknames.is_empty() {
+            s.push_str(&format!(" (also called {})", self.nicknames.join(", ")));
+        }
+        s.push_str(&format!(". Write {first} instead of \"you\" for what they said or agreed to do."));
+        let bg = [self.role.trim(), self.about.trim()].iter().filter(|x| !x.is_empty()).cloned().collect::<Vec<_>>().join(". ");
+        if background && !bg.is_empty() {
+            s.push_str(&format!(" Background about {first}, never to be mentioned unless the meeting itself did: {bg}."));
+        }
+        s
+    }
+
     /// One line for the model about who is asking, or empty when the profile has nothing.
     pub fn about_line(&self) -> String {
         let mut s = String::new();
@@ -123,5 +144,16 @@ mod tests {
         db.set_profile(&Profile::default()).unwrap();
         assert_eq!(db.profile().unwrap(), Profile::default());
         assert_eq!(Profile::default().about_line(), "");
+    }
+
+    #[test]
+    fn the_notes_line_names_you_and_only_adds_background_when_asked() {
+        let p = Profile { name: "Priya Nair".into(), nicknames: vec!["Priya".into()], role: "product lead".into(), about: "fintech pricing".into() };
+        let plain = p.notes_line(false);
+        assert!(plain.contains("lines marked You are Priya Nair") && plain.contains("Write Priya instead"));
+        assert!(!plain.contains("fintech") && !plain.contains("product lead"));
+        let full = p.notes_line(true);
+        assert!(full.contains("product lead. fintech pricing") && full.contains("never to be mentioned unless the meeting itself did"));
+        assert_eq!(Profile::default().notes_line(true), "");
     }
 }

@@ -366,3 +366,16 @@ pub fn tracks_undo(app: AppHandle, state: State<AppState>) -> Result<bool> {
 pub fn tracks_can_undo(state: State<AppState>) -> bool {
     state.tracks_undo.lock().unwrap().is_some()
 }
+
+/// Threads that look relevant to the person (from the profile and what is open for them) and that they have not
+/// prioritised: offered as "Suggested Now" with the reason. Nothing is changed.
+#[tauri::command]
+pub fn thread_suggestions(state: State<AppState>) -> Result<Vec<meetesh_core::tracks::relevance::ThreadSuggestion>> {
+    meetesh_core::tracks::relevance::suggest_now(&state.db.lock().unwrap())
+}
+
+/// "Not this one": stop offering a thread as Suggested Now.
+#[tauri::command]
+pub fn hide_thread_suggestion(state: State<AppState>, id: i64) -> Result<()> {
+    meetesh_core::tracks::relevance::hide_suggestion(&state.db.lock().unwrap(), id)
+}

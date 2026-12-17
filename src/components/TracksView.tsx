@@ -1,3 +1,4 @@
+import { useThreadSuggestions } from "../hooks/useThreadSuggestions";
 import { ME, mineFirst, useMyNames } from "../lib/mine";
 import { useEffect, useState } from "react";
 import type { Notify } from "../hooks/useToasts";
@@ -18,6 +19,7 @@ interface Props {
 export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: Props) {
   useMyNames(); // re-render when the profile's names change
   const t = useTracks(notify, true);
+  const sugg = useThreadSuggestions(true, t.tracks);
   const { select } = t;
   useEffect(() => {
     if (focusId != null) select(focusId);
@@ -206,6 +208,11 @@ export default function TracksView({ notify, focusId, onOpenMeeting, onBack }: P
                     {tr.meetings} meeting{tr.meetings === 1 ? "" : "s"}
                     {tr.open_actions > 0 && ` · ${tr.open_actions} open`}
                   </span>
+                  {tr.priority === "none" && sugg.items.some((x) => x.track_id === tr.id) && (
+                    <span className="muted small" title="Only a suggestion, from your profile. Set the priority yourself to place it.">
+                      Suggested Now: {sugg.items.find((x) => x.track_id === tr.id)!.reason}
+                    </span>
+                  )}
                 </button>
                 {selTracks === null && (
                   <select

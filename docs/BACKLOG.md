@@ -37,6 +37,8 @@ Done in the PR that added `notes_with_old_speaker_names` (see CHANGELOG). Not do
 ## Done (night shift, 2026-12-17)
 
 - N1 Chat actions that change things: star, category, add an action to a thread; confirm first, undo (see CHANGELOG). Not done: more actions (priority, rename a thread), requests in other languages, and proposing an action from a Chat answer with one click.
+- N4 Suggested Now: threads relevant to the profile are offered on Home and in the Threads list, with the reason; suggest only (Set to Now / Not this one). Not done: reordering lists by relevance (left alone on purpose, nothing moves silently), using it in hints and notes (that is N5, with a measurement first).
+- N5 Profile in the notes: measured first (docs/bench/profile); the name line is on for the on-device notes model, role and work are not used. Not done: live hints with the profile (not measured), longer meetings, nicknames the speech engine spells differently.
 - N3 Optional category suggestion after each meeting: a Features switch (off by default) keeps a suggestion on the meeting to accept or dismiss; never applied by itself. Not done: suggestions from the model, non-English titles.
 
 ## Later

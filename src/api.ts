@@ -353,6 +353,13 @@ export interface McpInfo {
   config: string;
 }
 
+/** A thread offered as "Suggested Now" because it matches your profile or has actions open for you. Only a suggestion. */
+export interface ThreadSuggestion {
+  track_id: number;
+  name: string;
+  score: number;
+  reason: string;
+}
 export interface Track {
   id: number;
   name: string;
@@ -515,6 +522,8 @@ export const api = {
   meetingAssistLog: (meetingId: number) => invoke<AssistEntry[]>("meeting_assist_log", { meetingId }),
   meetingTracks: (meetingId: number) => invoke<TrackSegment[]>("meeting_tracks", { meetingId }),
   trackRename: (id: number, name: string) => invoke<void>("track_rename", { id, name }),
+  threadSuggestions: () => invoke<ThreadSuggestion[]>("thread_suggestions"),
+  hideThreadSuggestion: (id: number) => invoke<void>("hide_thread_suggestion", { id }),
   trackSetPriority: (id: number, priority: Track["priority"]) => invoke<void>("track_set_priority", { id, priority }),
   trackMerge: (from: number, into: number) => invoke<void>("track_merge", { from, into }),
   trackDelete: (id: number) => invoke<void>("track_delete", { id }),
