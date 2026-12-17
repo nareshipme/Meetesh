@@ -5,6 +5,12 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+(nothing yet)
+
+## 0.1.5 (prepared, not tagged or published)
+
+[Release notes](docs/releases/v0.1.5.md).
+
 - **README shows Threads and chat.** Three new animated screenshots (threads, asking your meetings, grouping; recorded against the mock-backend UI, not real meetings). The "Group by" menu said "track" and now says "thread".
 
 - **Worth a look (nudges on Home).** Up to five suggestions: a thread you marked Now or Next that has had no meeting for a week while actions are still open, and an action of yours that is due within two days or overdue. Each can be dismissed and stays dismissed (a quiet thread comes back only after another meeting and another quiet week). Only offered: nothing is changed or sent. "Someone senior asked" is not included, because Meetesh has no way to say who is senior yet.
