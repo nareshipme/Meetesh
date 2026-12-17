@@ -541,6 +541,8 @@ impl Db {
                 if fixed != notes {
                     self.conn.execute("UPDATE meetings SET summary = ?1 WHERE id = ?2", params![fixed, id])?;
                 }
+                // The thread pages keep this meeting's action items and excerpts, which say "Speaker N" too.
+                self.rename_speaker_in_threads(id, speaker, &name)?;
             }
         }
         if name.is_empty() {
@@ -789,6 +791,25 @@ mod tests {
         assert_eq!(db.notes_with_old_speaker_names(m.id).unwrap(), ["Speaker 2"], "Speaker 3 is not in the notes; Speaker 20 is not Speaker 2");
         db.set_summary(m.id, "## Summary\nPriya will send the draft.", "x").unwrap();
         assert!(db.notes_with_old_speaker_names(m.id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn naming_a_speaker_also_fixes_that_meetings_thread_actions_and_excerpts() {
+        let db = Db::open_in_memory().unwrap();
+        let m = db.create_meeting(Some("Call")).unwrap();
+        let other = db.create_meeting(Some("Other call")).unwrap();
+        let t = db.create_track("Renewal", true).unwrap();
+        let a = db.add_track_action(Some(t), m.id, "Speaker 2 to send the invoice").unwrap();
+        db.set_action_details(a, "Speaker 2", "Speaker 1", None).unwrap();
+        let b = db.add_track_action(Some(t), other.id, "Speaker 2 to call the vendor").unwrap();
+        db.add_track_segment(Some(t), m.id, 0, 1_000, "Speaker 2: I will send it. Speaker 20 agreed.", 9, "assigned").unwrap();
+        db.set_speaker_name(m.id, 1, "Priya").unwrap();
+        let acts = db.track_actions_open(t).unwrap();
+        let mine = acts.iter().find(|x| x.id == a).unwrap();
+        assert_eq!((mine.text.as_str(), mine.owner.as_str(), mine.asker.as_str()), ("Priya to send the invoice", "Priya", "Speaker 1"));
+        assert_eq!(acts.iter().find(|x| x.id == b).unwrap().text, "Speaker 2 to call the vendor", "another meeting's Speaker 2 is someone else");
+        let seg = db.track_segments_of_meeting(m.id).unwrap();
+        assert_eq!(seg[0].excerpt, "Priya: I will send it. Speaker 20 agreed.");
     }
 
     #[test]

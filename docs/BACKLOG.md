@@ -30,7 +30,7 @@ Open questions (decide before building):
 Done when: the skill answers "status of Acme?" and "what did my manager ask for this week?" from a copy of the database,
 with a test that the database is never written, and the docs say what it can and cannot read.
 
-### B2. Notes follow speaker names: done
+### B2. Notes follow speaker names: done (and thread action items and excerpts, 2026-12-17)
 
 Done in the PR that added `notes_with_old_speaker_names` (see CHANGELOG). Not done: noticing that a name was changed from one name to another, and using names inside action items only.
 

@@ -39,6 +39,43 @@ pub struct NamedSpeaker {
     pub meetings: Vec<SpeakerMeeting>,
 }
 
+impl Db {
+    /// After "Speaker N" of a meeting got a first name: say the name, not "Speaker N", in that meeting's action items
+    /// (text, who it is for, who asked) and in the excerpts of its stretches on thread pages. Only rows of this one
+    /// meeting are touched: a thread's summary and status line mix several meetings, where "Speaker 2" may be someone
+    /// else, so they are left alone and are rewritten the next time the thread is updated.
+    pub(crate) fn rename_speaker_in_threads(&self, meeting_id: i64, speaker: u8, name: &str) -> Result<()> {
+        let rows: Vec<(i64, String, String, String, String)> = self
+            .conn
+            .prepare("SELECT id, text, orig_text, owner, asker FROM track_actions WHERE meeting_id = ?1")?
+            .query_map(params![meeting_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+            .collect::<std::result::Result<_, _>>()?;
+        for (id, text, orig, owner, asker) in rows {
+            let (t, o, ow, a) = (
+                replace_speaker_label(&text, speaker, name),
+                replace_speaker_label(&orig, speaker, name),
+                replace_speaker_label(&owner, speaker, name),
+                replace_speaker_label(&asker, speaker, name),
+            );
+            if (&t, &o, &ow, &a) != (&text, &orig, &owner, &asker) {
+                self.conn.execute("UPDATE track_actions SET text = ?2, orig_text = ?3, owner = ?4, asker = ?5 WHERE id = ?1", params![id, t, o, ow, a])?;
+            }
+        }
+        let segs: Vec<(i64, String)> = self
+            .conn
+            .prepare("SELECT id, excerpt FROM track_segments WHERE meeting_id = ?1")?
+            .query_map(params![meeting_id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<std::result::Result<_, _>>()?;
+        for (id, excerpt) in segs {
+            let e = replace_speaker_label(&excerpt, speaker, name);
+            if e != excerpt {
+                self.conn.execute("UPDATE track_segments SET excerpt = ?2 WHERE id = ?1", params![id, e])?;
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Replace the word "Speaker N" (not "Speaker N0") by `name`.
 pub(crate) fn replace_speaker_label(text: &str, speaker: u8, name: &str) -> String {
     let label = format!("Speaker {}", u32::from(speaker) + 1);
