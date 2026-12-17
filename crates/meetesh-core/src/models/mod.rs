@@ -239,7 +239,7 @@ mod tests {
         assert_eq!(p.companions.len(), 2);
         assert_eq!(p.total_bytes(), 652_183_999 + 18_202_004 + 93_939);
         // pinned to a revision, never a moving branch
-        assert!(p.url.contains("/resolve/8f23f0c0") && p.companions.iter().all(|c| c.url.contains("/resolve/8f23f0c0")));
+        assert!(p.url.contains("/resolve/96a516af") && p.companions.iter().all(|c| c.url.contains("/resolve/96a516af")));
         // Whisper models are single files on the default engine
         assert!(m.get("whisper-base.en").unwrap().companions.is_empty());
         assert_eq!(m.get("whisper-base.en").unwrap().engine, Engine::Whisper);

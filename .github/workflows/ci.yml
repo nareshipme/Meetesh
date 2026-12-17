@@ -49,7 +49,7 @@ jobs:
         run: |
           curl -L --fail -o ggml-tiny.en.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin
           mkdir parakeet
-          B=https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce
+          B=https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/96a516af41686ac16739edcdf3f3292d8cab5789
           curl -L --fail -o parakeet/encoder-model.int8.onnx $B/encoder-model.int8.onnx
           curl -L --fail -o parakeet/decoder_joint-model.int8.onnx $B/decoder_joint-model.int8.onnx
           curl -L --fail -o parakeet/vocab.txt $B/vocab.txt

@@ -913,8 +913,8 @@ export function installMock(variant: string) {
             files:
               c.id === "parakeet-tdt-0.6b-v3-int8"
                 ? [
-                    { name: "parakeet-tdt-0.6b-v3-int8/encoder-model.int8.onnx", url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c0/encoder-model.int8.onnx", size_bytes: 652_183_999, sha256: "6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09" },
-                    { name: "parakeet-tdt-0.6b-v3-int8/vocab.txt", url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c0/vocab.txt", size_bytes: 93_939, sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
+                    { name: "parakeet-tdt-0.6b-v3-int8/encoder-model.int8.onnx", url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/96a516af/encoder-model.int8.onnx", size_bytes: 652_183_999, sha256: "6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09" },
+                    { name: "parakeet-tdt-0.6b-v3-int8/vocab.txt", url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/96a516af/vocab.txt", size_bytes: 93_939, sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
                   ]
                 : [{ name: `${c.id}.bin`, url: `https://huggingface.co/example/${c.id}/resolve/main/${c.id}.bin`, size_bytes: c.size, sha256: "ab".repeat(32) }],
           }));
