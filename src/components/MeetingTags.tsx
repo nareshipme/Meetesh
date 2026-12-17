@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, Meeting } from "../api";
+import { api, CategorySuggestion, Meeting } from "../api";
 import type { Notify } from "../hooks/useToasts";
 import { errorText } from "../lib/format";
 import { STARTER_CATEGORIES } from "../lib/groupMeetings";
@@ -18,6 +18,16 @@ export default function MeetingTags({ meeting, notify, onChange }: Props) {
   const [newLabel, setNewLabel] = useState("");
   const [newCategory, setNewCategory] = useState<string | null>(null);
 
+  // A category the optional "Suggest a category" feature kept for this meeting: shown, never applied by itself.
+  const [suggestion, setSuggestion] = useState<CategorySuggestion | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.pendingCategorySuggestion(meeting.id).then((s) => live && setSuggestion(s)).catch(() => live && setSuggestion(null));
+    return () => {
+      live = false;
+    };
+  }, [meeting.id, meeting.category]);
+
   useEffect(() => {
     api.meetingCategories().then(setCategories).catch(() => {});
     api.meetingLabels().then(setLabels).catch(() => {});
@@ -33,6 +43,20 @@ export default function MeetingTags({ meeting, notify, onChange }: Props) {
   }
 
   return (
+    <>
+    {suggestion && !meeting.category && (
+      <div className="category-suggestion" role="group" aria-label="Suggested category">
+        <span>
+          Suggested category: <strong>{suggestion.category}</strong> <span className="muted">({suggestion.reason})</span>
+        </span>
+        <button className="btn btn-sm btn-primary" onClick={() => run(async () => { await api.answerCategorySuggestion(meeting.id, true); setSuggestion(null); })}>
+          Use it
+        </button>
+        <button className="btn btn-sm" onClick={() => run(async () => { await api.answerCategorySuggestion(meeting.id, false); setSuggestion(null); })}>
+          No thanks
+        </button>
+      </div>
+    )}
     <div className="meeting-tags row" role="group" aria-label="Star, category and labels">
       <button
         className={meeting.starred ? "btn btn-sm star on" : "btn btn-sm star"}
@@ -107,5 +131,6 @@ export default function MeetingTags({ meeting, notify, onChange }: Props) {
         ))}
       </datalist>
     </div>
+    </>
   );
 }
