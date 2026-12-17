@@ -247,6 +247,13 @@ fn run_one(app: &AppHandle, meeting_id: i64, cancel: &Arc<AtomicBool>) {
         })?;
         let md = summary.to_markdown();
         st.db.lock().unwrap().set_summary(meeting_id, &md, assistant.model_id())?;
+        // Optional (off unless switched on): keep a category suggestion on the meeting. It is only shown, never applied.
+        if crate::commands::features::active(&st, "auto_category") {
+            let stored = st.db.lock().unwrap().store_category_suggestion(meeting_id);
+            if let Err(e) = stored {
+                log::warn!("could not keep a category suggestion: {e}");
+            }
+        }
         // A short title from the notes, unless the user has named the meeting themselves.
         // Best effort: the notes are already saved, so a failure here changes nothing else.
         let user_named = st.db.lock().unwrap().get_meeting(meeting_id)?.title_source == title_source::USER;

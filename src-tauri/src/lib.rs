@@ -161,6 +161,8 @@ pub fn run() {
             speakers::named_speakers,
             speakers::rename_speaker_everywhere,
             meetings::suggest_categories,
+            meetings::pending_category_suggestion,
+            meetings::answer_category_suggestion,
             meetings::meeting_facets,
             meetings::profile_get,
             meetings::profile_set,

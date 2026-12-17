@@ -68,24 +68,67 @@ pub fn suggest_category(title: &str, start_of_transcript: &str) -> Option<(&'sta
 }
 
 impl Db {
+    /// The category rules applied to one meeting (None when it has one already, or nothing points clearly).
+    fn category_suggestion_for(&self, m: &crate::Meeting) -> Result<Option<CategorySuggestion>> {
+        if !m.category.is_empty() {
+            return Ok(None);
+        }
+        let mut start = String::new();
+        for s in self.get_transcript(m.id)?.iter().take(40) {
+            start.push_str(&s.text);
+            start.push(' ');
+            if start.len() > 2_000 {
+                break;
+            }
+        }
+        Ok(suggest_category(&m.title, &start).map(|(cat, why)| CategorySuggestion { meeting_id: m.id, title: m.title.clone(), category: cat.to_string(), reason: why }))
+    }
+
     /// Suggestions for meetings with no category (newest first). Nothing is saved.
     pub fn suggest_categories(&self) -> Result<Vec<CategorySuggestion>> {
-        let meetings = self.list_meetings()?;
         let mut out = Vec::new();
-        for m in meetings.into_iter().filter(|m| m.category.is_empty()) {
-            let mut start = String::new();
-            for s in self.get_transcript(m.id)?.iter().take(40) {
-                start.push_str(&s.text);
-                start.push(' ');
-                if start.len() > 2_000 {
-                    break;
-                }
-            }
-            if let Some((cat, why)) = suggest_category(&m.title, &start) {
-                out.push(CategorySuggestion { meeting_id: m.id, title: m.title, category: cat.to_string(), reason: why });
+        for m in self.list_meetings()? {
+            if let Some(s) = self.category_suggestion_for(&m)? {
+                out.push(s);
             }
         }
         Ok(out)
+    }
+
+    /// After a meeting's notes are written (only when the person switched the feature on): work out a category and
+    /// keep it as a pending suggestion on that meeting. It is never applied here. A meeting that already has a
+    /// category, or whose suggestion was already shown and answered, gets nothing new.
+    pub fn store_category_suggestion(&self, meeting_id: i64) -> Result<Option<CategorySuggestion>> {
+        let key = format!("category_suggestion.{meeting_id}");
+        if self.get_setting(&key)?.is_some() {
+            return Ok(None);
+        }
+        let m = self.get_meeting(meeting_id)?;
+        let Some(s) = self.category_suggestion_for(&m)? else { return Ok(None) };
+        self.set_setting(&key, &format!("{}\t{}", s.category, s.reason))?;
+        Ok(Some(s))
+    }
+
+    /// The suggestion waiting on a meeting, if the meeting still has no category.
+    pub fn pending_category_suggestion(&self, meeting_id: i64) -> Result<Option<CategorySuggestion>> {
+        let Some(v) = self.get_setting(&format!("category_suggestion.{meeting_id}"))? else { return Ok(None) };
+        let Some((category, reason)) = v.split_once('\t') else { return Ok(None) }; // "" = already answered
+        let m = self.get_meeting(meeting_id)?;
+        if !m.category.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(CategorySuggestion { meeting_id, title: m.title, category: category.to_string(), reason: reason.to_string() }))
+    }
+
+    /// Answer a pending suggestion: accepting sets the category (the person's own choice from then on); either way it
+    /// is not suggested again for this meeting.
+    pub fn answer_category_suggestion(&self, meeting_id: i64, accept: bool) -> Result<crate::Meeting> {
+        let pending = self.pending_category_suggestion(meeting_id)?;
+        self.set_setting(&format!("category_suggestion.{meeting_id}"), "")?;
+        match (accept, pending) {
+            (true, Some(s)) => self.set_category(meeting_id, &s.category),
+            _ => self.get_meeting(meeting_id),
+        }
     }
 
     /// For each meeting: the tracks it is filed under and the speakers the person named.
@@ -150,5 +193,51 @@ mod tests {
         db.set_speaker_name(m.id, 0, "Priya").unwrap();
         let f = db.meeting_facets().unwrap();
         assert_eq!(f, vec![MeetingFacets { meeting_id: m.id, tracks: vec![], speakers: vec!["Priya".into()] }]);
+    }
+
+    #[test]
+    fn a_stored_suggestion_waits_on_the_meeting_and_is_never_applied_by_itself() {
+        let db = Db::open_in_memory().unwrap();
+        let m = db.create_meeting(Some("Daily standup")).unwrap();
+        let other = db.create_meeting(Some("Meeting on Tue 3 Nov")).unwrap();
+        assert_eq!(db.store_category_suggestion(m.id).unwrap().unwrap().category, "Stand-up");
+        assert_eq!(db.store_category_suggestion(other.id).unwrap(), None, "nothing points clearly: nothing is stored");
+        assert_eq!(db.get_meeting(m.id).unwrap().category, "", "storing a suggestion must not set the category");
+        let p = db.pending_category_suggestion(m.id).unwrap().unwrap();
+        assert_eq!((p.category.as_str(), p.reason.as_str()), ("Stand-up", "the title says \"standup\""));
+        assert_eq!(db.pending_category_suggestion(other.id).unwrap(), None);
+    }
+
+    #[test]
+    fn accepting_sets_the_category_and_declining_does_not_and_neither_comes_back() {
+        let db = Db::open_in_memory().unwrap();
+        let a = db.create_meeting(Some("Daily standup")).unwrap();
+        let b = db.create_meeting(Some("Sprint planning")).unwrap();
+        db.store_category_suggestion(a.id).unwrap();
+        db.store_category_suggestion(b.id).unwrap();
+        assert_eq!(db.answer_category_suggestion(a.id, true).unwrap().category, "Stand-up");
+        assert_eq!(db.answer_category_suggestion(b.id, false).unwrap().category, "");
+        for id in [a.id, b.id] {
+            assert_eq!(db.pending_category_suggestion(id).unwrap(), None);
+            assert_eq!(db.store_category_suggestion(id).unwrap(), None, "an answered suggestion is not made again");
+        }
+    }
+
+    #[test]
+    fn a_suggestion_disappears_when_the_person_picks_a_category_themselves() {
+        let db = Db::open_in_memory().unwrap();
+        let m = db.create_meeting(Some("Daily standup")).unwrap();
+        db.store_category_suggestion(m.id).unwrap();
+        db.set_category(m.id, "Mine").unwrap();
+        assert_eq!(db.pending_category_suggestion(m.id).unwrap(), None);
+        assert_eq!(db.answer_category_suggestion(m.id, true).unwrap().category, "Mine", "a stale suggestion never overwrites their choice");
+    }
+
+    #[test]
+    fn a_meeting_that_already_has_a_category_is_not_given_a_suggestion() {
+        let db = Db::open_in_memory().unwrap();
+        let m = db.create_meeting(Some("Daily standup")).unwrap();
+        db.set_category(m.id, "1:1").unwrap();
+        assert_eq!(db.store_category_suggestion(m.id).unwrap(), None);
     }
 }

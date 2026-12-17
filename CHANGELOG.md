@@ -5,6 +5,7 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Optional: suggest a category for each meeting.** A new switch in Settings > Features, **off by default**. When on, after a meeting's notes are written Meetesh works out a category (Stand-up, 1:1, Planning, ...) from the title and the opening words and shows it on the meeting: "Suggested category: Stand-up (the title says "stand-up")" with **Use it** / **No thanks**. It never sets a category by itself, never overwrites one you chose, and does not come back after you answer. Plain word rules, no model, nothing leaves the computer.
 - **Chat can change things, but asks first (and you can undo).** Type "star this meeting", "set the category of Acme sync to Customer", or "add action 'Send the invoice' to thread Acme" in Chat. Chat reads the request by fixed forms, not with the model, so it is never a guess: it shows exactly what will change (and what it is now) with **Do it** / **Cancel**, and after **Do it** an **Undo**. A title or thread that matches more than one thing is not guessed: Chat lists the matches. Ordinary questions go to the model as before. An added action is filed under the thread's latest meeting.
 
 - **Fixed: the Parakeet speech model could not be downloaded.** The model's author rewrote the repository history, so the exact revision we pinned (`8f23f0c0`) now returns 404. We re-pinned to revision `96a516af`, which serves byte-identical files (same size and SHA-256 as before). CI used the same address, so it failed too.
