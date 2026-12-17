@@ -275,6 +275,8 @@ pub fn release_unused_assistants(app: &AppHandle) {
 pub fn get_transcriber(app: &AppHandle) -> Result<Arc<dyn Transcriber>> {
     let st = app.state::<AppState>();
     let entry = st.asr_model()?.clone();
+    // The language to expect (Whisper multilingual models only). Read before taking the cache lock, in its own statement.
+    let chosen = st.db.lock().unwrap().get_setting(meetesh_core::asr::languages::SETTING).ok().flatten().unwrap_or_default();
     let mut cached = st.transcriber.lock().unwrap();
     if let Some(t) = cached.as_ref() {
         if t.model_id() == entry.id {
@@ -283,7 +285,8 @@ pub fn get_transcriber(app: &AppHandle) -> Result<Arc<dyn Transcriber>> {
     }
     let t: Arc<dyn Transcriber> = match entry.engine {
         Engine::Whisper => {
-            let lang = if entry.language.is_empty() { None } else { Some(entry.language.as_str()) };
+            // An English-only model is always English; a multilingual one follows the person's choice (automatic by default).
+            let lang = if entry.language.is_empty() { meetesh_core::asr::languages::whisper_language(&chosen) } else { Some(entry.language.as_str()) };
             Arc::new(WhisperTranscriber::load(&entry.id, &st.models.path(&entry), lang)?)
         }
         Engine::Parakeet => meetesh_core::asr::load_parakeet(&entry.id, &st.models.folder(&entry))?,

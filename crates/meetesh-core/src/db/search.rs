@@ -57,11 +57,94 @@ pub fn fts_query(input: &str) -> Option<String> {
     Some(words.iter().map(|w| format!("\"{w}\"*")).collect::<Vec<_>>().join(" "))
 }
 
+/// Whether `s` has Chinese, Japanese or Korean letters, which are written without spaces between words.
+pub fn has_cjk(s: &str) -> bool {
+    s.chars().any(|c| matches!(c as u32, 0x3040..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF))
+}
+
+/// About `SNIPPET_CHARS` characters of `text` around the first of `words` found in it, the word between the hit markers.
+/// `words` are lower case; `None` if none of them is there.
+fn snippet_around(text: &str, words: &[String]) -> Option<String> {
+    const SNIPPET_CHARS: usize = 24;
+    let lower = text.to_lowercase();
+    // Lower-casing can change a character's length, so find the word in the lower-cased text and count characters.
+    let (byte, word) = words.iter().filter_map(|w| lower.find(w.as_str()).map(|b| (b, w))).min_by_key(|(b, _)| *b)?;
+    let start = lower[..byte].chars().count();
+    let len = word.chars().count();
+    let chars: Vec<char> = text.chars().collect();
+    let from = start.saturating_sub(SNIPPET_CHARS);
+    let to = (start + len + SNIPPET_CHARS).min(chars.len());
+    let (start, end) = (start.min(chars.len()), (start + len).min(chars.len()));
+    let mut out = String::new();
+    if from > 0 {
+        out.push('…');
+    }
+    out.extend(&chars[from..start]);
+    out.push(HIT_START);
+    out.extend(&chars[start..end]);
+    out.push(HIT_END);
+    out.extend(&chars[end..to]);
+    if to < chars.len() {
+        out.push('…');
+    }
+    Some(out)
+}
+
 impl Db {
     /// Meetings that match `query`, best first, each with up to three matching places.
     pub fn search(&self, query: &str) -> Result<Vec<SearchResult>> {
+        // Chinese, Japanese and Korean put no spaces between words, so the word index sees a whole sentence as one word
+        // and finds nothing inside it: look for the typed text itself instead.
+        if has_cjk(query) {
+            return self.run_substring_search(query);
+        }
         let Some(q) = fts_query(query) else { return Ok(vec![]) };
         self.run_search(&q, None)
+    }
+
+    /// Plain "contains" search over titles, notes and transcript lines, for text the word index cannot split (see
+    /// [`has_cjk`]). Every space-separated part of `query` must appear. Slower than the index (it reads every line),
+    /// which is fine at the size of one person's meetings.
+    fn run_substring_search(&self, query: &str) -> Result<Vec<SearchResult>> {
+        let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+        if words.is_empty() {
+            return Ok(vec![]);
+        }
+        let cond = |col: &str| (1..=words.len()).map(|i| format!("instr(lower({col}), ?{i}) > 0")).collect::<Vec<_>>().join(" AND ");
+        let mut by_meeting: HashMap<i64, Vec<Match>> = HashMap::new();
+        let mut stmt = self.conn.prepare(&format!("SELECT id, title, summary FROM meetings WHERE {} ORDER BY created_at DESC LIMIT 200", cond("title || char(10) || summary")))?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(words.iter()), |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
+        for row in rows {
+            let (id, title, summary) = row?;
+            let e = by_meeting.entry(id).or_default();
+            if let Some(snippet) = snippet_around(&title, &words) {
+                e.push(Match { kind: MatchKind::Title, snippet, start_ms: None });
+            }
+            if let Some(snippet) = snippet_around(&summary, &words) {
+                e.push(Match { kind: MatchKind::Notes, snippet, start_ms: None });
+            }
+        }
+        let mut stmt = self.conn.prepare(&format!("SELECT meeting_id, start_ms, text FROM transcript_segments WHERE {} ORDER BY meeting_id, start_ms LIMIT 400", cond("text")))?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(words.iter()), |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?)))?;
+        for row in rows {
+            let (id, start_ms, text) = row?;
+            if let Some(snippet) = snippet_around(&text, &words) {
+                by_meeting.entry(id).or_default().push(Match { kind: MatchKind::Transcript, snippet, start_ms: Some(start_ms) });
+            }
+        }
+        let mut out = Vec::new();
+        for (id, mut matches) in by_meeting {
+            if matches.is_empty() {
+                continue;
+            }
+            let Ok(m) = self.get_meeting(id) else { continue };
+            matches.truncate(MAX_MATCHES_PER_MEETING);
+            matches.sort_by_key(|m| (m.kind as u8, m.start_ms.unwrap_or(0)));
+            out.push(SearchResult { meeting_id: id, title: m.title, created_at: m.created_at, matches });
+        }
+        out.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        out.truncate(MAX_MEETINGS);
+        Ok(out)
     }
 
     /// Places in *other* meetings that talk about the same things: every keyword must appear (as a
@@ -195,6 +278,34 @@ mod tests {
             }
         }
         out
+    }
+
+    /// Hindi and Telugu write vowels as combining signs; Chinese has no spaces between words. Search must find a word
+    /// inside each, and French regardless of accents and case.
+    #[test]
+    fn search_finds_words_in_hindi_telugu_chinese_and_french() {
+        let db = Db::open_in_memory().unwrap();
+        let m = db.create_meeting(Some("Call")).unwrap();
+        db.replace_transcript(
+            m.id,
+            "x",
+            &[
+                seg(0, "कल की बैठक में हमने बजट पर चर्चा की। प्रिया शुक्रवार तक रिपोर्ट भेजेगी।"),
+                seg(2000, "నిన్నటి సమావేశంలో మనం బడ్జెట్ గురించి చర్చించాము. ప్రియ శుక్రవారం లోపు నివేదిక పంపుతుంది."),
+                seg(4000, "昨天的会议上我们讨论了预算。小王星期五之前会发送报告。"),
+                seg(6000, "Dans la réunion d'hier, nous avons discuté du budget. Priya enverra le rapport avant vendredi."),
+            ],
+        )
+        .unwrap();
+        for q in ["बैठक", "बजट", "शुक्रवार", "సమావేశంలో", "బడ్జెట్", "నివేదిక", "预算", "会议", "报告", "星期五", "会议 预算", "reunion", "réunion", "RAPPORT"] {
+            assert_eq!(db.search(q).unwrap().len(), 1, "{q:?} should be found");
+        }
+        assert!(db.search("天气").unwrap().is_empty(), "a Chinese word that is not there");
+        // The match is marked, with some text around it.
+        let hit = &db.search("预算").unwrap()[0].matches[0];
+        assert_eq!(marked(&hit.snippet), ["预算"]);
+        assert!(hit.snippet.contains("讨论了"), "{:?}", hit.snippet);
+        assert_eq!(hit.start_ms, Some(4000));
     }
 
     #[test]

@@ -98,6 +98,8 @@ export interface ModelInfo {
   selected_for: Array<"asr" | "assist" | "summary">;
   /** The files, for downloading by hand: where each goes in the models folder, where it comes from, size, checksum. */
   files: ModelFile[];
+  /** Speech models: "english" (English only), "multilingual" (follows the speech language) or "auto" (detects it); "" otherwise. */
+  speech: "english" | "multilingual" | "auto" | "";
 }
 
 export interface ModelFile {
@@ -570,6 +572,9 @@ export const api = {
   modelSelection: () => invoke<ModelSelection>("model_selection"),
   /** `id` "" with slot "summary" means "same as hints". */
   selectModel: (slot: ModelSlot, id: string) => invoke<ModelSelection>("select_model", { slot, id }),
+  /** The language speech is expected in: "auto", "en", "hi", "te", "zh" or "fr". */
+  speechLanguage: () => invoke<string>("speech_language"),
+  setSpeechLanguage: (code: string) => invoke<string>("set_speech_language", { code }),
   downloadModel: (id: string) => invoke<void>("download_model", { id }),
   cancelDownload: () => invoke<void>("cancel_download"),
   deleteModel: (id: string) => invoke<void>("delete_model", { id }),

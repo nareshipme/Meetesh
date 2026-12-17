@@ -7,7 +7,7 @@
 
 use crate::assist::prompt::{has_others, strip_thinking, transcript_lines, SPEAKER_NOTE};
 use crate::assist::summary::{ask, SummaryRun};
-use crate::assist::{Assistant, ChatMessage, ChatRole};
+use crate::assist::{Assistant, ChatMessage, ChatRole, ENGLISH_NOTE};
 use crate::{Error, Result, TranscriptSegment};
 
 /// What the list can hold.
@@ -119,7 +119,7 @@ fn new_lines(segments: &[TranscriptSegment]) -> String {
 }
 
 pub fn points_messages(current: &Points, new_segments: &[TranscriptSegment]) -> Vec<ChatMessage> {
-    let system = if has_others(new_segments) { format!("{INSTRUCTIONS}\n{SPEAKER_NOTE}") } else { INSTRUCTIONS.to_string() };
+    let system = if has_others(new_segments) { format!("{INSTRUCTIONS}\n{SPEAKER_NOTE}\n{ENGLISH_NOTE}") } else { format!("{INSTRUCTIONS}\n{ENGLISH_NOTE}") };
     let user = format!("Current list:\n{}\n\nNew lines:\n{}\n\nWrite the updated list.", current.render(), new_lines(new_segments));
     vec![ChatMessage::new(ChatRole::System, system), ChatMessage::new(ChatRole::User, user)]
 }

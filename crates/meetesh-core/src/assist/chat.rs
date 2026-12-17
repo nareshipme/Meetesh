@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::assist::memory::STOPWORDS;
 use crate::assist::prompt::{strip_thinking, truncate_chars};
 use crate::assist::summary::SummaryRun;
-use crate::assist::{Assistant, ChatMessage, ChatRole};
+use crate::assist::{Assistant, ChatMessage, ChatRole, ENGLISH_NOTE};
 use crate::db::{HIT_END, HIT_START};
 use crate::{Db, Error, Result};
 
@@ -170,8 +170,8 @@ pub fn chat_messages_as(question: &str, history: &[(String, String)], sources: &
 /// The same, telling the model who is asking (`who`, one line from the profile; empty for nothing), so "what did I agree to?" can be read.
 pub fn chat_messages_for(question: &str, history: &[(String, String)], sources: &[ChatSource], format: ChatFormat, who: &str) -> Vec<ChatMessage> {
     let mut system = match format.instruction() {
-        "" => INSTRUCTIONS.to_string(),
-        extra => format!("{INSTRUCTIONS} {extra}"),
+        "" => format!("{INSTRUCTIONS} {ENGLISH_NOTE}"),
+        extra => format!("{INSTRUCTIONS} {ENGLISH_NOTE} {extra}"),
     };
     if !who.trim().is_empty() {
         system.push(' ');

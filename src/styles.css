@@ -598,3 +598,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .widget-body p { margin: 0 0 6px; }
 .widget-error { padding: 4px 8px; color: #b42318; font-size: 12px; }
 .live-label { display: flex; align-items: center; gap: 12px; }
+
+.lang-row { margin-top: 8px; }
+.lang-row select { margin-left: 6px; }

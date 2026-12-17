@@ -41,6 +41,58 @@
       "min_ram_mb": 2000
     },
     {
+      "id": "whisper-small-q5_1",
+      "role": "asr",
+      "name": "Whisper Small (many languages, compact)",
+      "description": "Understands about 100 languages, among them English, Hindi, Telugu, Chinese and French. The smallest multilingual choice: fine for French and Chinese, noticeably weaker for Hindi and weakest for Telugu. Not yet measured by us on real speech. Pick the language in Settings, or let it detect.",
+      "file_name": "ggml-small-q5_1.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+      "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+      "size_bytes": 190085487,
+      "license": "MIT (OpenAI Whisper weights, whisper.cpp ggml conversion)",
+      "language": "",
+      "min_ram_mb": 2000
+    },
+    {
+      "id": "whisper-medium-q5_0",
+      "role": "asr",
+      "name": "Whisper Medium (many languages)",
+      "description": "Same languages as Small with fewer wrong words, notably for Hindi and Telugu, and about three times slower. Not yet measured by us on real speech.",
+      "file_name": "ggml-medium-q5_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin",
+      "sha256": "19fea4b380c3a618ec4723c3eef2eb785ffba0d0538cf43f8f235e7b3b34220f",
+      "size_bytes": 539212467,
+      "license": "MIT (OpenAI Whisper weights, whisper.cpp ggml conversion)",
+      "language": "",
+      "min_ram_mb": 3500
+    },
+    {
+      "id": "whisper-large-v3-turbo-q5_0",
+      "role": "asr",
+      "name": "Whisper Large v3 Turbo (many languages)",
+      "description": "Large-model accuracy with a smaller, faster decoder. A good first thing to try for Hindi, Chinese and French. Needs a recent computer. Not yet measured by us on real speech; compare it with Medium for Telugu.",
+      "file_name": "ggml-large-v3-turbo-q5_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+      "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+      "size_bytes": 574041195,
+      "license": "MIT (OpenAI Whisper weights, whisper.cpp ggml conversion)",
+      "language": "",
+      "min_ram_mb": 4500
+    },
+    {
+      "id": "whisper-large-v3-q5_0",
+      "role": "asr",
+      "name": "Whisper Large v3 (many languages, most accurate)",
+      "description": "The most accurate Whisper we offer, and the one to try for Telugu if Medium is not good enough. Slow: about as slow as the meeting is long on an ordinary CPU, so it suits notes after a meeting better than live captions. Not yet measured by us on real speech.",
+      "file_name": "ggml-large-v3-q5_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-q5_0.bin",
+      "sha256": "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1",
+      "size_bytes": 1081140203,
+      "license": "MIT (OpenAI Whisper weights, whisper.cpp ggml conversion)",
+      "language": "",
+      "min_ram_mb": 6500
+    },
+    {
       "id": "parakeet-tdt-0.6b-v3-int8",
       "role": "asr",
       "engine": "parakeet",

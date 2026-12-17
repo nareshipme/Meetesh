@@ -60,6 +60,11 @@ impl Transcriber for WhisperTranscriber {
         params.set_n_threads(self.threads);
         params.set_language(self.language.as_deref());
         params.set_translate(false);
+        // Whisper writes Chinese in Traditional characters about as often as Simplified; a Simplified sentence as the
+        // prompt steers it to the Simplified a mainland speaker expects.
+        if self.language.as_deref() == Some("zh") {
+            params.set_initial_prompt("以下是普通话的句子。");
+        }
         params.set_no_context(true); // chunks are independent; avoids runaway repetition
         params.set_suppress_nst(true);
         params.set_print_special(false);

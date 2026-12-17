@@ -36,6 +36,8 @@ Done in the PR that added `notes_with_old_speaker_names` (see CHANGELOG). Not do
 
 ## Later
 
+- B20. Languages, next steps: measure on real recordings (Hindi, Telugu, Chinese, French, and Hindi-English / Telugu-English mixing); decide whether Telugu needs a different engine (AI4Bharat IndicConformer, Sarvam online speech-to-text); a with/without baseline for the English-notes instruction; Chat keyword search for Chinese questions; English-only parts (Hide ums, thread suggestions, name matching in other scripts); a per-meeting language override.
+
 - B3. Connect Teams, Outlook and Confluence inside Meetesh (decide with the maintainer; Graph needs admin consent in many companies).
 - B4. Phone companion, slices P4 to P9 (waiting for the decisions in `docs/design/phone-companion.md`).
 - B5. Qwen3-ASR as a speech engine (task #54).

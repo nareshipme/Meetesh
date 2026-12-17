@@ -2,7 +2,7 @@
 //! unit-tested and easy to iterate on.
 
 use crate::assist::memory::Related;
-use crate::assist::{ChatMessage, ChatRole};
+use crate::assist::{ChatMessage, ChatRole, ENGLISH_NOTE};
 use crate::{Source, TranscriptSegment};
 
 /// Returned by the model when it has nothing worth saying; the UI shows a neutral message.
@@ -163,6 +163,8 @@ pub fn build_hint_messages(ctx: &HintContext, budget: Budget) -> Vec<ChatMessage
     if !ctx.related.is_empty() || ctx.track.is_some() {
         system.push_str(" You may also be given short notes from earlier meetings: only use one if it clearly bears on what was just said, and name the meeting it came from. Never present it as something said in this meeting.");
     }
+    system.push(' ');
+    system.push_str(ENGLISH_NOTE);
     vec![ChatMessage::new(ChatRole::System, system), ChatMessage::new(ChatRole::User, user)]
 }
 

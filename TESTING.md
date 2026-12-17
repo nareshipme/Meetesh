@@ -477,6 +477,15 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 3. Expect a small window over other apps showing the last lines as they are transcribed; A-/A+ change size; Pinned toggles always-on-top; Close closes it.
 4. Try over a full-screen app and another Space (macOS), and on Wayland. Not yet tried by a person.
 
+## 7k. Other languages
+
+1. Settings > Models & notes > Speech to text: choose **Whisper Small (many languages, compact)** and download it. Expected: a **Language spoken in your meetings** menu appears under it (Detect automatically, English, Hindi, Telugu, Chinese, French). With an English-only model it shows "understands English only"; with Parakeet it says it detects the language itself and does not cover Hindi, Telugu or Chinese.
+2. Pick Hindi, record a minute of Hindi speech, stop. Expected: the transcript is in Devanagari; the notes, the title, and a hint (if you ask for one) are in English. Say how many words were wrong.
+3. Repeat for French, Chinese (expect Simplified characters) and Telugu. For Telugu also try Detect automatically and compare; say which was better and which model (Small / Medium / Large v3) you used.
+4. Search for a Hindi, Telugu, French or Chinese word you can see in a transcript. Expected: the meeting is found, the word highlighted.
+5. Change the language, then record again. Expected: the new recording uses the new language (the setting applies to the next recording).
+6. Not tried by a person yet: all of the above on a real Mac. The language menu and the speech model loading with a chosen language are shell code that only CI has compiled.
+
 ## 7h. Profile
 
 1. Settings > **Profile**: type your name (and other names), **Save**. Expected: "Saved".
