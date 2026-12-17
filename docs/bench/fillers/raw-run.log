@@ -1,0 +1,72 @@
+##### ggml-tiny.en.bin 
+[f1.wav] spoken 3, written 2: So, um, I think we should ship on Friday and, um, tell the customers on Monday.
+      script: So, um, I think we should, uh, ship on Friday, and, um, tell the customers on Monday.
+[f2.wav] spoken 2, written 0: The budget is a 40,000, and we need them one more engineer.
+      script: The budget is, uh, forty thousand, and we need, hmm, one more engineer.
+[f3.wav] spoken 4, written 2: Well, um, the launches are tricky because, um, legal has not signed off.
+      script: Well, um, the launch is, uh, tricky because, um, legal has not, uh, signed off.
+[f4.wav] spoken 1, written 1: Let me check the numbers, um, before we decide anything about pricing.
+      script: Let me check the numbers, um, before we decide anything about pricing.
+[c1.wav] spoken 0, written 0: We should ship on Friday and tell the customers on Monday.
+      script: We should ship on Friday and tell the customers on Monday.
+[c2.wav] spoken 0, written 0: The budget is $40,000 and we need one more engineer.
+      script: The budget is forty thousand dollars and we need one more engineer.
+[c3.wav] spoken 0, written 0: The launch is tricky, because legal has not signed off on the pricing page yet.
+      script: The launch is tricky because legal has not signed off on the pricing page yet.
+[c4.wav] spoken 0, written 0: Let me check the numbers before we decide anything about the pricing.
+      script: Let me check the numbers before we decide anything about the pricing.
+TOTAL: spoken 10, kept 5, dropped 5, invented 0
+##### ggml-base.en.bin 
+[f1.wav] spoken 3, written 3: So um, I think we should, uh, ship on Friday and um, tell the customers on Monday.
+      script: So, um, I think we should, uh, ship on Friday, and, um, tell the customers on Monday.
+[f2.wav] spoken 2, written 0: The budget is a 40,000 and we need him one more engineer.
+      script: The budget is, uh, forty thousand, and we need, hmm, one more engineer.
+[f3.wav] spoken 4, written 2: Well, um, the launches are tricky because um, legal has not er signed off.
+      script: Well, um, the launch is, uh, tricky because, um, legal has not, uh, signed off.
+[f4.wav] spoken 1, written 1: Let me check the numbers, um, before we decide anything about pricing.
+      script: Let me check the numbers, um, before we decide anything about pricing.
+[c1.wav] spoken 0, written 0: We should ship on Friday and tell the customers on Monday.
+      script: We should ship on Friday and tell the customers on Monday.
+[c2.wav] spoken 0, written 0: The budget is $40,000 and we need one more engineer.
+      script: The budget is forty thousand dollars and we need one more engineer.
+[c3.wav] spoken 0, written 0: The launch is tricky, because legal has not signed off on the pricing page yet.
+      script: The launch is tricky because legal has not signed off on the pricing page yet.
+[c4.wav] spoken 0, written 0: Let me check the numbers before we decide anything about the pricing.
+      script: Let me check the numbers before we decide anything about the pricing.
+TOTAL: spoken 10, kept 6, dropped 4, invented 0
+##### ggml-small-q5_1.bin en
+[f1.wav] spoken 3, written 3: So, um, I think we should, uh, ship on Friday and um, tell the customers on Monday.
+      script: So, um, I think we should, uh, ship on Friday, and, um, tell the customers on Monday.
+[f2.wav] spoken 2, written 0: The budget is a $40,000 and we need him one more engineer.
+      script: The budget is, uh, forty thousand, and we need, hmm, one more engineer.
+[f3.wav] spoken 4, written 2: Well um, the launches are tricky because um, legal has not a signed off.
+      script: Well, um, the launch is, uh, tricky because, um, legal has not, uh, signed off.
+[f4.wav] spoken 1, written 1: Let me check the numbers, um, before we decide anything about pricing.
+      script: Let me check the numbers, um, before we decide anything about pricing.
+[c1.wav] spoken 0, written 0: We should ship on Friday until the customers on Monday.
+      script: We should ship on Friday and tell the customers on Monday.
+[c2.wav] spoken 0, written 0: The budget is $40,000, and we need one more engineer.
+      script: The budget is forty thousand dollars and we need one more engineer.
+[c3.wav] spoken 0, written 0: The launch is tricky, because legal has not signed off on the pricing page yet.
+      script: The launch is tricky because legal has not signed off on the pricing page yet.
+[c4.wav] spoken 0, written 0: Let me check the numbers before we decide anything about the pricing.
+      script: Let me check the numbers before we decide anything about the pricing.
+TOTAL: spoken 10, kept 6, dropped 4, invented 0
+##### ggml-medium-q5_0.bin en
+[f1.wav] spoken 3, written 3: So um, I think we should, uh, ship on Friday and um, tell the customers on Monday.
+      script: So, um, I think we should, uh, ship on Friday, and, um, tell the customers on Monday.
+[f2.wav] spoken 2, written 0: The budget is a forty thousand and we need him one more engineer.
+      script: The budget is, uh, forty thousand, and we need, hmm, one more engineer.
+[f3.wav] spoken 4, written 2: Well um, the launches are tricky because um, legal has not signed off.
+      script: Well, um, the launch is, uh, tricky because, um, legal has not, uh, signed off.
+[f4.wav] spoken 1, written 1: Let me check the numbers, um, before we decide anything about pricing.
+      script: Let me check the numbers, um, before we decide anything about pricing.
+[c1.wav] spoken 0, written 0: We should ship on Friday and tell the customers on Monday.
+      script: We should ship on Friday and tell the customers on Monday.
+[c2.wav] spoken 0, written 0: The budget is $40,000 and we need one more engineer.
+      script: The budget is forty thousand dollars and we need one more engineer.
+[c3.wav] spoken 0, written 0: The launch is tricky, because Legal has not signed off on the pricing page yet.
+      script: The launch is tricky because legal has not signed off on the pricing page yet.
+[c4.wav] spoken 0, written 0: Let me check the numbers before we decide anything about the pricing.
+      script: Let me check the numbers before we decide anything about the pricing.
+TOTAL: spoken 10, kept 6, dropped 4, invented 0
