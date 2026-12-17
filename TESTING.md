@@ -447,6 +447,8 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. Open the Notes tab of that meeting. Expected: "Speaker 2" in the notes now shows the name (no model run).
 3. Open a meeting recorded with "others" audio where speakers were not told apart. Expected: click **Others** (strip or a line), name it; the lines say the name; **You** is not editable.
 4. Sidebar > **Speakers**. Expected: every typed name with its meetings; **Rename in all** changes it in each meeting; clicking a meeting opens it.
+5. For a meeting whose notes were filed into a thread (Threads page shows its action items), name its "Speaker 2" for the first time, then open the thread. Expected: that meeting's action items and excerpts say the name; a thread's summary / status line still may say "Speaker 2" until it is updated.
+
 ## 7e. Grouping any way, and suggested categories
 
 1. Sidebar > meeting list: **Group** by track, label, speaker, starred, category, date. Expected: sections named after them, "No ..." last; a meeting with two labels appears under both; the choice survives a restart.
