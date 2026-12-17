@@ -131,3 +131,19 @@ available on CPU today). Next measurement worth doing, by a person: listen to `o
 running the script) and say whether it is good enough; and measure sentence-by-sentence streaming latency if so.
 No product code was written.
 
+
+## Night 5: a repeat of the Kokoro timing, and a consent design (docs only)
+
+Repeat: on the same container, two sentences of 3.2 s and 4.0 s took 0.84 s and 1.03 s (real-time factor 0.26 to 0.27), which agrees with the Night 4 table. Nothing new to learn there.
+
+The remaining planned step was a design for consent before any code. This is a proposal for the maintainer to change, not something built:
+
+1. **Two separate things, two separate switches.** (a) *Speak a suggested answer aloud in a built-in voice* (Kokoro-class, CPU, no cloning), and (b) *speak in my own voice* (cloning; needs a GPU model, not available on CPU today). (a) can exist without (b). Both off by default, under Settings > Features.
+2. **Nothing is spoken without a click each time.** The hint or a typed reply is shown as text; a visible **Speak** button plays it. No "auto speak", no timer. Closing the panel cancels any pending speech.
+3. **The meeting is told.** A short, fixed spoken line before the first reply in a meeting ("This is a synthetic voice reading a reply for <name>") unless the user turns that line off for themselves; the line is on by default.
+4. **Own voice needs enrolment that cannot be done by accident.** The user records a reference clip and reads a fixed on-screen sentence aloud (their own name and the date), so a clip taken from someone else's recording is not accepted. The clip and the derived voice stay on this computer, can be deleted in one click, and are never sent to an online service.
+5. **A local log.** Every spoken reply is listed with time, meeting and text (Assist tab), so the user can see what was said in their voice.
+6. **Where the audio goes.** Playing into a call needs a virtual microphone driver on each system. That is a separate, larger piece of work (and an install step with an operating system permission); it was not tried. Until it exists, speech can only play on the user's own speakers.
+7. **Not in scope:** any cloning of another person, any way to speak without the person at the computer.
+
+Still open (needs a person): whether the built-in voice is good enough to listen to, and a decision on items 1 to 3. No product code was written.
