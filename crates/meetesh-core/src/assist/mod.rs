@@ -5,6 +5,12 @@
 //! - `Assistant` is the backend-agnostic interface. The llama.cpp backend (`llm` feature) is one
 //!   implementation; a fake one drives the tests. Models are chosen by id from the manifest.
 
+/// Said to every model that writes text for the person: meetings may be in Hindi, Telugu, Chinese, French or mixed, but
+/// notes, titles, hints and answers are always written in English.
+pub const ENGLISH_NOTE: &str = "The transcript may be in another language (for example Hindi, Telugu, Chinese or French) or mix \
+languages. Always write your reply in English, translating what was said; keep the names of people, products and places as \
+they were said. Keep the reply format and headings exactly as described above.";
+
 pub mod chat;
 pub mod gate;
 pub mod memory;
@@ -245,5 +251,39 @@ mod tests {
         let mut s = Utf8Stream::default();
         assert_eq!(s.push(&[b'a', 0xFF, b'b']), "a");
         assert_eq!(s.push(b"c"), "c");
+    }
+}
+
+#[cfg(test)]
+mod language_tests {
+    use super::*;
+    use crate::assist::chat::{chat_messages_for, ChatFormat};
+    use crate::assist::points::{points_messages, Points};
+    use crate::assist::prompt::{build_hint_messages, Budget, HintContext};
+    use crate::assist::summary::{final_messages, merge_messages, notes_messages};
+    use crate::assist::title::title_messages;
+    use crate::assist::track_title::{title_messages as track_title_messages, TrackInput};
+    use crate::TranscriptSegment;
+
+    /// Every model that writes text for the person is told to write English, whatever language the meeting was in.
+    #[test]
+    fn every_prompt_asks_for_english() {
+        let said = vec![TranscriptSegment::new(0, 1_000, "कल की बैठक में बजट पर चर्चा हुई")];
+        let system_of = |m: Vec<ChatMessage>| m.into_iter().find(|m| m.role == ChatRole::System).map(|m| m.content).unwrap_or_default();
+        let prompts = [
+            ("notes", system_of(final_messages("text", false, "", false))),
+            ("notes (speakers)", system_of(final_messages("text", false, "", true))),
+            ("part notes", system_of(notes_messages("text", 0, 2, false))),
+            ("merged notes", system_of(merge_messages("- a"))),
+            ("title", system_of(title_messages("notes"))),
+            ("thread title", system_of(track_title_messages(&TrackInput { current_name: "x", description: "", summary: "", excerpts: &[], actions: &[] }))),
+            ("hint", system_of(build_hint_messages(&HintContext { recent: said.clone(), ..Default::default() }, Budget::default()))),
+            ("points", system_of(points_messages(&Points::default(), &said))),
+            ("chat", system_of(chat_messages_for("what was decided?", &[], &[], ChatFormat::Answer, ""))),
+            ("chat table", system_of(chat_messages_for("what was decided?", &[], &[], ChatFormat::Table, "The person asking is Dan."))),
+        ];
+        for (what, system) in prompts {
+            assert!(system.contains(ENGLISH_NOTE), "{what}: the prompt does not ask for English:\n{system}");
+        }
     }
 }

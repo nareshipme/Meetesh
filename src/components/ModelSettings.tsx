@@ -1,4 +1,6 @@
-import type { ModelInfo, ModelSlot } from "../api";
+import { useEffect, useState } from "react";
+import { api, ModelInfo, ModelSlot } from "../api";
+import { languageLabel, SPEECH_LANGUAGES } from "../lib/speechLanguages";
 import type { ModelsState } from "../hooks/useModels";
 import ModelRow from "./ModelRow";
 
@@ -17,6 +19,55 @@ const SLOTS: SlotInfo[] = [
 ];
 
 const label = (m: ModelInfo) => `${m.name} · ${size(m.size_bytes)}${m.installed ? " · installed" : ""}`;
+
+/** Which language speech is expected in, for the multilingual models; what the other kinds do instead. */
+function SpeechLanguage({ speech }: { speech: ModelInfo["speech"] }) {
+  const [code, setCode] = useState("auto");
+  useEffect(() => {
+    api.speechLanguage().then(setCode).catch(() => {});
+  }, []);
+  if (speech === "english") {
+    return (
+      <p className="muted small">
+        This model understands English only. For Hindi, Telugu, Chinese or French choose one marked "many languages". Notes are always written in English.
+      </p>
+    );
+  }
+  if (speech === "auto") {
+    return (
+      <p className="muted small">
+        This model detects the language itself. It covers European languages such as French, not Hindi, Telugu or Chinese: for those choose a Whisper model marked "many languages". Notes are always written in English.
+      </p>
+    );
+  }
+  if (speech !== "multilingual") return null;
+  return (
+    <div className="lang-row">
+      <label>
+        Language spoken in your meetings{" "}
+        <select
+          aria-label="Language spoken in your meetings"
+          value={code}
+          onChange={(e) => {
+            const next = e.target.value;
+            setCode(next);
+            api.setSpeechLanguage(next).then(setCode).catch(() => {});
+          }}
+        >
+          {SPEECH_LANGUAGES.map((l) => (
+            <option key={l.code} value={l.code}>
+              {languageLabel(l)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="muted small">
+        Pick the language when a meeting is in one language: it is more reliable than detecting it, which can guess wrong on a short remark. Detecting works for a meeting that
+        switches language. The transcript stays in the language spoken; notes, titles, hints and Chat answers are always written in English. Applies to the next recording.
+      </p>
+    </div>
+  );
+}
 
 /** Pick the model for each job, and see its download or load state. */
 export default function ModelSettings({ ms }: { ms: ModelsState }) {
@@ -55,6 +106,7 @@ export default function ModelSettings({ ms }: { ms: ModelsState }) {
             <p className="muted small">{help}</p>
             <ModelRow m={shown} ms={ms} />
             {shown.description && <p className="muted small">{shown.description}</p>}
+            {slot === "asr" && <SpeechLanguage speech={shown.speech} />}
           </section>
         );
       })}

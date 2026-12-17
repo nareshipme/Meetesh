@@ -2,7 +2,7 @@
 
 use crate::assist::prompt::{strip_thinking, truncate_chars};
 use crate::assist::summary::{ask, SummaryRun};
-use crate::assist::{Assistant, ChatMessage, ChatRole};
+use crate::assist::{Assistant, ChatMessage, ChatRole, ENGLISH_NOTE};
 use crate::Result;
 
 const MAX_TITLE_CHARS: usize = 60;
@@ -15,7 +15,7 @@ no quotes, no full stop, no \"Meeting\" prefix, no markdown.";
 
 pub fn title_messages(notes_markdown: &str) -> Vec<ChatMessage> {
     vec![
-        ChatMessage::new(ChatRole::System, INSTRUCTIONS),
+        ChatMessage::new(ChatRole::System, format!("{INSTRUCTIONS} {ENGLISH_NOTE}")),
         ChatMessage::new(
             ChatRole::User,
             format!("Meeting notes:\n{}\n\nTitle:", truncate_chars(notes_markdown.trim(), NOTES_CHARS)),

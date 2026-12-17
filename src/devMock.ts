@@ -48,6 +48,9 @@ const CATALOG = [
   { id: "whisper-tiny.en", role: "asr", name: "Whisper Tiny (English)", description: "Fastest, lowest accuracy.", size: 77_704_715, license: "MIT" },
   { id: "whisper-base.en", role: "asr", name: "Whisper Base (English)", description: "Good balance of speed and accuracy for most laptops.", size: 147_964_211, license: "MIT" },
   { id: "whisper-small.en-q5_1", role: "asr", name: "Whisper Small (English, compact)", description: "More accurate than Base, about twice as slow.", size: 190_098_681, license: "MIT" },
+  { id: "whisper-small-q5_1", role: "asr", name: "Whisper Small (many languages, compact)", description: "Understands about 100 languages, among them English, Hindi, Telugu, Chinese and French. The smallest multilingual choice: fine for French and Chinese, noticeably weaker for Hindi and weakest for Telugu.", size: 190_085_487, license: "MIT" },
+  { id: "whisper-medium-q5_0", role: "asr", name: "Whisper Medium (many languages)", description: "Same languages as Small with fewer wrong words, notably for Hindi and Telugu, and about three times slower.", size: 539_212_467, license: "MIT" },
+  { id: "whisper-large-v3-turbo-q5_0", role: "asr", name: "Whisper Large v3 Turbo (many languages)", description: "Large-model accuracy with a smaller, faster decoder. A good first thing to try for Hindi, Chinese and French.", size: 574_041_195, license: "MIT" },
   { id: "parakeet-tdt-0.6b-v3-int8", role: "asr", name: "Parakeet TDT 0.6B v3 (25 European languages)", description: "NVIDIA's speech model: fast, writes punctuation, detects the language. On our synthetic test speech it makes fewer errors than Whisper Base on normal audio, but did worse on very faint, distant microphones. 670 MB. Does not cover Hindi or other Indian languages.", size: 670_479_942, license: "CC-BY-4.0" },
   { id: "gemma-3-1b-it", role: "assist", name: "Gemma 3 1B (fast)", description: "About 1.5 times faster and under 1 GB of memory, but hints are more generic.", size: 806_058_272, license: "Gemma terms" },
   { id: "gemma-4-e2b-it", role: "assist", name: "Gemma 4 E2B", description: "The default: good hints, needs about 4 GB of memory.", size: 3_106_738_272, license: "Apache-2.0" },
@@ -64,6 +67,7 @@ export function installMock(variant: string) {
   let hintBusy = false;
   const extraInstalled = new Set<string>(variant === "speakersready" ? ["sortformer-v3"] : variant === "peopleready" ? ["sortformer-v3", "wespeaker-resnet34"] : []);
   const sel = { asr: "whisper-base.en", assist: "gemma-4-e2b-it", summary: "" };
+  let speechLanguage = "auto";
   const isInstalled = (id: string) => (id === "whisper-base.en" ? modelInstalled : id === "gemma-4-e2b-it" ? assistInstalled : extraInstalled.has(id));
   const selectedId = (slot: "asr" | "assist" | "summary") => (slot === "summary" ? sel.summary || sel.assist : sel[slot]);
   const currentSelection = () => ({ asr: sel.asr, assist: sel.assist, summary: sel.summary || sel.assist, summary_follows_hints: sel.summary === "" });
@@ -904,17 +908,23 @@ export function installMock(variant: string) {
             installed: isInstalled(c.id),
             partial_bytes: partial[c.id] ?? 0,
             is_default: c.id === "whisper-base.en" || c.id === ASSIST_ID,
+            speech: c.role !== "asr" ? "" : c.id.startsWith("parakeet") ? "auto" : c.id.endsWith(".en") || c.id.includes(".en-") ? "english" : "multilingual",
             selected_for: (["asr", "assist", "summary"] as const).filter((slot) => selectedId(slot) === c.id),
             files:
               c.id === "parakeet-tdt-0.6b-v3-int8"
                 ? [
-                    { name: "parakeet-tdt-0.6b-v3-int8/encoder-model.int8.onnx", url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c0/encoder-model.int8.onnx", size_bytes: 652_183_999, sha256: "6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09" },
-                    { name: "parakeet-tdt-0.6b-v3-int8/vocab.txt", url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c0/vocab.txt", size_bytes: 93_939, sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
+                    { name: "parakeet-tdt-0.6b-v3-int8/encoder-model.int8.onnx", url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/96a516af/encoder-model.int8.onnx", size_bytes: 652_183_999, sha256: "6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09" },
+                    { name: "parakeet-tdt-0.6b-v3-int8/vocab.txt", url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/96a516af/vocab.txt", size_bytes: 93_939, sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
                   ]
                 : [{ name: `${c.id}.bin`, url: `https://huggingface.co/example/${c.id}/resolve/main/${c.id}.bin`, size_bytes: c.size, sha256: "ab".repeat(32) }],
           }));
         case "model_selection":
           return currentSelection();
+        case "speech_language":
+          return speechLanguage;
+        case "set_speech_language":
+          speechLanguage = ["auto", "en", "hi", "te", "zh", "fr"].includes(a.code) ? a.code : "auto";
+          return speechLanguage;
         case "select_model": {
           if (a.slot === "summary" && a.id === "") sel.summary = "";
           else sel[a.slot as "asr" | "assist" | "summary"] = a.id;

@@ -3,7 +3,7 @@
 
 use crate::assist::prompt::{strip_thinking, truncate_chars};
 use crate::assist::summary::{ask, SummaryRun};
-use crate::assist::{Assistant, ChatMessage, ChatRole};
+use crate::assist::{Assistant, ChatMessage, ChatRole, ENGLISH_NOTE};
 use crate::Result;
 
 const MAX_TITLE_CHARS: usize = 60;
@@ -47,7 +47,7 @@ pub fn title_messages(t: &TrackInput) -> Vec<ChatMessage> {
             body.push_str(&format!("- {}\n", truncate_chars(e.trim(), 400)));
         }
     }
-    vec![ChatMessage::new(ChatRole::System, INSTRUCTIONS), ChatMessage::new(ChatRole::User, format!("{}\n\nTitle:", truncate_chars(&body, INPUT_CHARS)))]
+    vec![ChatMessage::new(ChatRole::System, format!("{INSTRUCTIONS} {ENGLISH_NOTE}")), ChatMessage::new(ChatRole::User, format!("{}\n\nTitle:", truncate_chars(&body, INPUT_CHARS)))]
 }
 
 /// The reply made into a title, or `None` if it is unusable (empty, a sentence, too long).

@@ -96,6 +96,8 @@ pub fn run() {
             recording::export_audio,
             models::list_models,
             models::model_selection,
+            models::speech_language,
+            models::set_speech_language,
             models::select_model,
             models::download_model,
             models::cancel_download,

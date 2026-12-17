@@ -29,6 +29,7 @@ All on your own machine, with no account and no cloud.</p>
 ## Why Meetesh
 
 - **Private by design.** Audio and transcripts stay on your computer. After the one-time model download it works fully offline. No account, no upload.
+- **Speaks your languages.** Transcribes English, Hindi, Telugu, Chinese and French with multilingual Whisper models, and writes the notes in English ([details and limits](docs/LANGUAGES.md)).
 - **Runs on your own models.** Speech recognition (whisper.cpp, or NVIDIA Parakeet) and the assistant (llama.cpp with Gemma) run on-device. An online model for the notes is an opt-in extra, off until you tick a consent box.
 - **Light and native.** Tauri and Rust, not Electron. macOS, Windows and Linux.
 - **Open source (MIT).** Read it, fork it, improve it.

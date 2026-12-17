@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use crate::assist::prompt::{has_others, strip_thinking, transcript_lines, truncate_chars, SPEAKER_NOTE};
 use crate::assist::gate::{ModelGate, PauseReason};
-use crate::assist::{Assistant, ChatMessage, ChatRole, GenOptions};
+use crate::assist::{Assistant, ChatMessage, ChatRole, GenOptions, ENGLISH_NOTE};
 use crate::{Error, Result, TranscriptSegment};
 
 /// Transcript text per step. About 2,000 tokens, leaving room for the instructions and the reply
@@ -192,11 +192,11 @@ pub fn split_lines(lines: &[String], max_chars: usize) -> Vec<String> {
 }
 
 fn system(instructions: &str, labelled: bool) -> ChatMessage {
-    let text = if labelled { format!("{instructions}\n{SPEAKER_NOTE}") } else { instructions.to_string() };
+    let text = if labelled { format!("{instructions}\n{SPEAKER_NOTE}\n{ENGLISH_NOTE}") } else { format!("{instructions}\n{ENGLISH_NOTE}") };
     ChatMessage::new(ChatRole::System, text)
 }
 
-fn final_messages(body: &str, from_notes: bool, agenda: &str, labelled: bool) -> Vec<ChatMessage> {
+pub(crate) fn final_messages(body: &str, from_notes: bool, agenda: &str, labelled: bool) -> Vec<ChatMessage> {
     let mut user = String::new();
     let agenda = agenda.trim();
     if !agenda.is_empty() {
@@ -210,12 +210,12 @@ fn final_messages(body: &str, from_notes: bool, agenda: &str, labelled: bool) ->
     vec![system(FINAL_INSTRUCTIONS, labelled), ChatMessage::new(ChatRole::User, user)]
 }
 
-fn notes_messages(part: &str, index: usize, total: usize, labelled: bool) -> Vec<ChatMessage> {
+pub(crate) fn notes_messages(part: &str, index: usize, total: usize, labelled: bool) -> Vec<ChatMessage> {
     let user = format!("Part {} of {} of the meeting transcript:\n{}\n\nList the notes.", index + 1, total, part);
     vec![system(NOTES_INSTRUCTIONS, labelled), ChatMessage::new(ChatRole::User, user)]
 }
 
-fn merge_messages(notes: &str) -> Vec<ChatMessage> {
+pub(crate) fn merge_messages(notes: &str) -> Vec<ChatMessage> {
     vec![system(MERGE_INSTRUCTIONS, false), ChatMessage::new(ChatRole::User, format!("Notes:\n{notes}\n\nMerge them."))]
 }
 

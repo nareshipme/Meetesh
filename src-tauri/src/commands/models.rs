@@ -28,6 +28,9 @@ pub struct ModelInfo {
     selected_for: Vec<Role>,
     /// The files, for downloading by hand: name inside the models folder, address, size, checksum.
     files: Vec<meetesh_core::models::store::ManualFile>,
+    /// For speech models: "english" (English only), "multilingual" (Whisper, follows the speech language) or "auto"
+    /// (detects the language itself); empty for other models.
+    speech: &'static str,
 }
 
 /// The model chosen for each job.
@@ -74,8 +77,30 @@ pub fn list_models(state: State<AppState>) -> Vec<ModelInfo> {
             is_default: state.manifest.default_for(PROFILE, m.role).is_some_and(|d| d.id == m.id),
             selected_for: used.iter().filter(|(_, id)| id == &m.id).map(|(slot, _)| *slot).collect(),
             files: state.models.manual_files(m),
+            speech: match (m.role, m.engine) {
+                (Role::Asr, meetesh_core::models::Engine::Whisper) if m.language.is_empty() => "multilingual",
+                (Role::Asr, meetesh_core::models::Engine::Whisper) => "english",
+                (Role::Asr, _) => "auto",
+                _ => "",
+            },
         })
         .collect()
+}
+
+/// The language speech is expected in ("auto", "en", "hi", "te", "zh", "fr"). Only the multilingual Whisper models use it.
+#[tauri::command]
+pub fn speech_language(state: State<AppState>) -> String {
+    let stored = state.db.lock().unwrap().get_setting(meetesh_core::asr::languages::SETTING).ok().flatten().unwrap_or_default();
+    meetesh_core::asr::languages::normalize(&stored).to_string()
+}
+
+/// Choose the speech language. The loaded speech model is dropped so the next recording starts with the new choice.
+#[tauri::command]
+pub fn set_speech_language(state: State<AppState>, code: String) -> Result<String> {
+    let code = meetesh_core::asr::languages::normalize(&code);
+    state.db.lock().unwrap().set_setting(meetesh_core::asr::languages::SETTING, code)?;
+    *state.transcriber.lock().unwrap() = None;
+    Ok(code.to_string())
 }
 
 #[tauri::command]
