@@ -1,6 +1,7 @@
-import { Meeting, Track } from "../api";
+import { api, Meeting, Track } from "../api";
 import type { Notify } from "../hooks/useToasts";
 import { useHome } from "../hooks/useHome";
+import { useThreadSuggestions } from "../hooks/useThreadSuggestions";
 import { fmtDuration, fmtWhen } from "../lib/format";
 import { isMine, isWaitingOn, useMyNames } from "../lib/mine";
 
@@ -17,7 +18,8 @@ interface Props {
 /** The page shown when nothing is open: where you left off, what is still to do, and what happened lately. */
 export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, onNewRecording, onNewNotes, notify }: Props) {
   useMyNames(); // re-render when the profile's names change
-  const { groups, tracks, chips, setDone, removeAction } = useHome(meetings, tracksOn);
+  const { groups, tracks, chips, setDone, removeAction, reload } = useHome(meetings, tracksOn);
+  const sugg = useThreadSuggestions(tracksOn, tracks);
   const finished = meetings.filter((m) => m.status !== "recording");
   const last = finished[0];
   const total = groups.reduce((n, g) => n + g.actions.length, 0);
@@ -82,6 +84,36 @@ export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, o
         </section>
       )}
 
+      {tracksOn && sugg.items.length > 0 && (
+        <section className="home-suggested" aria-label="Suggested Now">
+          <span className="home-kicker">SUGGESTED NOW</span>
+          <span className="muted small">From your profile. Only a suggestion: nothing is set until you choose.</span>
+          {sugg.items.map((s) => (
+            <div key={s.track_id} className="home-suggested-row">
+              <button className="link" onClick={() => onOpenTrack(s.track_id)}>
+                {s.name}
+              </button>
+              <span className="muted small">{s.reason}</span>
+              <button
+                className="btn btn-sm"
+                onClick={async () => {
+                  try {
+                    await api.trackSetPriority(s.track_id, "now");
+                    await reload();
+                  } catch {
+                    notify("error", "Could not set the priority");
+                  }
+                }}
+              >
+                Set to Now
+              </button>
+              <button className="btn btn-sm" onClick={() => sugg.hide(s.track_id).catch(() => notify("error", "Could not hide it"))}>
+                Not this one
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
       {tracksOn && <HomeTracks tracks={tracks} onOpenTrack={onOpenTrack} />}
 
       <div className="home-cols">

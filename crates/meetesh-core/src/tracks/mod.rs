@@ -14,6 +14,7 @@
 
 pub mod commitments;
 pub mod gather;
+pub mod relevance;
 pub mod text;
 
 use crate::db::{seg_state, Db, TrackSegment};

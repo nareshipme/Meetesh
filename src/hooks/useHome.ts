@@ -71,5 +71,5 @@ export function useHome(meetings: Meeting[], enabled: boolean) {
     },
     [load],
   );
-  return { groups, tracks, chips, setDone, removeAction };
+  return { groups, tracks, chips, setDone, removeAction, reload: load };
 }

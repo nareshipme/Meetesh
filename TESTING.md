@@ -487,6 +487,14 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 6. **Cancel** on any box: nothing changes. An ordinary question ("What did we decide about pricing?") still gets a model answer.
 7. Not tried by a person yet on the real app: the two shell commands (`chat_propose`, `chat_apply`) are compiled only by CI.
 
+## 7n. Suggested Now (relevance to your profile)
+
+1. Settings > Profile: set your role and what you work on (for example "product lead; fintech pricing"), Save. Have a thread with no priority whose name or description uses one of those words.
+2. Home shows **Suggested Now** with that thread and the reason ("mentions fintech, pricing"). The Threads list shows "Suggested Now: ..." under it. Nothing is placed yet.
+3. **Set to Now**: the thread moves into the Now lane. **Not this one** on another: it does not come back.
+4. A thread you already placed (Now / Next / Later) is never offered. With an empty profile and no actions owned by you, nothing is offered.
+5. Not tried by a person on the real app: the two shell commands are compiled only by CI.
+
 ## 7k. Other languages
 
 1. Settings > Models & notes > Speech to text: choose **Whisper Small (many languages, compact)** and download it. Expected: a **Language spoken in your meetings** menu appears under it (Detect automatically, English, Hindi, Telugu, Chinese, French). With an English-only model it shows "understands English only"; with Parakeet it says it detects the language itself and does not cover Hindi, Telugu or Chinese.

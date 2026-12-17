@@ -388,7 +388,8 @@ export function installMock(variant: string) {
   const day = 86400;
   const mkSeg = (id: number, track: number | null, mid: number, title: string, ago: number, excerpt: string): any => ({ id, track_id: track, meeting_id: mid, meeting_title: title, meeting_at: Math.floor(Date.now() / 1000) - ago * day, start_ms: 0, end_ms: 600000, excerpt, words: 180, state: track ? "assigned" : "unfiled", rejected_from: null });
   const chatLog: any[] = [];
-  let chatSeq = 0;
+  const hiddenSuggestions = new Set<number>();
+let chatSeq = 0;
   let chatCancelled = false;
   let profile = { name: "", nicknames: [] as string[], role: "", about: "" };
   let tTracks: any[] = [
@@ -530,6 +531,13 @@ export function installMock(variant: string) {
         case "widget_open": window.open(`${location.pathname}?mock&widget=1`, "meetesh-widget", "width=380,height=260"); return null;
         case "widget_close": window.close(); return null;
         case "widget_set_on_top": return null;
+        case "thread_suggestions":
+          return tTracks
+            .filter((t) => t.priority === "none" && !hiddenSuggestions.has(t.id) && /pricing|launch/i.test(t.name + t.description))
+            .map((t) => ({ track_id: t.id, name: t.name, score: 4, reason: "mentions pricing, launch" }));
+        case "hide_thread_suggestion":
+          hiddenSuggestions.add(a.id);
+          return null;
         case "profile_get": return { ...profile };
         case "profile_set": {
           const n = (x: string) => String(x).split(/\s+/).filter(Boolean).join(" ");

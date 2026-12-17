@@ -5,6 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Suggested Now: threads that look relevant to you.** Home shows up to three threads you have not placed (no Now / Next / Later) that match what you wrote in Settings > Profile (role and "about" words found in the thread's name, description, summary or actions) or that have open actions owned by you, with the reason ("mentions pricing, launch; 2 open actions for you"). The Threads list shows the same reason under such a thread. **Set to Now** places it; **Not this one** stops offering it. It only suggests: your own Now / Next / Later always wins, nothing is set or reordered for you, and with an empty profile and no actions of yours nothing is suggested. Plain word matching, no model.
+
 - **Chat can change things, but asks first (and you can undo).** Type "star this meeting", "set the category of Acme sync to Customer", or "add action 'Send the invoice' to thread Acme" in Chat. Chat reads the request by fixed forms, not with the model, so it is never a guess: it shows exactly what will change (and what it is now) with **Do it** / **Cancel**, and after **Do it** an **Undo**. A title or thread that matches more than one thing is not guessed: Chat lists the matches. Ordinary questions go to the model as before. An added action is filed under the thread's latest meeting.
 
 - **Fixed: the Parakeet speech model could not be downloaded.** The model's author rewrote the repository history, so the exact revision we pinned (`8f23f0c0`) now returns 404. We re-pinned to revision `96a516af`, which serves byte-identical files (same size and SHA-256 as before). CI used the same address, so it failed too.
