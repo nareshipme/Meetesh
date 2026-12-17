@@ -12,6 +12,7 @@ languages. Always write your reply in English, translating what was said; keep t
 they were said. Keep the reply format and headings exactly as described above.";
 
 pub mod chat;
+pub mod chat_actions;
 pub mod gate;
 pub mod memory;
 pub mod points;

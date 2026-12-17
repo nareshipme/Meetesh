@@ -35,6 +35,9 @@ with a test that the database is never written, and the docs say what it can and
 Done in the PR that added `notes_with_old_speaker_names` (see CHANGELOG). Not done: noticing that a name was changed from one name to another, and using names inside action items only.
 
 - N3 Optional category suggestion after each meeting: a Features switch (off by default) keeps a suggestion on the meeting to accept or dismiss; never applied by itself. Not done: suggestions from the model, non-English titles.
+## Done (night shift, 2026-12-17)
+
+- N1 Chat actions that change things: star, category, add an action to a thread; confirm first, undo (see CHANGELOG). Not done: more actions (priority, rename a thread), requests in other languages, and proposing an action from a Chat answer with one click.
 
 ## Later
 

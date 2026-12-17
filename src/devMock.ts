@@ -550,6 +550,33 @@ let chatSeq = 0;
           if (a.accept) m.category = "Stand-up";
           return m;
         }
+        case "chat_propose": {
+          const q = String(a.request).trim();
+          const lower = q.toLowerCase();
+          const cur = meetings[0] as any;
+          if (/^(un)?star /.test(lower)) {
+            const starred = !lower.startsWith("un");
+            return { result: "proposal", proposal: { action: { kind: "star", meeting_id: cur.id, starred }, summary: `${starred ? "Star" : "Remove the star from"} “${cur.title}”`, detail: `Now: ${cur.starred ? "starred" : "not starred"}.` } };
+          }
+          const cat = lower.match(/^set (?:the )?category (?:of|for) .+ to (.+?)\.?$/);
+          if (cat) {
+            const c = q.match(/ to (.+?)\.?$/)![1];
+            return { result: "proposal", proposal: { action: { kind: "set_category", meeting_id: cur.id, category: c }, summary: `Set the category of “${cur.title}” to “${c}”`, detail: `Now: ${cur.category ? `“${cur.category}”` : "no category"}. After: “${c}”.` } };
+          }
+          const act = q.match(/^add action ['“"](.+?)['”"] to (?:the )?thread (.+?)\.?$/i);
+          if (act) {
+            return { result: "proposal", proposal: { action: { kind: "add_thread_action", track_id: 1, meeting_id: 2, text: act[1] }, summary: `Add the action “${act[1]}” to the thread “Acme contract renewal”`, detail: "It is filed under “Customer call: Acme”, the thread's latest meeting. Nobody is named as owner." } };
+          }
+          if (/^add action/.test(lower)) return { result: "unclear", message: "I can add an action to a thread like this: “add action ‘Send the invoice’ to thread Acme” or “add action to Acme: Send the invoice”. I can also star a meeting or set its category." };
+          return { result: "question" };
+        }
+        case "chat_apply": {
+          const x = a.action;
+          if (x.kind === "star") { const m = find(x.meeting_id); const was = m.starred; m.starred = x.starred; return { kind: "star", meeting_id: x.meeting_id, starred: was }; }
+          if (x.kind === "set_category") { const m = find(x.meeting_id); const was = m.category; m.category = x.category; return { kind: "set_category", meeting_id: x.meeting_id, category: was }; }
+          if (x.kind === "add_thread_action") return { kind: "remove_thread_action", action_id: 999 };
+          return null;
+        }
         case "chat_save_note": {
           const m = { id: meetings.length + 100, title: String(a.question).slice(0, 80) || "Note from Chat", created_at: now(), summary: String(a.text), status: "done", duration_ms: 0, audio_dir: "", transcript_model: "", agenda: "", has_system_audio: false, summary_model: "chat", title_source: "user", starred: false, category: "", labels: [] };
           meetings.unshift(m as any);

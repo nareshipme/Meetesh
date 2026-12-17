@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChatFormat, ChatSource } from "../api";
+import type { ChatAction, ChatFormat, ChatProposal, ChatSource } from "../api";
 import { api } from "../api";
 import ChatText from "./ChatText";
 import { errorText } from "../lib/format";
@@ -56,6 +56,11 @@ export default function ChatView({ notify, onOpenMeeting, onBack, recording }: P
   const [confirmClear, setConfirmClear] = useState(false);
   const [format, setFormat] = useState<ChatFormat>("answer");
   const endRef = useRef<HTMLDivElement>(null);
+  // A change Chat understood from what was typed: shown with what it will change, written only after "Do it".
+  const [proposal, setProposal] = useState<{ request: string; p: ChatProposal } | null>(null);
+  // What was done last, with the way to take it back.
+  const [done, setDone] = useState<{ text: string; undo: ChatAction | null } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: "end" });
   }, [c.messages.length, c.draft]);
@@ -80,7 +85,49 @@ export default function ChatView({ notify, onOpenMeeting, onBack, recording }: P
 
   const submit = async () => {
     const q = text;
+    if (!q.trim() || c.busy) return;
+    setProblem(null);
+    setDone(null);
+    // A request to change something is read without the model, shown, and only done after the person says so.
+    try {
+      const r = await api.chatPropose(q);
+      if (r.result === "proposal") {
+        setProposal({ request: q, p: r.proposal });
+        setText("");
+        return;
+      }
+      if (r.result === "unclear") {
+        setProblem(r.message);
+        return;
+      }
+    } catch (e) {
+      notify("error", errorText(e));
+      return;
+    }
+    setProposal(null);
     if (await c.send(q, format)) setText("");
+  };
+
+  const confirmProposal = async () => {
+    if (!proposal) return;
+    try {
+      const undo = await api.chatApply(proposal.p.action);
+      setDone({ text: proposal.p.summary, undo });
+      setProposal(null);
+    } catch (e) {
+      setProblem(errorText(e));
+      setProposal(null);
+    }
+  };
+  const undoLast = async () => {
+    if (!done?.undo) return;
+    try {
+      await api.chatApply(done.undo);
+      notify("info", "Undone");
+      setDone(null);
+    } catch (e) {
+      notify("error", errorText(e));
+    }
   };
 
   return (
@@ -135,6 +182,24 @@ export default function ChatView({ notify, onOpenMeeting, onBack, recording }: P
           </div>
         )}
         {c.error && <div className="chat-error" role="alert">{c.error}</div>}
+        {problem && <div className="chat-error" role="alert">{problem}</div>}
+        {proposal && (
+          <div className="chat-proposal" role="group" aria-label="Confirm this change">
+            <div className="chat-proposal-q muted">{proposal.request}</div>
+            <strong>{proposal.p.summary}</strong>
+            <div className="muted">{proposal.p.detail}</div>
+            <span className="confirm-bar">
+              <button className="btn btn-sm btn-primary" onClick={confirmProposal}>Do it</button>
+              <button className="btn btn-sm" onClick={() => setProposal(null)}>Cancel</button>
+            </span>
+          </div>
+        )}
+        {done && (
+          <div className="chat-proposal chat-done" role="status">
+            Done: {done.text}.
+            {done.undo && <button className="link-btn" onClick={undoLast}>Undo</button>}
+          </div>
+        )}
         <div ref={endRef} />
       </div>
 

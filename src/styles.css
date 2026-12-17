@@ -604,3 +604,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 /* A category the app suggests on a meeting (optional feature): shown, never applied by itself */
 .category-suggestion { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+
+/* Chat: a change Chat understood, shown before it is done */
+.chat-proposal { border: 1px solid var(--border, #cfd3da); border-radius: 8px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 4px; background: var(--card, transparent); }
+.chat-proposal .confirm-bar { margin-top: 6px; }
+.chat-proposal-q { font-size: 0.85em; }
+.chat-done { display: flex; gap: 10px; align-items: baseline; }

@@ -441,6 +441,19 @@ export interface ChatEntry {
   sources: ChatSource[];
   created_at: number;
 }
+/** One change Chat can make after the person confirms it. */
+export type ChatAction =
+  | { kind: "star"; meeting_id: number; starred: boolean }
+  | { kind: "set_category"; meeting_id: number; category: string }
+  | { kind: "add_thread_action"; track_id: number; meeting_id: number; text: string }
+  | { kind: "remove_thread_action"; action_id: number };
+export interface ChatProposal {
+  action: ChatAction;
+  summary: string;
+  detail: string;
+}
+/** `question`: an ordinary question; `proposal`: a change to confirm; `unclear`: it looked like a change but could not be read. */
+export type ChatParsed = { result: "question" } | { result: "proposal"; proposal: ChatProposal } | { result: "unclear"; message: string };
 export interface ChatDone {
   entry: ChatEntry | null;
   sources: ChatSource[];
@@ -514,6 +527,8 @@ export const api = {
   profileGet: () => invoke<Profile>("profile_get"),
   profileSet: (profile: Profile) => invoke<Profile>("profile_set", { profile }),
   chatSend: (question: string, format?: ChatFormat) => invoke<ChatEntry>("chat_send", { question, format }),
+  chatPropose: (request: string) => invoke<ChatParsed>("chat_propose", { request }),
+  chatApply: (action: ChatAction) => invoke<ChatAction | null>("chat_apply", { action }),
   chatSaveNote: (question: string, text: string) => invoke<Meeting>("chat_save_note", { question, text }),
   chatCancel: () => invoke<void>("chat_cancel"),
   chatHistory: () => invoke<ChatEntry[]>("chat_history"),
