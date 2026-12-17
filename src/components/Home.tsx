@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { api, Meeting, Track } from "../api";
 import type { Notify } from "../hooks/useToasts";
 import { useHome } from "../hooks/useHome";
@@ -136,7 +137,7 @@ export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, o
           ))}
         </section>
       )}
-      {tracksOn && <HomeTracks tracks={tracks} onOpenTrack={onOpenTrack} />}
+      {tracksOn && <HomeTracks tracks={tracks} onOpenTrack={onOpenTrack} onMoved={reload} />}
 
       <div className="home-cols">
         {tracksOn && (
@@ -232,34 +233,102 @@ function keyLines(status: string): string[] {
     .filter((l) => /^(Blocked on|Next step|Changed)/i.test(l) && !/:\s*-?\s*$/.test(l));
 }
 
-/** Tracks the person marked Now, Next or Later, each with the status lines that matter. Nothing is shown until they mark one. */
-function HomeTracks({ tracks, onOpenTrack }: { tracks: Track[]; onOpenTrack: (id: number) => void }) {
+/** Tracks the person marked Now, Next or Later, each with the status lines that matter. Nothing is shown until they mark one.
+ * A thread can be dragged to another column to change its priority (the same change the priority menu makes). */
+function HomeTracks({
+  tracks,
+  onOpenTrack,
+  onMoved,
+}: {
+  tracks: Track[];
+  onOpenTrack: (id: number) => void;
+  onMoved: () => void | Promise<void>;
+}) {
+  const [dragId, setDragId] = useState<number | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const marked = tracks.filter((t) => t.priority !== "none");
   if (marked.length === 0) return null;
+  const drop = async (lane: "now" | "next" | "later") => {
+    const t = tracks.find((x) => x.id === dragId);
+    setDragId(null);
+    setOver(null);
+    if (!t || t.priority === lane) return;
+    try {
+      await api.trackSetPriority(t.id, lane);
+      setNote(`"${t.name}" moved to ${lane[0].toUpperCase()}${lane.slice(1)}. Drag it back to undo.`);
+      await onMoved();
+    } catch (e) {
+      setNote(`Could not move it: ${e}`);
+    }
+  };
   return (
     <section className="home-lanes" aria-label="Your threads by priority">
       <h3>Where things stand</h3>
       <div className="home-lanes-grid">
         {LANES.map((lane) => {
           const mine = marked.filter((t) => t.priority === lane.id);
-          if (mine.length === 0) return null;
+          if (mine.length === 0 && dragId === null) return null;
           return (
-            <div key={lane.id} className="home-lane">
+            <div
+              key={lane.id}
+              className={"home-lane" + (over === lane.id ? " drop-over" : "")}
+              data-lane={lane.id}
+              onDragOver={(e) => {
+                if (dragId === null) return;
+                e.preventDefault();
+                setOver(lane.id);
+              }}
+              onDragLeave={() => setOver((o) => (o === lane.id ? null : o))}
+              onDrop={(e) => {
+                e.preventDefault();
+                void drop(lane.id);
+              }}
+            >
               <span className="home-kicker">{lane.label.toUpperCase()}</span>
+              {mine.length === 0 && <span className="muted small home-lane-empty">Drop a thread here</span>}
               {mine.map((t) => (
-                <button key={t.id} className="home-track" onClick={() => onOpenTrack(t.id)}>
+                <div
+                  key={t.id}
+                  className="home-track"
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onOpenTrack(t.id);
+                    }
+                  }}
+                  draggable
+                  onDragStart={(e) => {
+                    setDragId(t.id);
+                    setNote(null);
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", String(t.id));
+                  }}
+                  onDragEnd={() => {
+                    setDragId(null);
+                    setOver(null);
+                  }}
+                  onClick={() => onOpenTrack(t.id)}
+                >
                   <strong>{t.name}</strong>
                   {keyLines(t.status).map((l) => (
                     <span key={l} className="muted small">
                       {l}
                     </span>
                   ))}
-                </button>
+                </div>
               ))}
             </div>
           );
         })}
       </div>
+      {note && (
+        <p className="muted small" role="status">
+          {note}
+        </p>
+      )}
     </section>
   );
 }

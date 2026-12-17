@@ -518,6 +518,14 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. Nothing is changed by a nudge; opening the thread is a normal click.
 5. Not tried by a person on the real app: the two shell commands are compiled only by CI.
 
+## 7q. Drag a thread between Now, Next and Later
+
+1. Mark at least two threads (one Now, one Next). Home > **Where things stand** shows the columns.
+2. Drag a thread card onto another column (an empty column appears as "Drop a thread here" while you drag). Expected: it moves, a note says "... moved to Later. Drag it back to undo.", and the Threads page shows the new priority.
+3. Drag it back. Expected: the old priority returns.
+4. Keyboard: Tab to a card and press Enter. Expected: the thread opens. (Moving by keyboard is not built; use the priority menu on the Threads page.)
+5. Checked on the mock-backend page with Playwright only (a real mouse drag, no page errors). Not tried in the real desktop webviews (WebView2 on Windows, WKWebView on a Mac); drag and drop there is unverified. There is no order inside a column.
+
 ## 7k. Other languages
 
 1. Settings > Models & notes > Speech to text: choose **Whisper Small (many languages, compact)** and download it. Expected: a **Language spoken in your meetings** menu appears under it (Detect automatically, English, Hindi, Telugu, Chinese, French). With an English-only model it shows "understands English only"; with Parakeet it says it detects the language itself and does not cover Hindi, Telugu or Chinese.
