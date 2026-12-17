@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use meetesh_core::assist::chat_actions::{self, ChatAction, Parsed};
 use meetesh_core::assist::chat::{answer, chat_messages_for, gather_sources, mark_cited, ChatFormat, ChatSource, LiveContext};
 use meetesh_core::assist::prompt::{recent_window, transcript_lines};
 use meetesh_core::assist::summary::SummaryRun;
@@ -201,4 +202,24 @@ pub fn chat_save_note(state: State<AppState>, question: String, text: String) ->
     let db = state.db.lock().unwrap();
     let m = db.create_meeting(Some(if title.is_empty() { "Note from Chat" } else { &title }))?;
     db.set_summary(m.id, text.trim(), "chat")
+}
+
+/// Read a typed request that would change something ("star this meeting", "set the category of X to Y", "add action …
+/// to thread Z"). Nothing is written: the answer says what would change, or `question` when it is an ordinary question.
+#[tauri::command]
+pub fn chat_propose(state: State<AppState>, request: String) -> Result<Parsed> {
+    if !crate::commands::features::active(&state, "chat") {
+        return Err(Error::Other("Chat is turned off in Settings > Features.".into()));
+    }
+    // "this meeting" is the one being recorded, if any. Read it first: never lock two mutexes in one statement.
+    let live = state.active.lock().unwrap().as_ref().map(|a| a.meeting_id);
+    let db = state.db.lock().unwrap();
+    chat_actions::propose(&db, &request, live)
+}
+
+/// Make a change the person confirmed. Returns the change that undoes it (apply that to undo), if there is one.
+#[tauri::command]
+pub fn chat_apply(state: State<AppState>, action: ChatAction) -> Result<Option<ChatAction>> {
+    let db = state.db.lock().unwrap();
+    chat_actions::apply(&db, &action)
 }
