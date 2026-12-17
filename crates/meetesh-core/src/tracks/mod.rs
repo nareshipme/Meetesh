@@ -14,6 +14,7 @@
 
 pub mod commitments;
 pub mod gather;
+pub mod nudges;
 pub mod relevance;
 pub mod text;
 

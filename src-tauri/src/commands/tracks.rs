@@ -379,3 +379,17 @@ pub fn thread_suggestions(state: State<AppState>) -> Result<Vec<meetesh_core::tr
 pub fn hide_thread_suggestion(state: State<AppState>, id: i64) -> Result<()> {
     meetesh_core::tracks::relevance::hide_suggestion(&state.db.lock().unwrap(), id)
 }
+
+/// Things worth a look on Home: a thread marked Now or Next that went quiet with open actions, an action of yours due
+/// soon or overdue. Only offered; nothing is changed.
+#[tauri::command]
+pub fn home_nudges(state: State<AppState>) -> Result<Vec<meetesh_core::tracks::nudges::Nudge>> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    meetesh_core::tracks::nudges::nudges(&state.db.lock().unwrap(), now)
+}
+
+/// Stop offering one nudge.
+#[tauri::command]
+pub fn dismiss_nudge(state: State<AppState>, key: String) -> Result<()> {
+    meetesh_core::tracks::nudges::dismiss(&state.db.lock().unwrap(), &key)
+}

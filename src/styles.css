@@ -614,3 +614,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 /* Home: threads that look relevant to you but that you have not placed (a suggestion only) */
 .home-suggested { display: grid; gap: 6px; margin: 10px 0; }
 .home-suggested-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Home: things worth a look (suggestions only, each can be dismissed) */
+.home-nudges { display: grid; gap: 6px; margin: 10px 0; }

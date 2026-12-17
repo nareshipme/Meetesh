@@ -150,6 +150,8 @@ pub fn run() {
             tracks::track_set_priority,
             tracks::thread_suggestions,
             tracks::hide_thread_suggestion,
+            tracks::home_nudges,
+            tracks::dismiss_nudge,
             tracks::track_merge,
             tracks::track_delete,
             tracks::track_split,

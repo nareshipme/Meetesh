@@ -5,6 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Worth a look (nudges on Home).** Up to five suggestions: a thread you marked Now or Next that has had no meeting for a week while actions are still open, and an action of yours that is due within two days or overdue. Each can be dismissed and stays dismissed (a quiet thread comes back only after another meeting and another quiet week). Only offered: nothing is changed or sent. "Someone senior asked" is not included, because Meetesh has no way to say who is senior yet.
+
 - **Measured, nothing changed: fillers in the transcript.** [docs/bench/fillers](docs/bench/fillers/README.md) has a repeatable test and the first numbers: on clearly spoken synthetic clips Whisper writes about half of the "um"/"uh"/"hmm" it hears and never invents one; dropped ones sometimes distort the next word ("hmm, one more" became "him one more"). Notes, hints and search are therefore not filtered; "Hide ums" stays the only handling. Real recordings and notes quality are not measured yet.
 
 - **Notes write what you took on with your name.** When a name is saved in Settings > Profile, the on-device notes model is told who "You" is, so "You will send the deck" becomes "Priya will send the deck". Measured first on four hand-written meetings ([docs/bench/profile](docs/bench/profile/README.md)): 4 of 4 with the name line against 0 of 4 without, and no work words leaked into unrelated meetings. Your role and "about" text are deliberately **not** used in notes (no gain, more risk), and nothing is added when notes are written by an online provider.

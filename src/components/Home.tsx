@@ -2,6 +2,7 @@ import { api, Meeting, Track } from "../api";
 import type { Notify } from "../hooks/useToasts";
 import { useHome } from "../hooks/useHome";
 import { useThreadSuggestions } from "../hooks/useThreadSuggestions";
+import { useNudges } from "../hooks/useNudges";
 import { fmtDuration, fmtWhen } from "../lib/format";
 import { isMine, isWaitingOn, useMyNames } from "../lib/mine";
 
@@ -20,6 +21,7 @@ export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, o
   useMyNames(); // re-render when the profile's names change
   const { groups, tracks, chips, setDone, removeAction, reload } = useHome(meetings, tracksOn);
   const sugg = useThreadSuggestions(tracksOn, tracks);
+  const nudges = useNudges(tracksOn, tracks);
   const finished = meetings.filter((m) => m.status !== "recording");
   const last = finished[0];
   const total = groups.reduce((n, g) => n + g.actions.length, 0);
@@ -84,6 +86,26 @@ export default function Home({ meetings, tracksOn, onOpenMeeting, onOpenTrack, o
         </section>
       )}
 
+      {tracksOn && nudges.items.length > 0 && (
+        <section className="home-nudges" aria-label="Worth a look">
+          <span className="home-kicker">WORTH A LOOK</span>
+          {nudges.items.map((n) => (
+            <div key={n.key} className="home-suggested-row">
+              {n.track_id !== null ? (
+                <button className="link" onClick={() => onOpenTrack(n.track_id!)}>
+                  {n.title}
+                </button>
+              ) : (
+                <strong>{n.title}</strong>
+              )}
+              <span className="muted small">{n.detail}</span>
+              <button className="btn btn-sm" onClick={() => nudges.dismiss(n.key).catch(() => notify("error", "Could not dismiss it"))}>
+                Dismiss
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
       {tracksOn && sugg.items.length > 0 && (
         <section className="home-suggested" aria-label="Suggested Now">
           <span className="home-kicker">SUGGESTED NOW</span>
