@@ -5,7 +5,7 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
-(nothing yet)
+- **Drag a thread between Now, Next and Later on Home.** Dragging a card in "Where things stand" to another column changes its priority (the same change the priority menu makes); an empty column shows "Drop a thread here" while you drag, and dragging it back undoes it. Cards are now keyboard-focusable (Enter opens). Not done: putting threads in a chosen order *within* a column (there is no order field yet).
 
 ## 0.1.5 (prepared, not tagged or published)
 

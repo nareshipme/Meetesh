@@ -484,7 +484,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 /* Where things stand (Now / Next / Later) */
 .home-lanes-grid { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
 .home-lane { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.home-track { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; border: 1px solid var(--border, #dedcd6); border-radius: 10px; background: var(--panel, #fff); }
+.home-track { cursor: pointer; box-sizing: border-box; text-align: left; color: inherit; font: inherit; display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; border: 1px solid var(--border, #dedcd6); border-radius: 10px; background: var(--panel, #fff); }
+.home-lane.drop-over { outline: 2px dashed var(--accent, #3b4bdb); outline-offset: 4px; border-radius: 10px; }
+.home-lane-empty { padding: 10px 14px; border: 1px dashed var(--border, #dedcd6); border-radius: 10px; }
+.home-track[draggable=true] { cursor: grab; }
 .home-track:focus-visible { outline: 2px solid var(--accent, #3b4bdb); outline-offset: 2px; }
 
 /* live view: one clear recording bar (red is only for recording) with the consent line under it */
