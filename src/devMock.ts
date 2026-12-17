@@ -390,6 +390,7 @@ export function installMock(variant: string) {
   const mkSeg = (id: number, track: number | null, mid: number, title: string, ago: number, excerpt: string): any => ({ id, track_id: track, meeting_id: mid, meeting_title: title, meeting_at: Math.floor(Date.now() / 1000) - ago * day, start_ms: 0, end_ms: 600000, excerpt, words: 180, state: track ? "assigned" : "unfiled", rejected_from: null });
   const chatLog: any[] = [];
   const hiddenSuggestions = new Set<number>();
+  const dismissedNudges = new Set<string>();
 const suggestionAnswered = new Set<number>();
 let chatSeq = 0;
   let chatCancelled = false;
@@ -533,6 +534,14 @@ let chatSeq = 0;
         case "widget_open": window.open(`${location.pathname}?mock&widget=1`, "meetesh-widget", "width=380,height=260"); return null;
         case "widget_close": window.close(); return null;
         case "widget_set_on_top": return null;
+        case "home_nudges":
+          return [
+            { key: "due:1:1", kind: "due", track_id: 1, action_id: 1, title: "Priya to review Acme's redline", detail: "Overdue by 2 days.", urgency: 1002 },
+            { key: "quiet:2:1", kind: "quiet", track_id: 2, action_id: null, title: "Spring launch", detail: "No meeting for 9 days; 1 action still open.", urgency: 9 },
+          ].filter((n) => !dismissedNudges.has(n.key));
+        case "dismiss_nudge":
+          dismissedNudges.add(a.key);
+          return null;
         case "thread_suggestions":
           return tTracks
             .filter((t) => t.priority === "none" && !hiddenSuggestions.has(t.id) && /pricing|launch/i.test(t.name + t.description))

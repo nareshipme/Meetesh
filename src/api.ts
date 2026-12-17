@@ -360,6 +360,16 @@ export interface ThreadSuggestion {
   score: number;
   reason: string;
 }
+/** Something worth a look: a thread gone quiet, or an action of yours due soon. Only offered. */
+export interface Nudge {
+  key: string;
+  kind: "quiet" | "due";
+  track_id: number | null;
+  action_id: number | null;
+  title: string;
+  detail: string;
+  urgency: number;
+}
 export interface Track {
   id: number;
   name: string;
@@ -522,6 +532,8 @@ export const api = {
   meetingAssistLog: (meetingId: number) => invoke<AssistEntry[]>("meeting_assist_log", { meetingId }),
   meetingTracks: (meetingId: number) => invoke<TrackSegment[]>("meeting_tracks", { meetingId }),
   trackRename: (id: number, name: string) => invoke<void>("track_rename", { id, name }),
+  homeNudges: () => invoke<Nudge[]>("home_nudges"),
+  dismissNudge: (key: string) => invoke<void>("dismiss_nudge", { key }),
   threadSuggestions: () => invoke<ThreadSuggestion[]>("thread_suggestions"),
   hideThreadSuggestion: (id: number) => invoke<void>("hide_thread_suggestion", { id }),
   trackSetPriority: (id: number, priority: Track["priority"]) => invoke<void>("track_set_priority", { id, priority }),

@@ -54,9 +54,17 @@ All on your own machine, with no account and no cloud.</p>
 
 **From the menu bar.** An icon in the menu bar (macOS) or notification area (Windows, Linux) starts, stops and pauses listening, and opens the meeting being recorded.
 
-**Work, not just meetings.** Meetesh groups what comes back across meetings into tracks of work (a contract, a launch, a hire). Home shows where things stand (Now / Next / Later), your open action items by track with a "looks done" hint, and what you were last doing. Each track keeps a status (done, in progress, blocked, next step, what changed).
+**Work, not just meetings.** Meetesh groups what comes back across meetings into threads of work (a contract, a launch, a hire). Home shows where things stand (Now / Next / Later, set by you), your open action items by thread with a "looks done" hint, what is worth a look (a thread gone quiet, an action of yours due soon), threads that look relevant to your profile as suggestions only, and what you were last doing. Each thread keeps a status (done, in progress, blocked, next step, what changed).
 
-<p align="center"><img src="docs/gifs/home-tracks.gif" alt="Home with where things stand and open actions, then the Tracks page showing the status of one track" width="760"></p>
+<p align="center"><img src="docs/gifs/threads.gif" alt="The Threads page: two threads with their priority, selecting one to see its status and where it stands, and changing its priority" width="760"></p>
+
+**Ask your meetings.** Chat answers from your meetings only and shows where each answer came from. Pick how it is written (answer, bullets, table, email draft, status report, summary), copy it, or save it as a note. You can also ask it to star a meeting, set a category or add an action to a thread: it shows exactly what will change, you press **Do it**, and you can undo it.
+
+<p align="center"><img src="docs/gifs/chat.gif" alt="Chat: asking what is open with Acme and getting a table with sources, then asking to star a meeting, confirming, and undoing it" width="760"></p>
+
+**Group your meetings your way.** The list can be grouped by date, category, label, thread, speaker or starred.
+
+<p align="center"><img src="docs/gifs/grouping.gif" alt="The meeting list grouped by thread, then by category, then by date" width="760"></p>
 <p align="center"><sub>The interface running against the built-in sample-data backend (sample text, not real meetings).</sub></p>
 
 **Let your AI app read your meetings.** Optional and read-only: a connector (MCP) lets Claude Desktop or Cursor ask Meetesh for your meetings, live captions, notes and search. It cannot start, stop or change anything.

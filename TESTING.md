@@ -510,6 +510,14 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. With online notes switched on, the name is not added to what is sent.
 5. Not tried by a person yet on the real app: the one-line change in the shell (`summarize_meeting`) is compiled only by CI.
 
+## 7p. Worth a look (nudges)
+
+1. Mark a thread Now with an open action, and have its last meeting be at least a week old (or wait). Home shows **Worth a look** with "No meeting for N days; 1 action still open."
+2. Set a due date within two days (or in the past) on an action of yours (Edit on the thread page). Home shows "Due today." / "Due in 1 day." / "Overdue by N days." Actions owned by other people are not shown.
+3. **Dismiss** one: it goes and does not come back after a restart.
+4. Nothing is changed by a nudge; opening the thread is a normal click.
+5. Not tried by a person on the real app: the two shell commands are compiled only by CI.
+
 ## 7k. Other languages
 
 1. Settings > Models & notes > Speech to text: choose **Whisper Small (many languages, compact)** and download it. Expected: a **Language spoken in your meetings** menu appears under it (Detect automatically, English, Hindi, Telugu, Chinese, French). With an English-only model it shows "understands English only"; with Parakeet it says it detects the language itself and does not cover Hindi, Telugu or Chinese.

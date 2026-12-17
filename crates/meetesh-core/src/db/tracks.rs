@@ -437,6 +437,31 @@ impl Db {
         Ok(self.conn.query_row("SELECT MAX(meeting_id) FROM track_segments WHERE track_id = ?1 AND state = 'assigned'", params![track_id], |r| r.get(0))?)
     }
 
+    /// (thread id, name, when its newest meeting was, open actions) for threads marked Now or Next: what the "quiet" nudge reads.
+    pub fn marked_thread_activity(&self) -> Result<Vec<(i64, String, Option<i64>, i64)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT t.id, t.name,
+                    (SELECT MAX(m.created_at) FROM track_segments s JOIN meetings m ON m.id = s.meeting_id WHERE s.track_id = t.id AND s.state = 'assigned'),
+                    (SELECT COUNT(*) FROM track_actions a WHERE a.track_id = t.id AND a.done = 0 AND a.hold < 2)
+               FROM tracks t WHERE t.priority IN ('now','next')",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// (action id, thread id, text, owner, due time) of open actions that have a due time: what the "due" nudge reads.
+    pub fn open_actions_with_due(&self) -> Result<Vec<(i64, Option<i64>, String, String, i64)>> {
+        let mut stmt = self.conn.prepare("SELECT id, track_id, text, owner, due_at FROM track_actions WHERE done = 0 AND hold < 2 AND due_at IS NOT NULL")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// For tests that need a meeting from a particular day.
+    #[cfg(test)]
+    pub(crate) fn set_meeting_created_at(&self, id: i64, at: i64) {
+        self.conn.execute("UPDATE meetings SET created_at = ?1 WHERE id = ?2", params![at, id]).unwrap();
+    }
+
     /// Remove an action item completely (only for undoing one that was just added; `delete_action` is the normal way).
     pub fn purge_action(&self, id: i64) -> Result<()> {
         self.conn.execute("DELETE FROM track_actions WHERE id = ?1", params![id])?;
