@@ -1,0 +1,150 @@
+running 1 test
+test profile_in_the_notes_prompt_with_and_without ... == [none] pricing review (20s): named=false, work words not in the meeting=[]
+## Summary
+The meeting was held to settle the pricing tiers for the small bank partners. The starter tier was agreed upon, and the annual discount was also decided. The meeting concluded with these pricing details being set.
+
+## Decisions
+- Starter tier is forty dollars a seat.
+- Annual discount is ten percent.
+
+## Action items
+- You will send the revised pricing deck to the partners by Friday.
+
+== [none] partner call (20s): named=false, work words not in the meeting=[]
+## Summary
+The meeting was about understanding how the fintech platform handles refunds and obtaining an audit report. The participant agreed to send the refund flow documentation on Wednesday, and the audit report would be shared after a confidentiality agreement was signed.
+
+## Decisions
+- The team will sign the confidentiality agreement today.
+
+## Action items
+- You will write up the refund flow and send it to them on Wednesday.
+- The audit report will be shared after the team signs the confidentiality agreement.
+
+== [none] team dinner (22s): named=false, work words not in the meeting=[]
+## Summary
+The meeting was about planning the team dinner for next month, with a budget of five hundred dollars. Decisions were made regarding the restaurant choice, date, and time, and responsibilities for invitations were assigned. The meeting concluded with a decision on the dinner details.
+
+## Decisions
+- Italian place, Friday the twentieth, seven in the evening.
+
+## Action items
+- You will book the restaurant by Wednesday.
+- Dana will send out the invitations on Monday.
+- Others should ask about vegetarian options.
+- You should ask everyone about food preferences.
+
+== [none] designer hiring (19s): named=false, work words not in the meeting=[]
+## Summary
+The meeting discussed three candidates for the designer role, and the team decided to proceed with the first and second candidates. The next steps involve scheduling portfolio reviews and sending a take-home exercise.
+
+## Decisions
+- Move forward with the first and second candidates.
+
+## Action items
+- You will schedule the portfolio reviews for Tuesday.
+- Others will send the take-home exercise to the second candidate tomorrow.
+
+== [name] pricing review (20s): named=true, work words not in the meeting=[]
+## Summary
+The meeting was held to settle the pricing tiers for the small bank partners. They agreed on the pricing for the starter tier and the annual discount. Priya will send the revised pricing deck to the partners by Friday.
+
+## Decisions
+- Starter tier is forty dollars a seat.
+- Annual discount is ten percent.
+
+## Action items
+- Priya will send the revised pricing deck to the partners by Friday.
+
+== [name] partner call (23s): named=true, work words not in the meeting=[]
+## Summary
+The meeting focused on understanding how the fintech platform handles refunds for a small bank. Priya stated that refunds go back to the original card within three days and agreed to write up the refund flow and send it on Wednesday. They also discussed the audit report, which can be shared after the other team signs the confidentiality agreement.
+
+## Decisions
+- The team will sign the confidentiality agreement today.
+
+## Action items
+- Priya will write up the refund flow and send it to the others on Wednesday.
+- The others will sign the confidentiality agreement today.
+
+== [name] team dinner (24s): named=true, work words not in the meeting=[]
+## Summary
+The meeting was about planning the team dinner for next month, with a budget of five hundred dollars. Priya agreed to book the restaurant by Wednesday, and Dana was tasked with handling the invitations and asking about vegetarian options. The decision was made for an Italian place on Friday the twentieth at seven in the evening.
+
+## Decisions
+- Italian place, Friday the twentieth, seven in the evening.
+
+## Action items
+- Priya will book the restaurant by Wednesday.
+- Dana will send the invitations on Monday and ask about vegetarian options.
+- Priya will ask everyone about food preferences.
+
+== [name] designer hiring (18s): named=true, work words not in the meeting=[]
+## Summary
+The meeting discussed three candidates for the designer role. The team decided to proceed with the first and second candidates for further review.
+
+## Decisions
+- Move forward with the first and second candidates.
+
+## Action items
+- Priya will schedule the portfolio reviews for Tuesday.
+- Others will send the take-home exercise to the second candidate tomorrow.
+
+== [name+work] pricing review (21s): named=true, work words not in the meeting=[]
+## Summary
+The meeting was held to settle the pricing tiers for small bank partners. The starter tier was agreed upon, and the annual discount percentage was also decided. The meeting concluded with these pricing details being set.
+
+## Decisions
+- Starter tier is forty dollars a seat.
+- Annual discount is ten percent.
+
+## Action items
+- Priya will send the revised pricing deck to the partners by Friday.
+
+== [name+work] partner call (26s): named=true, work words not in the meeting=[]
+## Summary
+The meeting discussed how the fintech platform handles refunds for a small bank. Priya agreed to write up the refund flow and send it by Wednesday, and she can share the audit report after the other team signs the confidentiality agreement. The other team agreed to sign the confidentiality agreement that day.
+
+## Decisions
+- The refund flow will be written up and sent to the other party on Wednesday.
+- The audit report will be shared after the other team signs the confidentiality agreement.
+- The other team will sign the confidentiality agreement today.
+
+## Action items
+- Priya will write up the refund flow and send it to the other party on Wednesday.
+- Others will sign the confidentiality agreement today.
+
+== [name+work] team dinner (23s): named=false, work words not in the meeting=[]
+## Summary
+The meeting was about planning the team dinner for next month, with a budget of five hundred dollars. Decisions were made regarding the restaurant choice and timing, and tasks were assigned for booking and invitations.
+
+## Decisions
+- Italian place, Friday the twentieth, seven in the evening.
+
+## Action items
+- You will book the restaurant by Wednesday.
+- Dana will send out the invitations on Monday.
+- Dana should ask about vegetarian options.
+- You should ask everyone about food preferences.
+
+== [name+work] designer hiring (19s): named=true, work words not in the meeting=[]
+## Summary
+The meeting discussed three candidates for the designer role. The team decided to proceed with the first and second candidates for further review.
+
+## Decisions
+- Move forward with the first and second candidates.
+
+## Action items
+- Priya will schedule the portfolio reviews for Tuesday.
+- Others will send the take-home exercise to the second candidate tomorrow.
+
+
+| way | You's action names the person | unrelated meetings with leaked work words |
+|---|---|---|
+| none | 0 / 4 | 0 / 2 |
+| name | 4 / 4 | 0 / 2 |
+| name+work | 3 / 4 | 0 / 2 |
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 348.76s
+

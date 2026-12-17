@@ -192,11 +192,31 @@ pub fn split_lines(lines: &[String], max_chars: usize) -> Vec<String> {
 }
 
 fn system(instructions: &str, labelled: bool) -> ChatMessage {
-    let text = if labelled { format!("{instructions}\n{SPEAKER_NOTE}\n{ENGLISH_NOTE}") } else { format!("{instructions}\n{ENGLISH_NOTE}") };
+    system_for(instructions, labelled, "")
+}
+
+/// What to tell the notes model about who is asking, when the person's profile is used (see `Profile::notes_line`).
+/// Off in the app unless a measurement (docs/bench/profile) shows it helps and does not hurt.
+fn system_for(instructions: &str, labelled: bool, who: &str) -> ChatMessage {
+    let mut text = String::from(instructions);
+    if labelled {
+        text.push('\n');
+        text.push_str(SPEAKER_NOTE);
+    }
+    if !who.trim().is_empty() {
+        text.push('\n');
+        text.push_str(who.trim());
+    }
+    text.push('\n');
+    text.push_str(ENGLISH_NOTE);
     ChatMessage::new(ChatRole::System, text)
 }
 
 pub(crate) fn final_messages(body: &str, from_notes: bool, agenda: &str, labelled: bool) -> Vec<ChatMessage> {
+    final_messages_for(body, from_notes, agenda, labelled, "")
+}
+
+pub(crate) fn final_messages_for(body: &str, from_notes: bool, agenda: &str, labelled: bool, who: &str) -> Vec<ChatMessage> {
     let mut user = String::new();
     let agenda = agenda.trim();
     if !agenda.is_empty() {
@@ -207,12 +227,16 @@ pub(crate) fn final_messages(body: &str, from_notes: bool, agenda: &str, labelle
     user.push_str(if from_notes { "Notes from the meeting, in order:\n" } else { "Meeting transcript:\n" });
     user.push_str(body);
     user.push_str("\n\nWrite the meeting notes.");
-    vec![system(FINAL_INSTRUCTIONS, labelled), ChatMessage::new(ChatRole::User, user)]
+    vec![system_for(FINAL_INSTRUCTIONS, labelled, who), ChatMessage::new(ChatRole::User, user)]
 }
 
 pub(crate) fn notes_messages(part: &str, index: usize, total: usize, labelled: bool) -> Vec<ChatMessage> {
+    notes_messages_for(part, index, total, labelled, "")
+}
+
+pub(crate) fn notes_messages_for(part: &str, index: usize, total: usize, labelled: bool, who: &str) -> Vec<ChatMessage> {
     let user = format!("Part {} of {} of the meeting transcript:\n{}\n\nList the notes.", index + 1, total, part);
-    vec![system(NOTES_INSTRUCTIONS, labelled), ChatMessage::new(ChatRole::User, user)]
+    vec![system_for(NOTES_INSTRUCTIONS, labelled, who), ChatMessage::new(ChatRole::User, user)]
 }
 
 pub(crate) fn merge_messages(notes: &str) -> Vec<ChatMessage> {
@@ -280,10 +304,16 @@ pub(crate) fn ask(a: &dyn Assistant, run: &SummaryRun, messages: &[ChatMessage],
 /// Summarize a meeting. `on_progress(done, total)` is called after every step (`total` is
 /// the number of steps expected; it can grow by a merge step on very long meetings).
 /// Returns `Error::Cancelled` if `run.cancel` is set.
-pub fn summarize(
+pub fn summarize(a: &dyn Assistant, segments: &[TranscriptSegment], agenda: &str, run: &SummaryRun, on_progress: impl FnMut(usize, usize)) -> Result<Summary> {
+    summarize_for(a, segments, agenda, "", run, on_progress)
+}
+
+/// `summarize` with a line about who the person is (`who`, empty for none): see `Profile::notes_line`.
+pub fn summarize_for(
     a: &dyn Assistant,
     segments: &[TranscriptSegment],
     agenda: &str,
+    who: &str,
     run: &SummaryRun,
     mut on_progress: impl FnMut(usize, usize),
 ) -> Result<Summary> {
@@ -296,7 +326,7 @@ pub fn summarize(
 
     let raw = if parts.len() == 1 {
         on_progress(0, 1);
-        let r = ask(a, run, &final_messages(&parts[0], false, agenda, labelled), SUMMARY_TOKENS)?;
+        let r = ask(a, run, &final_messages_for(&parts[0], false, agenda, labelled, who), SUMMARY_TOKENS)?;
         on_progress(1, 1);
         r
     } else {
@@ -305,7 +335,7 @@ pub fn summarize(
         let mut done = 0;
         let mut notes: Vec<String> = Vec::new();
         for (i, part) in parts.iter().enumerate() {
-            notes.push(ask(a, run, &notes_messages(part, i, parts.len(), labelled), NOTES_TOKENS)?);
+            notes.push(ask(a, run, &notes_messages_for(part, i, parts.len(), labelled, who), NOTES_TOKENS)?);
             done += 1;
             on_progress(done, total);
         }
@@ -644,5 +674,17 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(80));
         cancel.store(true, Ordering::Relaxed);
         assert!(matches!(t.join().unwrap(), Err(Error::Cancelled)));
+    }
+
+    #[test]
+    fn the_who_line_reaches_every_notes_prompt_and_is_absent_when_empty() {
+        let who = "The lines marked You are Priya Nair. Write Priya instead of \"you\" for what they said or agreed to do.";
+        for msgs in [final_messages_for("You: hi", false, "", true, who), notes_messages_for("You: hi", 0, 2, true, who)] {
+            assert!(msgs[0].content.contains("The lines marked You are Priya Nair"));
+            assert!(msgs[0].content.contains("Always write your reply in English"), "the English note stays");
+        }
+        for msgs in [final_messages("You: hi", false, "", true), notes_messages("You: hi", 0, 2, true), final_messages_for("x", false, "", false, "  ")] {
+            assert!(!msgs[0].content.contains("lines marked You are"));
+        }
     }
 }

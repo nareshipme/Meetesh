@@ -495,6 +495,14 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. A thread you already placed (Now / Next / Later) is never offered. With an empty profile and no actions owned by you, nothing is offered.
 5. Not tried by a person on the real app: the two shell commands are compiled only by CI.
 
+## 7o. Your name in the notes
+
+1. Settings > Profile: save your name (for example "Priya Nair"). Record a short meeting where you say "I will send the deck by Friday" and someone else answers.
+2. Write the notes. Expected: the action item says "Priya will send the deck by Friday" (not "You will"), and other people's tasks keep their own names.
+3. Clear the name and write the notes again: back to "You will ...".
+4. With online notes switched on, the name is not added to what is sent.
+5. Not tried by a person yet on the real app: the one-line change in the shell (`summarize_meeting`) is compiled only by CI.
+
 ## 7k. Other languages
 
 1. Settings > Models & notes > Speech to text: choose **Whisper Small (many languages, compact)** and download it. Expected: a **Language spoken in your meetings** menu appears under it (Detect automatically, English, Hindi, Telugu, Chinese, French). With an English-only model it shows "understands English only"; with Parakeet it says it detects the language itself and does not cover Hindi, Telugu or Chinese.

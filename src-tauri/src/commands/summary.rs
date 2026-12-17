@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use meetesh_core::assist::gate::PauseReason;
-use meetesh_core::assist::summary::{summarize, SummaryRun};
+use meetesh_core::assist::summary::{summarize_for, SummaryRun};
 use meetesh_core::assist::title::generate_title;
 use meetesh_core::assist::Assistant;
 use meetesh_core::db::title_source;
@@ -241,7 +241,10 @@ fn run_one(app: &AppHandle, meeting_id: i64, cancel: &Arc<AtomicBool>) {
                 (local.as_ref(), run)
             }
         };
-        let summary = summarize(assistant, &segments, &meeting.agenda, &run, |d, t| {
+        // Who "You" is in the transcript, so what you took on is written with your name (4 of 4 in docs/bench/profile,
+        // against 0 of 4 without). Name only, never the role or work. Not sent to an online model.
+        let who = if remote.is_some() { String::new() } else { st.db.lock().unwrap().profile().map(|p| p.notes_line(false)).unwrap_or_default() };
+        let summary = summarize_for(assistant, &segments, &meeting.agenda, &who, &run, |d, t| {
             *progress.lock().unwrap() = (d, t);
             send("running", None);
         })?;
