@@ -477,6 +477,16 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 3. Expect a small window over other apps showing the last lines as they are transcribed; A-/A+ change size; Pinned toggles always-on-top; Close closes it.
 4. Try over a full-screen app and another Space (macOS), and on Wayland. Not yet tried by a person.
 
+## 7l. Chat changes things (asks first)
+
+1. Chat: type `star this meeting`. Expected: a box says what will change (the meeting's title, "Now: not starred") with **Do it** and **Cancel**; nothing is starred yet (check the meeting list).
+2. **Do it**. Expected: "Done: Star …" with **Undo**; the meeting is starred. **Undo**: the star is gone.
+3. Type `set the category of <part of a title> to Customer`; **Do it**; the meeting's category is Customer; **Undo** restores the old one.
+4. Type `add action 'Send the invoice' to thread <part of a thread name>`; the box says which thread and which meeting it is filed under; **Do it**; the action is in the thread's open actions; **Undo** removes it.
+5. A title that fits two meetings (for example `star acme` with two Acme meetings): Chat lists the matches and changes nothing.
+6. **Cancel** on any box: nothing changes. An ordinary question ("What did we decide about pricing?") still gets a model answer.
+7. Not tried by a person yet on the real app: the two shell commands (`chat_propose`, `chat_apply`) are compiled only by CI.
+
 ## 7k. Other languages
 
 1. Settings > Models & notes > Speech to text: choose **Whisper Small (many languages, compact)** and download it. Expected: a **Language spoken in your meetings** menu appears under it (Detect automatically, English, Hindi, Telugu, Chinese, French). With an English-only model it shows "understands English only"; with Parakeet it says it detects the language itself and does not cover Hindi, Telugu or Chinese.

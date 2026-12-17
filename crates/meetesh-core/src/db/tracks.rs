@@ -432,6 +432,17 @@ impl Db {
         Ok(())
     }
 
+    /// The newest meeting that has something filed under a thread.
+    pub fn track_latest_meeting(&self, track_id: i64) -> Result<Option<i64>> {
+        Ok(self.conn.query_row("SELECT MAX(meeting_id) FROM track_segments WHERE track_id = ?1 AND state = 'assigned'", params![track_id], |r| r.get(0))?)
+    }
+
+    /// Remove an action item completely (only for undoing one that was just added; `delete_action` is the normal way).
+    pub fn purge_action(&self, id: i64) -> Result<()> {
+        self.conn.execute("DELETE FROM track_actions WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
     /// Whether the person already edited or removed an action item of this meeting that the notes word like this.
     pub fn action_is_held(&self, meeting_id: i64, text: &str) -> Result<bool> {
         let n: i64 = self.conn.query_row(

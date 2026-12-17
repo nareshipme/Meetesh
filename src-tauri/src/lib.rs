@@ -168,6 +168,8 @@ pub fn run() {
             widget::widget_close,
             widget::widget_set_on_top,
             chat::chat_send,
+            chat::chat_propose,
+            chat::chat_apply,
             chat::chat_save_note,
             chat::chat_cancel,
             chat::chat_history,
