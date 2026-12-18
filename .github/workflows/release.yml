@@ -108,6 +108,9 @@ jobs:
     env:
       # A binary other people run must not use this build machine's CPU extensions (see ci.yml).
       GGML_NATIVE: "OFF"
+      # macOS runners now have OpenSSL 4, which llama.cpp's HTTP library finds but cannot link; Meetesh does not
+      # use llama.cpp's HTTPS (see ci.yml).
+      CMAKE_DISABLE_FIND_PACKAGE_OpenSSL: ${{ startsWith(matrix.key, 'macos') && 'ON' || 'OFF' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -120,7 +123,7 @@ jobs:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
-          key: release-portable-ggml-${{ matrix.key }}
+          key: release-portable-ggml-${{ matrix.key }}${{ startsWith(matrix.key, 'macos') && '-nossl' || '' }}
           workspaces: ". -> target"
       - name: Linux system libraries
         if: matrix.os == 'ubuntu-24.04'
