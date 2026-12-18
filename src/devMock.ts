@@ -148,6 +148,7 @@ export function installMock(variant: string) {
   const mcpInfo = () => ({ enabled: isAct("mcp"), command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"], config: JSON.stringify({ mcpServers: { meetesh: { command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"] } } }, null, 2) });
   const peopleState = () => ({ enabled: isAct("people"), labels_on: isAct("speaker_labels"), model_installed: isInstalled("wespeaker-resnet34"), people: people.map((p) => ({ ...p })) });
   let retention = "none";
+  const pinned = new Set<number>();
   // The system refused the other participants earlier in this session (shared by recording and listening).
   let refusedWhy: string | null = null;
   // Listening: the bar's states, driven by the checks (`window.__listen(...)`).
@@ -870,6 +871,12 @@ let chatSeq = 0;
           return null;
         case "verify_model_files":
           return new Promise((res) => setTimeout(() => res(variant === "blocked" ? [`${a.id}.bin is missing`] : []), 250));
+        case "audio_pinned":
+          return pinned.has(a.id);
+        case "set_audio_pinned":
+          if (a.pinned) pinned.add(a.id);
+          else pinned.delete(a.id);
+          return null;
         case "get_audio_retention":
           return retention;
         case "set_audio_retention":

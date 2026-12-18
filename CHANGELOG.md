@@ -5,6 +5,9 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Two people on one microphone are told apart.** "Tell the speakers apart" used to work on the other participants' track only when a call was recorded with both sides, so people sharing your microphone stayed "You". It now works on the microphone too: when it finds two or more voices there they get their own "Speaker N" (numbered after the other side, so nobody shares a number) and can be renamed like the others; with one voice the microphone stays "You". Voice fingerprints (People) are made for both tracks. Needs the audio (it runs right after the transcript, before the audio is deleted) and the speaker model; measured so far only as the same model on one-track text-to-speech meetings (docs/bench/diarization), **not on a real shared microphone**.
+- **Keep one meeting's audio so it can be transcribed again.** Re-transcribe already existed but needs the audio, which by default is deleted as soon as the transcript is complete. The meeting menu now has **Keep this meeting's audio** (also while recording) that keeps it whatever Settings > Audio says; **Stop keeping** undoes it. Re-transcribing replaces the transcript text and the speaker names of that meeting with new ones, and uses the speech model and language currently chosen in Settings.
+
 - **Drag a thread between Now, Next and Later on Home.** Dragging a card in "Where things stand" to another column changes its priority (the same change the priority menu makes); an empty column shows "Drop a thread here" while you drag, and dragging it back undoes it. Cards are now keyboard-focusable (Enter opens). Not done: putting threads in a chosen order *within* a column (there is no order field yet).
 
 ## 0.1.5 (prepared, not tagged or published)

@@ -681,6 +681,8 @@ export const api = {
   onSpeakers: (cb: (e: SpeakersEvent) => void) => listen<SpeakersEvent>("speakers-progress", (e) => cb(e.payload)),
   getAudioRetention: () => invoke<string>("get_audio_retention"),
   setAudioRetention: (policy: string) => invoke<string>("set_audio_retention", { policy }),
+  audioPinned: (id: number) => invoke<boolean>("audio_pinned", { id }),
+  setAudioPinned: (id: number, pinned: boolean) => invoke<void>("set_audio_pinned", { id, pinned }),
   getListenState: () => invoke<ListenState>("get_listen_state"),
   setListening: (enabled: boolean, consent: boolean, device?: string) => invoke<void>("set_listening", { enabled, consent, device: device ?? null }),
   pauseListening: (minutes: number | null) => invoke<void>("pause_listening", { minutes }),

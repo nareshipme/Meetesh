@@ -173,6 +173,53 @@ pub fn label_lines(segments: &[TranscriptSegment], track: Source, turns: &[Turn]
     out
 }
 
+/// The result of labelling several tracks at once (see [`label_tracks`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Labelled {
+    /// Speaker number for every transcript line (in order); `None` where the line's track was not labelled.
+    pub labels: Vec<Option<u8>>,
+    /// For each input track, its turns with the speaker numbers of `labels` (empty if that track was not
+    /// labelled). Use these to fingerprint voices, so a fingerprint carries the same number as the lines.
+    pub turns: Vec<Vec<Turn>>,
+}
+
+/// Label the voices of more than one track in one numbering. Tracks are numbered in the order given (the
+/// other participants first, then the microphone), so "Speaker 1" is never two different people. A track in
+/// which fewer than two voices are found is left unlabelled (the microphone stays "You", the other side
+/// "Others"). This is what lets two people who share one microphone be told apart even when the other
+/// participants were recorded too.
+pub fn label_tracks(segments: &[TranscriptSegment], tracks: &[(Source, Vec<Turn>)]) -> Labelled {
+    let mut labels: Vec<Option<u8>> = vec![None; segments.len()];
+    let mut out_turns = Vec::with_capacity(tracks.len());
+    let mut offset: u8 = 0;
+    for (track, turns) in tracks {
+        let mine = label_lines(segments, *track, turns);
+        if mine.iter().all(|l| l.is_none()) {
+            out_turns.push(vec![]);
+            continue;
+        }
+        for (slot, l) in labels.iter_mut().zip(&mine) {
+            if let Some(n) = l {
+                *slot = Some(n.saturating_add(offset));
+            }
+        }
+        let used = turns.iter().map(|t| t.speaker).max().map_or(0, |m| m + 1);
+        out_turns.push(turns.iter().map(|t| Turn { speaker: t.speaker.saturating_add(offset), ..*t }).collect());
+        offset = offset.saturating_add(used);
+    }
+    Labelled { labels, turns: out_turns }
+}
+
+/// Which tracks to tell voices apart on, in numbering order: the other participants when they were
+/// recorded, then always the microphone.
+pub fn tracks_to_label(has_system_audio: bool) -> Vec<Source> {
+    if has_system_audio {
+        vec![Source::System, Source::Mic]
+    } else {
+        vec![Source::Mic]
+    }
+}
+
 /// The name shown for a line: "You" for the microphone when the other participants are there too, the name the
 /// person gave the speaker or else "Speaker N" when a speaker is known, "Others" for the other track, nothing
 /// when there are no labels at all.

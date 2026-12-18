@@ -54,6 +54,15 @@ export default function MeetingView(props: Props) {
   const titleRef = useRef<HTMLInputElement>(null);
   const transcript = useTranscript(meeting, notify, onChange);
   const { isActive } = useFeatures();
+  // "Keep this meeting's audio" (so it can be transcribed again whatever Settings > Audio says).
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.audioPinned(meeting.id).then((p) => live && setPinned(p)).catch(() => live && setPinned(false));
+    return () => {
+      live = false;
+    };
+  }, [meeting.id]);
 
   useEffect(() => {
     // A title written by the model can arrive while the user is typing their own: never overwrite that.
@@ -113,6 +122,24 @@ export default function MeetingView(props: Props) {
     },
     ...(transcript.segments.length > 0
       ? [{ label: "Copy transcript", onSelect: () => copyText(transcript.segments.map((s) => `${fmtDuration(s.start_ms)}  ${labelled && who(s, twoSided) ? `${who(s, twoSided)}: ` : ""}${s.text}`).join("\n"), "Transcript copied") }]
+      : []),
+    // Offered while the audio exists, including during the recording: by default it is deleted as soon as the
+    // transcript is complete, so this has to be chosen before then.
+    ...(meeting.audio_dir !== ""
+      ? [
+          {
+            label: pinned ? "Stop keeping this meeting's audio" : "Keep this meeting's audio",
+            onSelect: async () => {
+              try {
+                await api.setAudioPinned(meeting.id, !pinned);
+                setPinned(!pinned);
+                notify("info", pinned ? "The audio follows Settings > Audio again" : "The audio of this meeting is kept, so it can be transcribed again");
+              } catch (e) {
+                notify("error", errorText(e));
+              }
+            },
+          },
+        ]
       : []),
     ...(audioKept
       ? [
@@ -386,7 +413,7 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
               onRename={transcript.renameSpeaker}
               empty={
                 !audioKept ? (
-                  <>No transcript, and the audio is not kept, so it cannot be transcribed now.</>
+                  <>No transcript, and the audio is not kept, so it cannot be transcribed now. To be able to transcribe again, choose Keep this meeting&apos;s audio in the ⋯ menu while recording, or keep audio in Settings &gt; Audio.</>
                 ) : modelReady ? (
                   <>
                     No transcript yet.{" "}

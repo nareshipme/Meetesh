@@ -29,6 +29,18 @@ pub fn set_audio_retention(app: AppHandle, policy: String) -> Result<String> {
     Ok(p.as_str())
 }
 
+/// Keep the audio of this one meeting whatever the policy says (so it can be transcribed again). Has to be
+/// set before the audio is deleted, which under the default policy is when the transcript is complete.
+#[tauri::command]
+pub fn set_audio_pinned(state: State<AppState>, id: i64, pinned: bool) -> Result<()> {
+    retention::set_pinned(&state.db.lock().unwrap(), id, pinned)
+}
+
+#[tauri::command]
+pub fn audio_pinned(state: State<AppState>, id: i64) -> bool {
+    retention::is_pinned(&state.db.lock().unwrap(), id)
+}
+
 /// A meeting's transcript is complete: under the default policy its audio is deleted now.
 pub fn transcript_complete(app: &AppHandle, meeting_id: i64) {
     let st = app.state::<AppState>();
