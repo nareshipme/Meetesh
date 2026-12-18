@@ -5,6 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Fixed (build only): the macOS build failed on the new Homebrew OpenSSL 4.** The speech/notes engine (llama.cpp) tried to use OpenSSL for HTTPS it never uses and could not link it, so macOS CI (and possibly the nightly Apple silicon build) failed with "Target cpp-httplib links to OpenSSL::SSL but the target was not found". macOS builds now turn OpenSSL discovery off (CI and the release workflow), and their build cache is renewed once. No change to the app. Not verified locally (needs a Mac runner); this PR's own macOS CI is the check.
+
 - **Design only: a live phone companion.** `docs/design/phone-companion.md` now has a phase 2: the phone listens continuously and streams to the laptop, and hints, decisions and chat answers come back to the phone, with the transport options (Wi-Fi or hotspot recommended, Bluetooth only as an IP link), requirements and slices P10 to P14. Nothing is built; four decisions are waiting for the maintainer.
 
 - **Drag a thread between Now, Next and Later on Home.** Dragging a card in "Where things stand" to another column changes its priority (the same change the priority menu makes); an empty column shows "Drop a thread here" while you drag, and dragging it back undoes it. Cards are now keyboard-focusable (Enter opens). Not done: putting threads in a chosen order *within* a column (there is no order field yet).
