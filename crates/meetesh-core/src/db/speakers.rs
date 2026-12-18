@@ -253,4 +253,21 @@ mod tests {
         db.set_speaker_name(m.id, 1, "").unwrap();
         assert_eq!(db.get_meeting(m.id).unwrap().summary, "Priya will send the redline. Speaker 20 is unrelated.");
     }
+
+    #[test]
+    fn transcribing_again_keeps_the_name_of_others_but_not_numbered_speakers() {
+        let db = Db::open_in_memory().unwrap();
+        let m = db.create_meeting(Some("Call")).unwrap();
+        let lines = [seg(0, 1_000, "x", Source::Mic, None), seg(1_000, 2_000, "y", Source::System, None)];
+        db.replace_transcript(m.id, "m", &lines).unwrap();
+        db.set_speaker_name(m.id, OTHERS_KEY, "Priya").unwrap();
+        db.set_speaker_name(m.id, 0, "Dan").unwrap();
+        db.replace_transcript(m.id, "m2", &lines).unwrap();
+        let names: Vec<String> = db.get_transcript(m.id).unwrap().iter().filter_map(|s| s.speaker_name.clone()).collect();
+        assert_eq!(names, vec!["Priya"]);
+        // no other side any more: nothing to keep
+        db.replace_transcript(m.id, "m3", &[seg(0, 1_000, "x", Source::Mic, None)]).unwrap();
+        db.replace_transcript(m.id, "m4", &lines).unwrap();
+        assert!(db.get_transcript(m.id).unwrap().iter().all(|s| s.speaker_name.is_none()));
+    }
 }

@@ -437,7 +437,13 @@ impl Db {
         self.get_meeting(id)?;
         let tx = self.conn.unchecked_transaction()?;
         tx.execute("DELETE FROM transcript_segments WHERE meeting_id = ?1", params![id])?;
-        tx.execute("DELETE FROM speaker_names WHERE meeting_id = ?1", params![id])?; // the lines they named are gone
+        // The numbered speakers are drawn again by the next "Tell the speakers apart", so their names go. The name of
+        // "Others" does not depend on numbering: it stays when the new transcript still has lines from the other side.
+        let keeps_others = segments.iter().any(|s| s.source == Source::System && s.speaker.is_none());
+        tx.execute(
+            "DELETE FROM speaker_names WHERE meeting_id = ?1 AND NOT (?2 AND speaker = ?3)",
+            params![id, keeps_others, speakers::OTHERS_KEY],
+        )?;
         tx.execute("DELETE FROM meeting_voices WHERE meeting_id = ?1", params![id])?;
         tx.execute("DELETE FROM voice_dismissals WHERE meeting_id = ?1", params![id])?;
         for s in segments {
