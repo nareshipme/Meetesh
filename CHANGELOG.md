@@ -5,6 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Chat can rename a thread.** "Rename thread Acme to Acme renewal" shows what will change, asks first, and has an Undo (the same change back). Same rules as the other chat actions: fixed wording, no model guessing, nothing is written until you confirm. Unit-tested in core; the app shell passes the action through unchanged (CI compiles it); mock-backend only for the UI.
+
 - **Re-transcribe keeps the name you gave to "Others".** Running speech-to-text again used to wipe every speaker name. The numbered speakers (Speaker 1, 2, ...) are drawn again by the next "Tell the speakers apart", so those names still go, but the name of the other side of a call does not depend on numbering and now stays. Unit-tested in core; the app shell is not changed.
 
 - **Two people on one microphone are told apart.** "Tell the speakers apart" used to work on the other participants' track only when a call was recorded with both sides, so people sharing your microphone stayed "You". It now works on the microphone too: when it finds two or more voices there they get their own "Speaker N" (numbered after the other side, so nobody shares a number) and can be renamed like the others; with one voice the microphone stays "You". Voice fingerprints (People) are made for both tracks. Needs the audio (it runs right after the transcript, before the audio is deleted) and the speaker model; measured so far only as the same model on one-track text-to-speech meetings (docs/bench/diarization), **not on a real shared microphone**.

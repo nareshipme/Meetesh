@@ -585,6 +585,10 @@ let chatSeq = 0;
           if (act) {
             return { result: "proposal", proposal: { action: { kind: "add_thread_action", track_id: 1, meeting_id: 2, text: act[1] }, summary: `Add the action “${act[1]}” to the thread “Acme contract renewal”`, detail: "It is filed under “Customer call: Acme”, the thread's latest meeting. Nobody is named as owner." } };
           }
+          const ren = q.match(/^rename (?:the )?thread (.+?) to (.+?)\.?$/i);
+          if (ren) {
+            return { result: "proposal", proposal: { action: { kind: "rename_thread", track_id: 1, name: ren[2] }, summary: `Rename the thread “Acme contract renewal” to “${ren[2]}”`, detail: "Only the name changes; its meetings and actions stay. A name you give is not changed again by the app." } };
+          }
           if (/^add action/.test(lower)) return { result: "unclear", message: "I can add an action to a thread like this: “add action ‘Send the invoice’ to thread Acme” or “add action to Acme: Send the invoice”. I can also star a meeting or set its category." };
           return { result: "question" };
         }
@@ -593,6 +597,7 @@ let chatSeq = 0;
           if (x.kind === "star") { const m = find(x.meeting_id); const was = m.starred; m.starred = x.starred; return { kind: "star", meeting_id: x.meeting_id, starred: was }; }
           if (x.kind === "set_category") { const m = find(x.meeting_id); const was = m.category; m.category = x.category; return { kind: "set_category", meeting_id: x.meeting_id, category: was }; }
           if (x.kind === "add_thread_action") return { kind: "remove_thread_action", action_id: 999 };
+          if (x.kind === "rename_thread") return { kind: "rename_thread", track_id: x.track_id, name: "Acme contract renewal" };
           return null;
         }
         case "chat_save_note": {

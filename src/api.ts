@@ -463,7 +463,8 @@ export type ChatAction =
   | { kind: "star"; meeting_id: number; starred: boolean }
   | { kind: "set_category"; meeting_id: number; category: string }
   | { kind: "add_thread_action"; track_id: number; meeting_id: number; text: string }
-  | { kind: "remove_thread_action"; action_id: number };
+  | { kind: "remove_thread_action"; action_id: number }
+  | { kind: "rename_thread"; track_id: number; name: string };
 export interface ChatProposal {
   action: ChatAction;
   summary: string;

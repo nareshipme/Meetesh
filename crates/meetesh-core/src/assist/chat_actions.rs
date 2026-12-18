@@ -20,6 +20,8 @@ pub enum ChatAction {
     AddThreadAction { track_id: i64, meeting_id: i64, text: String },
     /// Only produced as the undo of `AddThreadAction`.
     RemoveThreadAction { action_id: i64 },
+    /// Give a thread a new name; the undo is the same change back to the old name.
+    RenameThread { track_id: i64, name: String },
 }
 
 /// What will change, in words, before anything is written.
@@ -43,7 +45,7 @@ pub enum Parsed {
 }
 
 const THIS: &[&str] = &["this meeting", "this one", "this", "it", "the meeting", "the current meeting", "the last meeting", "last meeting", "the latest meeting", "latest meeting"];
-const HELP: &str = "I can add an action to a thread like this: “add action ‘Send the invoice’ to thread Acme” or “add action to Acme: Send the invoice”. I can also star a meeting or set its category.";
+const HELP: &str = "I can add an action to a thread like this: “add action ‘Send the invoice’ to thread Acme” or “add action to Acme: Send the invoice”. I can also star a meeting, set its category or rename a thread (“rename thread Acme to Acme renewal”).";
 
 fn unclear(m: impl Into<String>) -> Parsed {
     Parsed::Unclear { message: m.into() }
@@ -167,12 +169,46 @@ pub fn propose(db: &Db, text: &str, context: Option<i64>) -> Result<Parsed> {
         }
     }
 
+    // rename a thread
+    if let Some(rest) = after(t, "rename the thread ").or_else(|| after(t, "rename thread ")) {
+        return rename_thread_proposal(db, rest);
+    }
+
     // add an action to a thread
     let rest = ["add an action item ", "add an action ", "add action item ", "add action ", "add a task ", "add task ", "add a to-do ", "add a todo "].iter().find_map(|p| after(t, p));
     if let Some(rest) = rest {
         return add_action_proposal(db, rest);
     }
     Ok(Parsed::Question)
+}
+
+/// "Acme to Acme renewal" (what follows "rename thread ").
+fn rename_thread_proposal(db: &Db, rest: &str) -> Result<Parsed> {
+    let Some((old, new)) = rsplit_word(rest, " to ") else {
+        return Ok(unclear("Say the new name too: “rename thread Acme to Acme renewal”."));
+    };
+    let new = trim_text(new).to_string();
+    if new.is_empty() {
+        return Ok(unclear("What should the thread be called?"));
+    }
+    if new.chars().count() > 80 {
+        return Ok(unclear("A thread name is short (80 characters at most)."));
+    }
+    let track_id = match find_thread(db, old) {
+        Ok(id) => id,
+        Err(m) => return Ok(unclear(m)),
+    };
+    let was = db.tracks()?.into_iter().find(|t| t.id == track_id).map(|t| t.name).unwrap_or_default();
+    if was == new {
+        return Ok(unclear(format!("The thread is already called “{was}”.")));
+    }
+    Ok(Parsed::Proposal {
+        proposal: Proposal {
+            action: ChatAction::RenameThread { track_id, name: new.clone() },
+            summary: format!("Rename the thread “{was}” to “{new}”"),
+            detail: "Only the name changes; its meetings and actions stay. A name you give is not changed again by the app.".into(),
+        },
+    })
 }
 
 fn star_proposal(db: &Db, id: i64, starred: bool) -> Result<Parsed> {
@@ -274,6 +310,13 @@ pub fn apply(db: &Db, action: &ChatAction) -> Result<Option<ChatAction>> {
             }
             let id = db.add_track_action(Some(*track_id), *meeting_id, text)?;
             Ok(Some(ChatAction::RemoveThreadAction { action_id: id }))
+        }
+        ChatAction::RenameThread { track_id, name } => {
+            let Some(was) = db.tracks()?.into_iter().find(|t| t.id == *track_id).map(|t| t.name) else {
+                return Err(Error::Other("That thread no longer exists.".into()));
+            };
+            db.rename_track(*track_id, name)?;
+            Ok(Some(ChatAction::RenameThread { track_id: *track_id, name: was }))
         }
         ChatAction::RemoveThreadAction { action_id } => {
             db.purge_action(*action_id)?;
@@ -421,5 +464,21 @@ mod tests {
         for q in ["STAR ΑΛΦΑ", "set the category of İstanbul to Ünï", "add action 中文 to thread 中文", "star ", "add action İİİ to thread İİİ"] {
             let _ = propose(&db, q, None).unwrap();
         }
+    }
+
+    #[test]
+    fn renaming_a_thread_is_proposed_applied_and_undone() {
+        let (db, _, _, t) = setup();
+        let p = proposal(propose(&db, "rename thread acme to Acme renewal 2027", None).unwrap());
+        assert_eq!(p.action, ChatAction::RenameThread { track_id: t, name: "Acme renewal 2027".into() });
+        assert!(db.tracks().unwrap().iter().any(|x| x.name == "Acme renewal"), "proposing must not write");
+        let undo = apply(&db, &p.action).unwrap().unwrap();
+        assert!(db.tracks().unwrap().iter().any(|x| x.name == "Acme renewal 2027"));
+        apply(&db, &undo).unwrap();
+        assert!(db.tracks().unwrap().iter().any(|x| x.name == "Acme renewal"));
+        assert!(matches!(propose(&db, "rename thread acme", None).unwrap(), Parsed::Unclear { .. }));
+        assert!(matches!(propose(&db, "rename thread nothing like it to X", None).unwrap(), Parsed::Unclear { .. }));
+        assert!(matches!(propose(&db, "rename thread acme renewal to Acme renewal", None).unwrap(), Parsed::Unclear { .. }));
+        assert!(apply(&db, &ChatAction::RenameThread { track_id: 999, name: "x".into() }).is_err());
     }
 }
