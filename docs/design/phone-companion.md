@@ -81,3 +81,54 @@ Order of work when picked up: P1, P2, P3 (value on its own), then P4, P5, P6, P7
 - Android first, then iOS: confirm. (Reason: the maintainer can test Android without an Apple developer account; iOS needs signing and TestFlight.)
 - Which phone to test on, and which headphones (PC-12).
 - Whether the phone app lives in this repository (recommended: same repository, `src-tauri` mobile targets) or a separate one.
+
+## Phase 2: the live companion (proposal, added 2026-12-18 at the maintainer's request)
+
+Not built. Phase 1 above records on the phone and syncs afterwards. Phase 2 adds what the maintainer asked for: the phone **listens continuously and streams to the laptop while the meeting happens**, and the laptop sends **live hints, decisions and chat answers back to the phone**. Still no models on the phone.
+
+### What it would do
+- **Phone to laptop (audio):** the phone captures the microphone (or a headset microphone) and streams 16 kHz mono audio in small frames to the laptop. The laptop treats it as one more audio source of a meeting: the existing live transcription, live points, speaker labelling and notes then work as they do for the laptop microphone. A listening session ("continuous") is cut into meetings by the laptop's existing listen mode (voice activity, silence gaps), not by the phone.
+- **Laptop to phone (back-channel):** over the same connection the laptop pushes the live transcript lines (optional), the "now discussing" points, hints (automatic and on request), and decisions / action items as they are noticed. The phone shows them as a compact list and can vibrate for a hint.
+- **Chat on the phone:** a Chat screen sends the question to the laptop, where the laptop's own model answers from the person's meetings (and the chat actions ask for confirmation on the phone). The phone never holds the meetings or a model.
+- **Offline fallback:** if the connection drops, the phone keeps recording locally in segments (phase 1) and syncs when the laptop is back; nothing is lost, only the live hints.
+
+### Transport: what is realistic
+| Option | Fit | Notes |
+|---|---|---|
+| Local network (same Wi-Fi, or the phone's or laptop's hotspot), WebSocket over TLS with the pinned fingerprint from phase 1 pairing | **Recommended** | Enough bandwidth (16 kHz 16-bit mono is 256 kbit/s), two-way, works on both Android and iOS, the same pairing as phase 1 |
+| Bluetooth classic audio (headset profile) | Poor | Only gives 8 or 16 kHz telephone-quality audio, no data channel back, and the laptop would have to act as a headset |
+| Bluetooth Low Energy | Possible, later | About 1 Mbit/s at best, fragile in the background, needs its own pairing and a native plugin on each system; useful where there is no shared network |
+| Bluetooth tethering / USB | Possible, later | Gives an IP link, so the same WebSocket protocol runs over it with no new code on top |
+
+So "connected live via Bluetooth" is best met by running the same protocol over any IP link (Wi-Fi, hotspot, Bluetooth tethering, USB); a separate BLE audio path is not recommended before the Wi-Fi path has been used on a real phone.
+
+### Continuous listening: constraints to be honest about
+- **Consent:** recording people continuously is the biggest risk of this feature. The phone must show an unmissable listening state, keep the consent notice on screen, have a one-tap pause, and never run in the background without the visible notification (Android foreground service; iOS shows its own indicator). No covert mode, as in phase 1.
+- **Battery:** continuous capture plus streaming costs battery; voice-activity gating on the phone (send only while someone is speaking) is the first measure. To be measured on a real phone, not promised.
+- **Background limits:** Android foreground service works; **iOS suspends background apps aggressively** and live streaming there is the least certain part. Android first.
+- **Laptop must be awake and reachable;** the listener stays off by default and binds to the local network only when enabled (as PC-8).
+
+### Added requirements
+| ID | Requirement | How it is checked |
+|----|-------------|-------------------|
+| PC-15 | Phone speech reaches a transcript line on the laptop within 3 seconds on home Wi-Fi (about the same as the laptop microphone) | measured with a scripted clip |
+| PC-16 | A hint or decision produced on the laptop appears on the phone within 1 second of being produced | measured |
+| PC-17 | The connection dropping loses no recorded audio: recording continues locally and syncs afterwards (PC-6) | kill-the-Wi-Fi test |
+| PC-18 | The streamed audio is never sent anywhere except the paired laptop; the phone has only the local-network permission | manual packet check |
+| PC-19 | Pausing on the phone stops capture and streaming at once and shows it | manual |
+| PC-20 | Chat from the phone cannot change anything without a confirmation shown on the phone (same rule as chat actions on the laptop) | test |
+
+### Work slices (after phase 1's P4 to P7)
+| Slice | Content | Depends on | Size |
+|-------|---------|-----------|------|
+| **P10** | Laptop live-source: accept a streamed audio source from a paired phone into the existing live pipeline (core: a source that takes frames; shell: the WebSocket endpoint on the P4 listener); tests with a scripted frame stream | P4 | M |
+| **P11** | Phone live capture: stream frames while recording, reconnect, keep local segments as the fallback | P5, P10 | M |
+| **P12** | Back-channel: laptop pushes points, hints and decisions to the phone; compact list and vibration for a hint | P10, P11 | M |
+| **P13** | Chat on the phone through the laptop, with confirmation on the phone for actions | P12 | M |
+| **P14** | Optional: other links (Bluetooth tethering or USB documented; BLE only if the Wi-Fi path proves insufficient) | P11 | S to M |
+
+### Decisions needed from the maintainer
+1. Is streaming over the local network (Wi-Fi or hotspot) acceptable as "live", with Bluetooth only as an optional IP link later? (Recommended: yes.)
+2. Android first for the live mode, iOS later and best effort?
+3. Should the phone show the live transcript, or only points, hints and decisions? (Recommended: only points, hints and decisions; the transcript is large and the phone is for glancing.)
+4. Continuous listening: pause by default at the start of each session until the person taps start? (Recommended: yes, for consent.)

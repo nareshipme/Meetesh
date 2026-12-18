@@ -52,7 +52,7 @@ Done in the PR that added `notes_with_old_speaker_names` (see CHANGELOG). Not do
 - B20. Languages, next steps: measure on real recordings (Hindi, Telugu, Chinese, French, and Hindi-English / Telugu-English mixing); decide whether Telugu needs a different engine (AI4Bharat IndicConformer, Sarvam online speech-to-text); a with/without baseline for the English-notes instruction; Chat keyword search for Chinese questions; English-only parts (Hide ums, thread suggestions, name matching in other scripts); a per-meeting language override.
 
 - B3. Connect Teams, Outlook and Confluence inside Meetesh (decide with the maintainer; Graph needs admin consent in many companies).
-- B4. Phone companion, slices P4 to P9 (waiting for the decisions in `docs/design/phone-companion.md`).
+- B4. Phone companion, slices P4 to P9 (waiting for the decisions in `docs/design/phone-companion.md`). Phase 2 (live streaming from the phone, hints, decisions and chat sent back to it, P10 to P14) is designed there too (2026-12-18); nothing is built.
 - B5. Qwen3-ASR as a speech engine (task #54).
 - B6. Voice agent spike, measurement (task #58; see `docs/bench/voice/README.md`).
 - B7 (built, off by default; real-window check pending). Floating live-transcript widget: a small always-on-top window, popped out from the live screen, that shows the last few transcript lines over any app. Needs no new OS permission; needs a capability entry for the new window in `src-tauri/capabilities/default.json`. Off by default (Settings > Features), opacity and pin toggle, a hide button because it would show in a shared screen. To check on real machines: macOS full-screen apps and Spaces, Wayland (always-on-top is often ignored).
