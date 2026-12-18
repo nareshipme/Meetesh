@@ -20,6 +20,10 @@ jobs:
       # cache restores a build made on another one, so the real-Whisper test died with SIGILL (illegal
       # instruction) on an Ubuntu runner. A portable build also is what any released binary must be.
       GGML_NATIVE: "OFF"
+      # On macOS the runner's Homebrew now has OpenSSL 4, which llama.cpp's bundled HTTP library finds but cannot
+      # link ("Target cpp-httplib links to OpenSSL::SSL but the target was not found"). Meetesh never uses
+      # llama.cpp's HTTPS, so macOS builds without OpenSSL (build.rs forwards CMAKE_* variables to CMake).
+      CMAKE_DISABLE_FIND_PACKAGE_OpenSSL: ${{ matrix.os == 'macos-latest' && 'ON' || 'OFF' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,7 +31,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          key: portable-ggml
+          # the macOS suffix drops a cache whose CMake build was configured with OpenSSL found
+          key: portable-ggml${{ matrix.os == 'macos-latest' && '-nossl' || '' }}
       - name: Linux system libraries
         if: matrix.os == 'ubuntu-24.04'
         run: |
