@@ -129,3 +129,49 @@ fn a_recorded_track_is_read_in_pieces_and_progress_ends_at_one() {
     assert!(matches!(r, Err(Error::Cancelled)));
     std::fs::remove_dir_all(dir).ok();
 }
+
+#[test]
+fn two_voices_on_the_microphone_are_told_apart_even_with_the_other_side_recorded() {
+    let segs = [
+        line(0, 4_000, Source::System),
+        line(5_000, 9_000, Source::Mic),
+        line(10_000, 14_000, Source::Mic),
+        line(15_000, 19_000, Source::System),
+    ];
+    let sys = vec![turn(0, 0, 4_000), turn(1, 15_000, 19_000)];
+    let mic = vec![turn(0, 5_000, 9_000), turn(1, 10_000, 14_000)];
+    let l = label_tracks(&segs, &[(Source::System, sys), (Source::Mic, mic)]);
+    // the other side is Speaker 1 and 2 (0, 1); the two on the mic are 3 and 4 (2, 3): nobody shares a number
+    assert_eq!(l.labels, [Some(0), Some(2), Some(3), Some(1)]);
+    assert_eq!(l.turns[0].iter().map(|t| t.speaker).collect::<Vec<_>>(), [0, 1]);
+    assert_eq!(l.turns[1].iter().map(|t| t.speaker).collect::<Vec<_>>(), [2, 3]);
+}
+
+#[test]
+fn a_microphone_with_one_voice_stays_you() {
+    let segs = [line(0, 4_000, Source::System), line(5_000, 9_000, Source::Mic), line(10_000, 14_000, Source::System)];
+    let sys = vec![turn(0, 0, 4_000), turn(1, 10_000, 14_000)];
+    let mic = vec![turn(0, 5_000, 9_000)];
+    let l = label_tracks(&segs, &[(Source::System, sys), (Source::Mic, mic)]);
+    assert_eq!(l.labels, [Some(0), None, Some(1)]);
+    assert!(l.turns[1].is_empty(), "an unlabelled track gives no turns to fingerprint");
+}
+
+#[test]
+fn only_the_microphone_has_two_voices_so_it_takes_the_first_numbers() {
+    let segs = [line(0, 4_000, Source::System), line(5_000, 9_000, Source::Mic), line(10_000, 14_000, Source::Mic)];
+    let sys = vec![turn(0, 0, 4_000)];
+    let mic = vec![turn(0, 5_000, 9_000), turn(1, 10_000, 14_000)];
+    let l = label_tracks(&segs, &[(Source::System, sys), (Source::Mic, mic)]);
+    assert_eq!(l.labels, [None, Some(0), Some(1)]);
+}
+
+#[test]
+fn a_recording_with_only_the_microphone_works_as_before() {
+    let segs = [line(0, 4_000, Source::Mic), line(5_000, 9_000, Source::Mic)];
+    let mic = vec![turn(0, 0, 4_000), turn(1, 5_000, 9_000)];
+    let l = label_tracks(&segs, &[(Source::Mic, mic.clone())]);
+    assert_eq!(l.labels, label_lines(&segs, Source::Mic, &mic));
+    assert_eq!(tracks_to_label(false), [Source::Mic]);
+    assert_eq!(tracks_to_label(true), [Source::System, Source::Mic]);
+}

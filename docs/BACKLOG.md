@@ -43,6 +43,7 @@ Done in the PR that added `notes_with_old_speaker_names` (see CHANGELOG). Not do
 - N8 README GIFs for Threads, chat and grouping (mock UI); speakers GIF skipped (sample data has no named speakers).
 - N7 (part) Nudges on Home: quiet thread and my action due soon / overdue, suggestions only. Not done: "someone senior asked" (needs a way to say who is senior), the finished-meeting tabs Notes / Transcript / Actions / Threads with a right panel (C3), drag to reorder Now / Next / Later (DONE as drag between columns, not order inside a column).
 - N3 Optional category suggestion after each meeting: a Features switch (off by default) keeps a suggestion on the meeting to accept or dismiss; never applied by itself. Not done: suggestions from the model, non-English titles.
+- B21 (from the maintainer, 2026-12-18) Speaker detection on the microphone too (done, unmeasured on real audio) and a per-meeting keep-audio so Re-transcribe still works later (done). Not done: choosing another speech model or language just for one Re-transcribe; keeping speaker names across a re-transcribe.
 - N9 Version 0.1.5 prepared (package.json, lock files, tauri.conf.json, Cargo) with docs/releases/v0.1.5.md; not tagged or published. The nightly macOS artifact for this version was not checked yet.
 - N10 Voice spike night 5: Kokoro timing repeated and a consent design written as a proposal (docs/bench/voice); nothing cloned or built.
 

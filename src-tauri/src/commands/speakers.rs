@@ -12,7 +12,7 @@
 use std::sync::atomic::AtomicBool;
 
 use meetesh_core::audio::system_dir;
-use meetesh_core::diarize::{diarize_with_model, label_lines, track_to_label};
+use meetesh_core::diarize::{diarize_with_model, label_tracks, tracks_to_label};
 use meetesh_core::{Error, Result, Source};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -116,26 +116,47 @@ fn work(app: &AppHandle, meeting_id: i64, progress: &dyn Fn(f32)) -> Result<u8> 
         return Ok(0); // the audio is gone: nothing to work from
     }
     let segments = st.db.lock().unwrap().get_transcript(meeting_id)?;
-    let track = track_to_label(m.has_system_audio);
-    if !segments.iter().any(|s| s.source == track) {
+    // The other participants (if recorded) and the microphone are both worked on: two people can share one
+    // microphone. Voices are numbered across both so "Speaker 1" is never two people.
+    let tracks: Vec<Source> = tracks_to_label(m.has_system_audio).into_iter().filter(|t| segments.iter().any(|s| s.source == *t)).collect();
+    if tracks.is_empty() {
         return Ok(0);
     }
-    let dir = std::path::Path::new(&m.audio_dir);
-    let dir = if track == Source::System { system_dir(dir) } else { dir.to_path_buf() };
+    let base = std::path::Path::new(&m.audio_dir);
     let entry = st.diarize_model()?.clone();
-    let turns = diarize_with_model(&st.models.path(&entry), &dir, &AtomicBool::new(false), |p| progress(p))?;
-    let labels = label_lines(&segments, track, &turns);
+    let model = st.models.path(&entry);
+    let cancel = AtomicBool::new(false);
+    let n = tracks.len() as f32;
+    let mut work_tracks: Vec<(Source, std::path::PathBuf, Vec<meetesh_core::diarize::Turn>)> = vec![];
+    for (i, track) in tracks.iter().enumerate() {
+        let dir = if *track == Source::System { system_dir(base) } else { base.to_path_buf() };
+        let turns = diarize_with_model(&model, &dir, &cancel, |p| progress((i as f32 + p) / n))?;
+        work_tracks.push((*track, dir, turns));
+    }
+    let labelled = label_tracks(&segments, &work_tracks.iter().map(|(t, _, turns)| (*t, turns.clone())).collect::<Vec<_>>());
+    let labels = labelled.labels;
     st.db.lock().unwrap().set_speakers(meeting_id, &labels)?;
     // Remember what each voice sounds like (People). Never allowed to fail the labelling.
     if crate::commands::people::ready(&st) {
-        let fp = st.voiceprint_model().map(|e| st.models.path(e)).and_then(|m| meetesh_core::people::fingerprint_with_model(&m, &dir, &turns));
-        match fp {
-            Ok(prints) => {
-                if let Err(e) = st.db.lock().unwrap().store_meeting_voices(meeting_id, &prints) {
-                    log::warn!("voice fingerprints not stored: {e}");
-                }
+        let mut all = vec![];
+        let mut failed = None;
+        for ((_, dir, _), turns) in work_tracks.iter().zip(&labelled.turns) {
+            if turns.is_empty() {
+                continue;
             }
-            Err(e) => log::warn!("voice fingerprints skipped: {e}"),
+            let fp = st.voiceprint_model().map(|e| st.models.path(e)).and_then(|m| meetesh_core::people::fingerprint_with_model(&m, dir, turns));
+            match fp {
+                Ok(mut prints) => all.append(&mut prints),
+                Err(e) => failed = Some(e),
+            }
+        }
+        if let Some(e) = failed {
+            log::warn!("voice fingerprints skipped: {e}");
+        }
+        if !all.is_empty() {
+            if let Err(e) = st.db.lock().unwrap().store_meeting_voices(meeting_id, &all) {
+                log::warn!("voice fingerprints not stored: {e}");
+            }
         }
     }
     let mut seen: Vec<u8> = labels.iter().flatten().copied().collect();

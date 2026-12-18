@@ -207,6 +207,8 @@ pub fn run() {
             people::meeting_voice_speakers,
             retention::get_audio_retention,
             retention::set_audio_retention,
+            retention::set_audio_pinned,
+            retention::audio_pinned,
             listen_commands::get_listen_state,
             listen_commands::set_listening,
             listen_commands::pause_listening,

@@ -518,6 +518,15 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. Nothing is changed by a nudge; opening the thread is a normal click.
 5. Not tried by a person on the real app: the two shell commands are compiled only by CI.
 
+## 7r. Speakers on the microphone, and keeping a meeting's audio
+
+1. Settings > Features: Speaker labels on, and the speaker model downloaded (Models). Record a call with the other side recorded too, where two people speak into your microphone (or play a two-voice recording into it) for at least a few seconds each. Stop. Expected: after the transcript, the lines from your microphone show two names ("Speaker 3" and "Speaker 4" if the other side had two), not only "You". Rename one to a real name in the transcript; it applies to that meeting.
+2. Record with only one voice on your microphone. Expected: your lines stay "You".
+3. Record a meeting alone (no other side): two voices on the microphone are "Speaker 1" and "Speaker 2" as before.
+4. During a recording, open the meeting's ⋯ menu > **Keep this meeting's audio**. Stop. Expected: after the transcript the meeting still has its audio (Export audio is in the menu), although Settings > Audio is the default "delete". **Re-transcribe** (menu or the button on the Transcript tab) works on it.
+5. ⋯ > **Stop keeping this meeting's audio** before the transcript is complete: the audio is deleted as usual afterwards.
+6. Not tried by a person on the real app: the microphone labelling and the two menu commands are shell code that only CI compiles. The model was only measured on text-to-speech meetings on one track.
+
 ## 7q. Drag a thread between Now, Next and Later
 
 1. Mark at least two threads (one Now, one Next). Home > **Where things stand** shows the columns.

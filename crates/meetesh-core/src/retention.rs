@@ -74,6 +74,22 @@ fn from_id(db: &Db) -> i64 {
     db.get_setting(FROM_KEY).ok().flatten().and_then(|s| s.parse().ok()).unwrap_or(i64::MAX)
 }
 
+fn pin_key(id: i64) -> String {
+    format!("audio.pinned.{id}")
+}
+
+/// Keep (or stop keeping) the audio of one meeting whatever the policy says, so that it can be transcribed
+/// again or its speakers told apart again later. Has to be set before the audio is deleted: under the default
+/// policy that is the moment the transcript is complete, so it is meant to be set while recording.
+pub fn set_pinned(db: &Db, id: i64, pinned: bool) -> Result<()> {
+    db.get_meeting(id)?;
+    db.set_setting(&pin_key(id), if pinned { "1" } else { "0" })
+}
+
+pub fn is_pinned(db: &Db, id: i64) -> bool {
+    db.get_setting(&pin_key(id)).ok().flatten().as_deref() == Some("1")
+}
+
 /// Has this meeting audio that the rule may delete? (Never one being recorded or recovered after a crash:
 /// that audio may be all there is.)
 fn deletable(m: &Meeting, from: i64) -> bool {
@@ -103,7 +119,7 @@ fn has_text(db: &Db, id: i64) -> bool {
 /// was transcribed). Returns whether audio was deleted.
 pub fn on_transcript_complete(db: &Db, id: i64) -> Result<bool> {
     let m = db.get_meeting(id)?;
-    if policy(db) == Policy::Delete && deletable(&m, from_id(db)) && has_text(db, id) {
+    if policy(db) == Policy::Delete && deletable(&m, from_id(db)) && !is_pinned(db, id) && has_text(db, id) {
         remove_audio(db, id)?;
         return Ok(true);
     }
@@ -119,7 +135,7 @@ pub fn sweep(db: &Db, now: i64, busy: &[i64]) -> Result<Vec<i64>> {
     for m in db.list_meetings()? {
         let old = now - m.created_at >= i64::from(n) * DAY;
         // a transcript exists: otherwise the audio is the only record of the meeting
-        if old && deletable(&m, from) && !busy.contains(&m.id) && !m.transcript_model.is_empty() && has_text(db, m.id) {
+        if old && deletable(&m, from) && !is_pinned(db, m.id) && !busy.contains(&m.id) && !m.transcript_model.is_empty() && has_text(db, m.id) {
             remove_audio(db, m.id)?;
             cleared.push(m.id);
         }
@@ -229,6 +245,42 @@ mod tests {
             assert!(!on_transcript_complete(&db, m.id).unwrap());
         }
         assert!(Path::new(&m.audio_dir).exists());
+        std::fs::remove_dir_all(r).ok();
+    }
+
+    #[test]
+    fn a_pinned_meeting_keeps_its_audio_whatever_the_policy_says() {
+        let r = root("pin");
+        let db = Db::open_in_memory().unwrap();
+        init(&db).unwrap();
+        let m = meeting(&db, &r, true);
+        assert!(!is_pinned(&db, m.id));
+        set_pinned(&db, m.id, true).unwrap();
+        assert!(is_pinned(&db, m.id));
+        assert!(!on_transcript_complete(&db, m.id).unwrap(), "default policy, but pinned");
+        assert!(Path::new(&m.audio_dir).exists());
+        // a "keep N days" sweep leaves it too
+        set_policy(&db, Policy::Days(7)).unwrap();
+        assert!(sweep(&db, m.created_at + 30 * DAY, &[]).unwrap().is_empty());
+        assert!(Path::new(&m.audio_dir).exists());
+        // unpinned, the rule applies again
+        set_policy(&db, Policy::Delete).unwrap();
+        set_pinned(&db, m.id, false).unwrap();
+        assert!(on_transcript_complete(&db, m.id).unwrap());
+        assert!(!Path::new(&m.audio_dir).exists());
+        std::fs::remove_dir_all(r).ok();
+    }
+
+    #[test]
+    fn pinning_only_one_meeting_leaves_the_others_to_the_rule() {
+        let r = root("pin-one");
+        let db = Db::open_in_memory().unwrap();
+        init(&db).unwrap();
+        let (a, b) = (meeting(&db, &r, true), meeting(&db, &r, true));
+        set_pinned(&db, a.id, true).unwrap();
+        assert!(!on_transcript_complete(&db, a.id).unwrap());
+        assert!(on_transcript_complete(&db, b.id).unwrap());
+        assert!(set_pinned(&db, 9_999, true).is_err(), "no such meeting");
         std::fs::remove_dir_all(r).ok();
     }
 
