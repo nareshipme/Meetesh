@@ -490,6 +490,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. **Do it**. Expected: "Done: Star …" with **Undo**; the meeting is starred. **Undo**: the star is gone.
 3. Type `set the category of <part of a title> to Customer`; **Do it**; the meeting's category is Customer; **Undo** restores the old one.
 4. Type `add action 'Send the invoice' to thread <part of a thread name>`; the box says which thread and which meeting it is filed under; **Do it**; the action is in the thread's open actions; **Undo** removes it.
+4b. Type `rename thread <part of a thread name> to <new name>`; the box names the old and new name; **Do it**; the thread has the new name everywhere; **Undo** brings the old name back. A new name equal to the old one, or a thread that does not exist, is explained and changes nothing.
 5. A title that fits two meetings (for example `star acme` with two Acme meetings): Chat lists the matches and changes nothing.
 6. **Cancel** on any box: nothing changes. An ordinary question ("What did we decide about pricing?") still gets a model answer.
 7. Not tried by a person yet on the real app: the two shell commands (`chat_propose`, `chat_apply`) are compiled only by CI.
