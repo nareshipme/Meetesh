@@ -526,6 +526,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 3. Settings > Models still shows the model and language you had before. Start a new recording: it uses the Settings choice again.
 4. Pick an English-only model: the language list is greyed with "This model is English only."
 5. Not tried by a person on the real app: the command is compiled only by CI; the bar and progress were checked with the mock backend.
+
 ## 7s. Order inside Now / Next / Later
 
 1. Have two threads marked Now (Threads page, priority menu). Home shows both under NOW.
