@@ -539,6 +539,13 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. Turn off: the code disappears and connections stop. Quit and reopen the app with it on: it is on again. While it is off the panel only says how many phones stay paired; the list and Remove are shown while it is on.
 5. Not tried by a person on the real app.
 
+## 7y. The phone app on a laptop (before there is a phone build)
+
+1. Laptop A runs Meetesh (Settings > Phone: turn on, **Pair a phone**; copy the code text, it starts with `meetesh://pair?`). QR scanning is not built: the QR picture cannot be copied, so for now read the text from a debug build, or test with `cargo test -p meetesh-sync`.
+2. On another computer on the same Wi-Fi (or the same one): `cd phone-app && npx tauri dev`, paste the code, **Pair this phone**. The banner should turn green "Listening" and the laptop's Settings > Phone should list the phone as connected.
+3. On the laptop choose that phone as the microphone when starting a recording ("Meetesh phone (over Wi-Fi)"); speak near the second computer; the transcript fills. **Pause** on the phone app: the laptop gets nothing, the app says Paused.
+4. Not tried by a person; the Android/iOS builds are not tried at all (CI job `phone-android` is manual).
+
 ## 7x. The phone screen (browser preview only)
 
 1. `npm run dev`, open `http://localhost:1420/?mock&phone` (use the port Vite prints) at a narrow width.

@@ -6,3 +6,4 @@ src-tauri/gen
 *.db-wal
 *.db-shm
 __pycache__
+phone-app/src-tauri/gen

@@ -1,0 +1,166 @@
+//! The Meetesh phone app. It listens by itself once paired, sends the sound to the laptop over the local network, and
+//! shows only the points, hints and decisions the laptop sends back. One tap pauses (the microphone is closed).
+//! Everything that decides something lives in `meetesh-sync`; this file connects it to a window and a microphone.
+
+mod mic;
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use meetesh_sync::{PairedLaptop, PhoneAppState, PhoneModel, PhoneSession, SessionEvent};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+const CHANGED: &str = "phone-app-changed";
+
+struct App {
+    dir: PathBuf,
+    laptop: Mutex<Option<PairedLaptop>>,
+    model: Mutex<Arc<PhoneModel>>,
+    session: Mutex<Option<Arc<PhoneSession>>>,
+    mic: Mutex<Option<mic::Mic>>,
+}
+
+type CmdResult<T> = Result<T, String>;
+
+impl App {
+    fn file(&self) -> PathBuf {
+        self.dir.join("laptop.json")
+    }
+
+    fn save(&self) {
+        match self.laptop.lock().unwrap().as_ref() {
+            Some(l) => {
+                let _ = std::fs::create_dir_all(&self.dir);
+                if let Err(e) = std::fs::write(self.file(), l.to_json()) {
+                    log::warn!("could not keep the pairing: {e}");
+                }
+            }
+            None => {
+                let _ = std::fs::remove_file(self.file());
+            }
+        }
+    }
+
+    fn state(&self) -> PhoneAppState {
+        self.model.lock().unwrap().state()
+    }
+}
+
+/// Open or close the microphone to match `paused`, and give audio to the session while it is open.
+fn sync_mic(app: &App, paused: bool) -> Result<(), String> {
+    let mut mic = app.mic.lock().unwrap();
+    if paused {
+        if let Some(m) = mic.take() {
+            m.stop();
+        }
+        return Ok(());
+    }
+    if mic.is_none() {
+        let session = app.session.lock().unwrap().clone().ok_or("Not paired")?;
+        *mic = Some(mic::Mic::start(Arc::new(move |s: &[f32]| session.push_audio(s)))?);
+    }
+    Ok(())
+}
+
+/// Connect to the paired laptop and start listening. Must run inside the async runtime.
+fn start_session(handle: &AppHandle, app: &App) {
+    let Some(laptop) = app.laptop.lock().unwrap().clone() else { return };
+    let model = Arc::new(PhoneModel::new(Some(&laptop)));
+    *app.model.lock().unwrap() = model.clone();
+    let h = handle.clone();
+    let on_event: Arc<dyn Fn(SessionEvent) + Send + Sync> = Arc::new(move |e| {
+        let app = h.state::<App>();
+        if let SessionEvent::Paired { key } = &e {
+            if let Some(l) = app.laptop.lock().unwrap().as_mut() {
+                l.key = key.clone();
+                l.secret.clear(); // the one-time secret is spent
+            }
+            app.save();
+        }
+        model.apply(&e);
+        let _ = h.emit(CHANGED, ());
+    });
+    let session = Arc::new(PhoneSession::start(laptop.session_config(), on_event));
+    if let Some(old) = app.session.lock().unwrap().replace(session) {
+        old.stop();
+    }
+    // Listening starts by itself.
+    if let Err(e) = sync_mic(app, false) {
+        log::warn!("the microphone did not start: {e}");
+    }
+}
+
+fn stop_all(app: &App) {
+    let _ = sync_mic(app, true);
+    if let Some(s) = app.session.lock().unwrap().take() {
+        s.stop();
+    }
+}
+
+#[tauri::command]
+fn phone_app_state(app: State<App>) -> PhoneAppState {
+    app.state()
+}
+
+#[tauri::command]
+async fn phone_app_pair(handle: AppHandle, app: State<'_, App>, uri: String) -> CmdResult<PhoneAppState> {
+    let laptop = PairedLaptop::from_code(&uri, &phone_name())?;
+    stop_all(&app);
+    *app.laptop.lock().unwrap() = Some(laptop);
+    app.save();
+    start_session(&handle, &app);
+    Ok(app.state())
+}
+
+#[tauri::command]
+fn phone_app_set_paused(app: State<App>, paused: bool) -> CmdResult<PhoneAppState> {
+    if let Some(s) = app.session.lock().unwrap().as_ref() {
+        s.set_paused(paused);
+    }
+    app.model.lock().unwrap().set_paused(paused);
+    sync_mic(&app, paused)?;
+    Ok(app.state())
+}
+
+#[tauri::command]
+fn phone_app_forget(app: State<App>) -> PhoneAppState {
+    stop_all(&app);
+    *app.laptop.lock().unwrap() = None;
+    app.save();
+    *app.model.lock().unwrap() = Arc::new(PhoneModel::new(None));
+    app.state()
+}
+
+/// What the laptop calls this phone in its list.
+fn phone_name() -> String {
+    std::env::var("MEETESH_PHONE_NAME").unwrap_or_else(|_| "Phone".to_string())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            let laptop = std::fs::read_to_string(dir.join("laptop.json")).ok().and_then(|t| PairedLaptop::from_json(&t));
+            let paired = laptop.is_some();
+            app.manage(App {
+                dir,
+                model: Mutex::new(Arc::new(PhoneModel::new(laptop.as_ref()))),
+                laptop: Mutex::new(laptop),
+                session: Mutex::new(None),
+                mic: Mutex::new(None),
+            });
+            if paired {
+                // Paired before: listening comes back by itself.
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let app = handle.state::<App>();
+                    start_session(&handle, &app);
+                });
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![phone_app_state, phone_app_pair, phone_app_set_paused, phone_app_forget])
+        .run(tauri::generate_context!())
+        .expect("error while running the Meetesh phone app");
+}
