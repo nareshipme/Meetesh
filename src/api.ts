@@ -535,6 +535,7 @@ export const api = {
   tracksList: () => invoke<Track[]>("tracks_list"),
   trackDetail: (id: number) => invoke<TrackDetail>("track_detail", { id }),
   meetingAssistLog: (meetingId: number) => invoke<AssistEntry[]>("meeting_assist_log", { meetingId }),
+  meetingActions: (meetingId: number) => invoke<TrackAction[]>("meeting_actions", { meetingId }),
   meetingTracks: (meetingId: number) => invoke<TrackSegment[]>("meeting_tracks", { meetingId }),
   trackRename: (id: number, name: string) => invoke<void>("track_rename", { id, name }),
   homeNudges: () => invoke<Nudge[]>("home_nudges"),

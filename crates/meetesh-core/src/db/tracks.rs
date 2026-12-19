@@ -142,6 +142,13 @@ impl Db {
         Ok(rows)
     }
 
+    /// Every action that came out of one meeting (also those not filed under a thread), open ones first.
+    pub fn meeting_actions(&self, meeting_id: i64) -> Result<Vec<TrackAction>> {
+        let mut stmt = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at FROM track_actions WHERE meeting_id = ?1 AND hold < 2 ORDER BY done, id")?;
+        let rows: Vec<_> = stmt.query_map(params![meeting_id], action_row)?.collect::<std::result::Result<_, _>>()?;
+        Ok(rows)
+    }
+
     pub fn candidate_segments(&self) -> Result<Vec<TrackSegment>> {
         let mut stmt = self.conn.prepare(&format!("SELECT {SEG_COLS} FROM track_segments s JOIN meetings m ON m.id = s.meeting_id WHERE s.state = 'candidate' ORDER BY m.created_at DESC LIMIT 200"))?;
         let rows: Vec<_> = stmt.query_map([], seg_row)?.collect::<std::result::Result<_, _>>()?;
@@ -569,6 +576,28 @@ impl Db {
         }
         tx.commit()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod meeting_actions_tests {
+    use super::*;
+
+    #[test]
+    fn a_meetings_actions_list_open_first_and_only_that_meeting() {
+        let db = Db::open_in_memory().unwrap();
+        let m1 = db.create_meeting(Some("one")).unwrap().id;
+        let m2 = db.create_meeting(Some("two")).unwrap().id;
+        for (m, t) in [(m1, "send the draft"), (m1, "book a room"), (m2, "other meeting")] {
+            db.conn.execute("INSERT INTO track_actions (track_id, meeting_id, text, created_at) VALUES (NULL, ?1, ?2, 1)", params![m, t]).unwrap();
+        }
+        let first = db.meeting_actions(m1).unwrap();
+        assert_eq!(first.iter().map(|a| a.text.as_str()).collect::<Vec<_>>(), ["send the draft", "book a room"]);
+        db.set_actions_done(&[first[0].id], true).unwrap();
+        let after = db.meeting_actions(m1).unwrap();
+        assert_eq!(after[0].text, "book a room", "open first");
+        assert!(after[1].done);
+        assert!(db.meeting_actions(m2).unwrap().len() == 1);
     }
 }
 

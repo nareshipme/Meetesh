@@ -271,6 +271,12 @@ pub fn meeting_tracks(state: State<AppState>, meeting_id: i64) -> Result<Vec<Tra
     state.db.lock().unwrap().track_segments_of_meeting(meeting_id)
 }
 
+/// Every action that came out of one meeting.
+#[tauri::command]
+pub fn meeting_actions(state: State<AppState>, meeting_id: i64) -> Result<Vec<meetesh_core::db::TrackAction>> {
+    state.db.lock().unwrap().meeting_actions(meeting_id)
+}
+
 #[tauri::command]
 pub fn track_rename(app: AppHandle, state: State<AppState>, id: i64, name: String) -> Result<()> {
     correct(&app, &state, |db| db.rename_track(id, &name))

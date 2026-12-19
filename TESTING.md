@@ -531,6 +531,13 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. Pick an English-only model: the language list is greyed with "This model is English only."
 5. Not tried by a person on the real app: the command is compiled only by CI; the bar and progress were checked with the mock backend.
 
+## 7v. Actions tab in a finished meeting
+
+1. Open a finished meeting that has action items (Threads switched on in Settings > Features). The tab **Actions** sits after Transcript.
+2. It lists this meeting's actions, open ones first: "For you / For Name", "Asked by …", due date, and the thread name (click opens the thread).
+3. Tick one: it moves down and is struck through; the same action is ticked on its thread page. A meeting without actions says so.
+4. Not tried by a person on the real app.
+
 ## 7u. Someone senior asked
 
 1. Settings > Profile: your name and a nickname (so actions are known to be yours), and **Senior people**: a name you have heard in a meeting, for example `Dana Rao`. Save.
