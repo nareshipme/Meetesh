@@ -282,6 +282,12 @@ pub fn track_set_priority(app: AppHandle, state: State<AppState>, id: i64, prior
     correct(&app, &state, |db| db.set_track_priority(id, &priority))
 }
 
+/// Put a thread in a Now / Next / Later column just before another thread (or last). Only the person does this.
+#[tauri::command]
+pub fn track_place(app: AppHandle, state: State<AppState>, id: i64, priority: String, before: Option<i64>) -> Result<()> {
+    correct(&app, &state, |db| db.place_track(id, &priority, before))
+}
+
 #[tauri::command]
 pub fn track_merge(app: AppHandle, state: State<AppState>, from: i64, into: i64) -> Result<()> {
     correct(&app, &state, |db| db.merge_tracks(from, into))

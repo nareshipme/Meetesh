@@ -222,6 +222,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         sources    TEXT    NOT NULL DEFAULT '[]',
         created_at INTEGER NOT NULL
      );",
+    // 23: the order of threads inside a Now / Next / Later column (set by dragging on Home; lower comes first).
+    "ALTER TABLE tracks ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// Values of `Meeting::title_source`.

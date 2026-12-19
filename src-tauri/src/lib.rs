@@ -148,6 +148,7 @@ pub fn run() {
             tracks::meeting_tracks,
             tracks::track_rename,
             tracks::track_set_priority,
+            tracks::track_place,
             tracks::thread_suggestions,
             tracks::hide_thread_suggestion,
             tracks::home_nudges,
