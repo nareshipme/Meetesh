@@ -25,8 +25,8 @@ jobs:
         run: |
           export NDK_HOME="$ANDROID_NDK_HOME"
           echo "NDK at $NDK_HOME, SDK at $ANDROID_HOME"
-          npx --prefix .. tauri android init --ci
-          npx --prefix .. tauri android build --debug --apk --target aarch64
+          npm run tauri -- android init --ci
+          npm run tauri -- android build --debug --apk --target aarch64
       - uses: actions/upload-artifact@v4
         with:
           name: phone-app-android-debug

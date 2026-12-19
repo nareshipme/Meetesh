@@ -1,0 +1,8 @@
+{
+  "name": "meetesh-phone",
+  "private": true,
+  "description": "Only here so that `npm run tauri` inside phone-app finds the phone app's project, not the laptop app's (the Android build runs it from here).",
+  "scripts": {
+    "tauri": "../node_modules/.bin/tauri"
+  }
+}
