@@ -102,7 +102,7 @@ fn segments(lines: Lines) -> Vec<TranscriptSegment> {
 #[test]
 fn profile_in_the_notes_prompt_with_and_without() {
     let Some(a) = model() else { return eprintln!("skipped: MEETESH_TEST_ASSIST_MODEL not set") };
-    let profile = Profile { name: "Priya Nair".into(), nicknames: vec!["Priya".into()], role: "product lead".into(), about: "I work on fintech pricing for small banks".into() };
+    let profile = Profile { name: "Priya Nair".into(), nicknames: vec!["Priya".into()], role: "product lead".into(), about: "I work on fintech pricing for small banks".into(), senior: vec![] };
     let ways: [(&str, String); 3] = [("none", String::new()), ("name", profile.notes_line(false)), ("name+work", profile.notes_line(true))];
     let work_words = ["fintech", "pricing", "bank", "product lead"];
 
