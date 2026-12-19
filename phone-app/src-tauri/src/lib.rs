@@ -48,6 +48,12 @@ impl App {
 
 /// Open or close the microphone to match `paused`, and give audio to the session while it is open.
 fn sync_mic(app: &App, paused: bool) -> Result<(), String> {
+    let result = open_or_close_mic(app, paused);
+    app.model.lock().unwrap().set_mic(result.clone().map(|_| !paused));
+    result
+}
+
+fn open_or_close_mic(app: &App, paused: bool) -> Result<(), String> {
     let mut mic = app.mic.lock().unwrap();
     if paused {
         if let Some(m) = mic.take() {
@@ -88,6 +94,24 @@ fn start_session(handle: &AppHandle, app: &App) {
     if let Err(e) = sync_mic(app, false) {
         log::warn!("the microphone did not start: {e}");
     }
+    // If it could not start (the permission is still being asked, another app has the microphone), try again until it
+    // does: the person should not have to find out that nothing is being heard.
+    let h = handle.clone();
+    let mine = app.session.lock().unwrap().clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let app = h.state::<App>();
+        let current = app.session.lock().unwrap().clone();
+        match (&current, &mine) {
+            (Some(a), Some(b)) if Arc::ptr_eq(a, b) => {}
+            _ => return, // forgotten or replaced by another session
+        }
+        let st = app.state();
+        if !st.paused && !st.mic_open {
+            let _ = sync_mic(&app, false); // records the reason if it fails again
+            let _ = h.emit(CHANGED, ());
+        }
+    });
 }
 
 fn stop_all(app: &App) {

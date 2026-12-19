@@ -56,6 +56,10 @@ pub struct PhoneAppState {
     pub status: String,
     pub message: String,
     pub paused: bool,
+    /// Whether the microphone is open right now (false while paused).
+    pub mic_open: bool,
+    /// Why the microphone is not open when it should be (no permission, in use by another app...).
+    pub mic_error: String,
     pub points: Vec<String>,
     pub hints: Vec<String>,
     pub decisions: Vec<String>,
@@ -76,6 +80,8 @@ impl PhoneModel {
                 status: "connecting".into(),
                 message: String::new(),
                 paused: false,
+                mic_open: false,
+                mic_error: String::new(),
                 points: vec![],
                 hints: vec![],
                 decisions: vec![],
@@ -88,7 +94,26 @@ impl PhoneModel {
     }
 
     pub fn set_paused(&self, paused: bool) {
-        self.state.lock().unwrap().paused = paused;
+        let mut s = self.state.lock().unwrap();
+        s.paused = paused;
+        if paused {
+            s.mic_error.clear();
+        }
+    }
+
+    /// The microphone was opened (Ok) or could not be (Err with the reason), or was closed on purpose (Ok(false)).
+    pub fn set_mic(&self, r: Result<bool, String>) {
+        let mut s = self.state.lock().unwrap();
+        match r {
+            Ok(open) => {
+                s.mic_open = open;
+                s.mic_error.clear();
+            }
+            Err(e) => {
+                s.mic_open = false;
+                s.mic_error = e;
+            }
+        }
     }
 
     /// Fold what the session reports into what is shown.
@@ -160,6 +185,10 @@ mod tests {
         assert_eq!(m.state().status, "offline");
         m.apply(&SessionEvent::Refused { message: "removed".into() });
         assert_eq!((m.state().status.as_str(), m.state().message.as_str()), ("refused", "removed"));
+        m.set_mic(Err("no permission".into()));
+        assert!(!m.state().mic_open && m.state().mic_error == "no permission");
+        m.set_mic(Ok(true));
+        assert!(m.state().mic_open && m.state().mic_error.is_empty());
         m.set_paused(true);
         assert!(m.state().paused);
         assert!(!PhoneModel::new(None).state().paired);

@@ -147,7 +147,7 @@ export function installMock(variant: string) {
   const dismissed = new Set<string>();
   const mcpInfo = () => ({ enabled: isAct("mcp"), command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"], config: JSON.stringify({ mcpServers: { meetesh: { command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"] } } }, null, 2) });
   const peopleState = () => ({ enabled: isAct("people"), labels_on: isAct("speaker_labels"), model_installed: isInstalled("wespeaker-resnet34"), people: people.map((p) => ({ ...p })) });
-  const pa = { paired: false, laptop: "", status: "connected", message: "", paused: false, points: [] as string[], hints: [] as string[], decisions: [] as string[] };
+  const pa = { paired: false, laptop: "", status: "connected", message: "", paused: false, mic_open: true, mic_error: "", points: [] as string[], hints: [] as string[], decisions: [] as string[] };
   const paState = () => ({ ...pa, points: [...pa.points], hints: [...pa.hints], decisions: [...pa.decisions] });
   let phoneOn = false;
   let phones: any[] = [];
@@ -1095,7 +1095,7 @@ let chatSeq = 0;
           if (!String(a.uri).startsWith("meetesh://pair?")) throw "That is not a Meetesh pairing code";
           Object.assign(pa, { paired: true, laptop: "192.168.1.20", status: "connected", paused: false, points: ["Renewal terms for the Acme contract", "Price is the open question", "Legal wants the draft by Friday"], hints: ["Ask whether the discount applies to the second year as well."], decisions: ["Ship the pricing page on Friday"] });
           return paState();
-        case "phone_app_set_paused": pa.paused = !!a.paused; return paState();
+        case "phone_app_set_paused": pa.paused = !!a.paused; pa.mic_open = !pa.paused; return paState();
         case "phone_app_forget": Object.assign(pa, { paired: false, laptop: "", points: [], hints: [], decisions: [], paused: false }); return paState();
         case "phone_info": return phoneStatus();
         case "set_phone_enabled": phoneOn = !!a.on; return phoneStatus();
