@@ -523,6 +523,8 @@ let chatSeq = 0;
             { id: 4, meeting_id: a.meetingId, kind: "hint", trigger: "", text: "Summarise the three open points before the call ends.", items: [], created_at: t0 + 900 },
           ];
         }
+        case "meeting_actions":
+          return tActions.filter((x) => x.meeting_id === a.meetingId).sort((x, y) => Number(x.done) - Number(y.done) || x.id - y.id).map((x) => ({ ...x }));
         case "meeting_tracks":
           return tSegs.filter((x) => x.meeting_id === a.meetingId && x.track_id).map((x) => ({ ...x }));
         case "track_rename":

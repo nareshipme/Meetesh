@@ -20,6 +20,7 @@ import Menu, { type MenuItem } from "./Menu";
 import Recorder from "./Recorder";
 import SummaryPanel from "./SummaryPanel";
 import Tabs from "./Tabs";
+import MeetingActions from "./MeetingActions";
 import MeetingTracks from "./MeetingTracks";
 import TranscriptList from "./TranscriptList";
 
@@ -46,7 +47,7 @@ interface Props {
   onOpenTrack: (id: number) => void;
 }
 
-type TabId = "notes" | "transcript" | "assist" | "goals" | "threads";
+type TabId = "notes" | "transcript" | "assist" | "goals" | "threads" | "actions";
 
 export default function MeetingView(props: Props) {
   const { meeting, recording, notify, onChange, onBack, onDeleted } = props;
@@ -310,6 +311,7 @@ function LiveView({ meeting, modelReady, assistReady, assistLoad, notify, onChan
 /** After (or before) recording: tabs for the notes, the transcript and the goals. */
 function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersReady, speakersAvailable, notify, onChange, onOpenSettings, autoConsent, onConsentClosed, transcript, labelled, twoSided, hasAudio, audioKept }: Props & { transcript: TranscriptState; labelled: boolean; twoSided: boolean; hasAudio: boolean; audioKept: boolean }) {
   const { isActive } = useFeatures(); // a hook: it must run before any early return below
+  const [openActions, setOpenActions] = useState(0);
   const [tab, setTab] = useState<TabId>(meeting.summary ? "notes" : "transcript");
   const [writing, setWriting] = useState(false); // notes are being written
   // "Hide ums and repeated words" while reading the transcript (remembered; display only)
@@ -376,7 +378,7 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
         tabs={[
           { id: "notes", label: "Notes", badge: writing ? <span className="tab-dot busy" aria-label="being written" /> : undefined },
           { id: "transcript", label: "Transcript", badge: transcript.segments.length ? <span className="tab-count">{transcript.segments.length}</span> : undefined },
-          ...(isActive("tracks") ? [{ id: "threads", label: "Threads" }] : []),
+          ...(isActive("tracks") ? [{ id: "actions", label: "Actions", badge: openActions > 0 ? <span className="tab-count">{openActions}</span> : undefined }, { id: "threads", label: "Threads" }] : []),
           ...(assistLog.length > 0 ? [{ id: "assist", label: "Assist", badge: <span className="tab-count">{assistLog.length}</span> }] : []),
           { id: "goals", label: "Goals", badge: meeting.agenda ? <span className="tab-dot" aria-label="has text" /> : undefined },
         ]}
@@ -448,6 +450,7 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
             {meeting.transcript_model && transcript.segments.length > 0 && <small className="muted model-note">Model: {meeting.transcript_model}</small>}
           </>
         )}
+        {tab === "actions" && <MeetingActions meetingId={meeting.id} notify={notify} onOpenTrack={onOpenTrack} onOpenCount={setOpenActions} />}
         {tab === "threads" && <MeetingTracks meetingId={meeting.id} notify={notify} onOpenTrack={onOpenTrack} />}
         {tab === "assist" && <AssistHistory entries={assistLog} />}
         {tab === "goals" && <AgendaField plain meeting={meeting} notify={notify} onChange={onChange} />}

@@ -146,6 +146,7 @@ pub fn run() {
             tracks::tracks_list,
             tracks::track_detail,
             tracks::meeting_tracks,
+            tracks::meeting_actions,
             tracks::track_rename,
             tracks::track_set_priority,
             tracks::track_place,
