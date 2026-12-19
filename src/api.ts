@@ -628,7 +628,7 @@ export const api = {
   logDir: () => invoke<string | null>("log_dir"),
   onModelLoad: (cb: (e: ModelLoadEvent) => void) => listen<ModelLoadEvent>("model-load", (e) => cb(e.payload)),
   getTranscript: (id: number) => invoke<TranscriptSegment[]>("get_transcript", { id }),
-  transcribeMeeting: (id: number) => invoke<void>("transcribe_meeting", { id }),
+  transcribeMeeting: (id: number, modelId: string | null = null, language: string | null = null) => invoke<void>("transcribe_meeting", { id, modelId, language }),
   cancelTranscription: () => invoke<void>("cancel_transcription"),
   activeTranscription: () => invoke<number | null>("active_transcription"),
   onDownload: (cb: (e: DownloadEvent) => void) => listen<DownloadEvent>("model-download", (e) => cb(e.payload)),

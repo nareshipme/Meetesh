@@ -56,10 +56,10 @@ export function useTranscript(meeting: Meeting, notify: Notify, onChange: () => 
     };
   }, [meeting.id, load, notify, onChange]);
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (modelId: string | null = null, language: string | null = null) => {
     try {
       setProgress(0);
-      await api.transcribeMeeting(meeting.id);
+      await api.transcribeMeeting(meeting.id, modelId, language);
     } catch (e) {
       setProgress(null);
       notify("error", errorText(e));
