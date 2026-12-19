@@ -628,3 +628,24 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .phone-qr img { background: #fff; padding: 6px; border-radius: 8px; }
 .phone-list { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 6px; }
 .phone-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* The phone app: one column, big targets, the listening state first */
+.phone-app { max-width: 520px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-height: 100vh; box-sizing: border-box; }
+.phone-app h1 { margin: 4px 0; font-size: 22px; }
+.phone-app h2 { margin: 6px 0 2px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.phone-app ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.phone-app li.now { font-weight: 600; }
+.phone-code { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.phone-code textarea { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--fg); }
+.phone-state { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); }
+.phone-state strong { font-size: 20px; }
+.phone-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--muted); flex: none; }
+.phone-state.live { border-color: var(--ok); }
+.phone-state.live .phone-dot { background: var(--ok); animation: pulse 1.4s ease-in-out infinite; }
+.phone-state.paused { border-color: var(--warn); background: var(--warn-soft); }
+.phone-state.paused .phone-dot { background: var(--warn); }
+.phone-state.bad { border-color: var(--danger); background: var(--danger-soft); }
+.phone-state.bad .phone-dot { background: var(--danger); }
+.phone-big { min-height: 64px; font-size: 20px; font-weight: 600; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); color: var(--fg); }
+.phone-big.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.phone-big:disabled { opacity: .5; }

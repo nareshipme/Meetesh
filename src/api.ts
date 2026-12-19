@@ -363,6 +363,18 @@ export interface PhoneStatus {
   /** Ids of the phones connected right now. */
   connected: number[];
 }
+/** What the phone app shows (the Meetesh phone app, not the laptop). */
+export interface PhoneAppState {
+  paired: boolean;
+  laptop: string;
+  status: "connecting" | "connected" | "offline" | "refused";
+  /** Why the laptop refused this phone (when status is "refused"). */
+  message: string;
+  paused: boolean;
+  points: string[];
+  hints: string[];
+  decisions: string[];
+}
 export interface PairOffer {
   /** What the QR code carries. */
   uri: string;
@@ -695,6 +707,11 @@ export const api = {
   namedSpeakers: () => invoke<NamedSpeaker[]>("named_speakers"),
   renameSpeakerEverywhere: (old: string, name: string) => invoke<number>("rename_speaker_everywhere", { old, new: name }),
   renameSpeaker: (id: number, speaker: number, name: string) => invoke<void>("rename_speaker", { id, speaker, name }),
+  phoneAppState: () => invoke<PhoneAppState>("phone_app_state"),
+  phoneAppPair: (uri: string) => invoke<PhoneAppState>("phone_app_pair", { uri }),
+  phoneAppSetPaused: (paused: boolean) => invoke<PhoneAppState>("phone_app_set_paused", { paused }),
+  phoneAppForget: () => invoke<PhoneAppState>("phone_app_forget"),
+  onPhoneAppChanged: (cb: () => void) => listen("phone-app-changed", () => cb()),
   phoneInfo: () => invoke<PhoneStatus>("phone_info"),
   setPhoneEnabled: (on: boolean) => invoke<PhoneStatus>("set_phone_enabled", { on }),
   phonePairOffer: () => invoke<PairOffer>("phone_pair_offer"),

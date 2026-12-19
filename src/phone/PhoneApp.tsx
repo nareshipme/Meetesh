@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, PhoneAppState } from "../api";
+import { errorText } from "../lib/format";
+
+/**
+ * The phone's screen. Listening starts by itself once paired; one big button pauses and resumes, and the state is the
+ * first thing on the screen. It shows only what is being discussed, hints and decisions, never the transcript.
+ */
+export default function PhoneApp() {
+  const [st, setSt] = useState<PhoneAppState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(() => api.phoneAppState().then(setSt).catch((e) => setError(errorText(e))), []);
+  useEffect(() => {
+    void refresh();
+    const un = api.onPhoneAppChanged(() => void refresh());
+    const t = setInterval(() => void refresh(), 4000);
+    return () => {
+      un.then((f) => f());
+      clearInterval(t);
+    };
+  }, [refresh]);
+
+  async function run(f: () => Promise<PhoneAppState>) {
+    setError(null);
+    setBusy(true);
+    try {
+      setSt(await f());
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!st) return <main className="phone-app"><p className="muted">{error ?? "Loading…"}</p></main>;
+
+  if (!st.paired) {
+    return (
+      <main className="phone-app">
+        <h1>Meetesh</h1>
+        <p>
+          Pair this phone with your laptop. On the laptop open <b>Settings &gt; Phone</b>, turn on phone connections and choose <b>Pair a phone</b>; paste the
+          pairing code text here.
+        </p>
+        <p className="muted small">
+          Once paired, this phone listens by itself and sends the sound to your laptop over your Wi-Fi, whenever the app is open. You can pause with one tap.
+          Only your own laptop receives it; nothing goes through the internet.
+        </p>
+        <label className="phone-code">
+          Pairing code
+          <textarea value={code} onChange={(e) => setCode(e.target.value)} placeholder="meetesh://pair?host=…" rows={3} spellCheck={false} />
+        </label>
+        <button className="phone-big primary" disabled={busy || !code.trim()} onClick={() => run(() => api.phoneAppPair(code.trim()))}>
+          Pair this phone
+        </button>
+        {error && <p className="warn" role="alert">{error}</p>}
+      </main>
+    );
+  }
+
+  const banner =
+    st.status === "refused"
+      ? { cls: "bad", title: "Not connected", sub: st.message || "The laptop refused this phone." }
+      : st.status !== "connected"
+        ? { cls: "bad", title: "Laptop not reachable", sub: st.paused ? "Paused." : "Still listening: the sound is kept here and sent when the laptop is back." }
+        : st.paused
+          ? { cls: "paused", title: "Paused", sub: "Nothing is being heard or sent." }
+          : { cls: "live", title: "Listening", sub: `Sending to ${st.laptop || "your laptop"}.` };
+
+  return (
+    <main className="phone-app">
+      <section className={`phone-state ${banner.cls}`} role="status" aria-live="polite">
+        <span className="phone-dot" aria-hidden="true" />
+        <div>
+          <strong>{banner.title}</strong>
+          <div className="small">{banner.sub}</div>
+        </div>
+      </section>
+      <button className={`phone-big ${st.paused ? "primary" : ""}`} disabled={busy || st.status === "refused"} onClick={() => run(() => api.phoneAppSetPaused(!st.paused))}>
+        {st.paused ? "Resume listening" : "Pause"}
+      </button>
+      {error && <p className="warn" role="alert">{error}</p>}
+
+      <section aria-label="Being discussed">
+        <h2>Being discussed</h2>
+        {st.points.length === 0 ? <p className="muted small">Nothing yet.</p> : <ul>{st.points.map((p, i) => <li key={i} className={i === 0 ? "now" : ""}>{p}</li>)}</ul>}
+      </section>
+      <section aria-label="Hints">
+        <h2>Hints</h2>
+        {st.hints.length === 0 ? <p className="muted small">None yet.</p> : <ul>{st.hints.map((h, i) => <li key={i}>{h}</li>)}</ul>}
+      </section>
+      <section aria-label="Decisions">
+        <h2>Decisions</h2>
+        {st.decisions.length === 0 ? <p className="muted small">None yet.</p> : <ul>{st.decisions.map((d, i) => <li key={i}>{d}</li>)}</ul>}
+      </section>
+
+      <button className="link-btn small" onClick={() => run(() => api.phoneAppForget())}>
+        Forget this laptop
+      </button>
+    </main>
+  );
+}
