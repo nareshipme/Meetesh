@@ -148,6 +148,24 @@ async fn the_service_starts_makes_a_pairing_code_that_works_lists_the_phone_and_
     let st = svc.status().unwrap();
     assert_eq!(st.devices.len(), 1);
     assert_eq!(st.connected, vec![st.devices[0].id]);
+    assert!(svc.any_connected());
+    let heard = Arc::new(Mutex::new(Vec::<f32>::new()));
+    let h = heard.clone();
+    svc.set_audio_sink(Some(Arc::new(move |s: &[f32]| h.lock().unwrap().extend_from_slice(s))));
+    c.send_audio(1, &[0.5; 100]).await.unwrap();
+    c.send_audio(3, &[0.5; 100]).await.unwrap(); // frame 2 was lost: 100 samples of silence stand in for it
+    for _ in 0..40 {
+        if heard.lock().unwrap().len() >= 300 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    {
+        let h = heard.lock().unwrap();
+        assert_eq!(h.len(), 300);
+        assert!(h[0] > 0.49 && h[100] == 0.0 && h[199] == 0.0 && h[200] > 0.49);
+    }
+    svc.set_audio_sink(None);
     svc.revoke(st.devices[0].id).unwrap();
     assert!(svc.status().unwrap().devices[0].revoked);
     svc.stop();
