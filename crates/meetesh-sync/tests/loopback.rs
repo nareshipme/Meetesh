@@ -124,3 +124,34 @@ async fn audio_arrives_in_order_with_losses_counted_and_texts_go_back_and_a_revo
     assert!(matches!(next(&mut c).await, ServerMsg::Error { .. }));
     assert!(matches!(event(&mut r).await, Event::Disconnected { .. }));
 }
+
+#[tokio::test]
+async fn the_service_starts_makes_a_pairing_code_that_works_lists_the_phone_and_stops() {
+    use meetesh_core::sync::pairing::PairPayload;
+    use meetesh_sync::Service;
+    let db = Arc::new(Mutex::new(Db::open_in_memory().unwrap()));
+    let svc = Service::new(Identity::generate().unwrap(), db, Arc::new(|_| {}));
+    assert!(svc.new_offer().is_err(), "off: no code");
+    let port = svc.start(0).await.unwrap();
+    assert_eq!(svc.start(0).await.unwrap(), port, "starting twice changes nothing");
+    let st = svc.status().unwrap();
+    assert!(st.running && st.port == Some(port) && st.devices.is_empty());
+    let Ok(offer) = svc.new_offer() else { return }; // a machine without a network address cannot make a code
+    let p = PairPayload::parse(&offer.uri).unwrap();
+    assert_eq!((p.port, p.fingerprint.as_str()), (port, st.fingerprint.as_str()));
+    // connect over loopback (the address in the code may not be reachable from the same machine in every sandbox)
+    let mut c = connect(&format!("127.0.0.1:{port}"), &p.fingerprint).await.unwrap();
+    c.send(&ClientMsg::Pair { secret: p.secret, name: "Pixel".into(), version: VERSION }).await.unwrap();
+    assert!(matches!(c.recv().await, Some(ServerMsg::Paired { .. })));
+    assert!(matches!(c.recv().await, Some(ServerMsg::Welcome { .. })));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let st = svc.status().unwrap();
+    assert_eq!(st.devices.len(), 1);
+    assert_eq!(st.connected, vec![st.devices[0].id]);
+    svc.revoke(st.devices[0].id).unwrap();
+    assert!(svc.status().unwrap().devices[0].revoked);
+    svc.stop();
+    assert!(!svc.running());
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(connect(&format!("127.0.0.1:{port}"), &p.fingerprint).await.is_err(), "nothing listens any more");
+}

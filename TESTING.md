@@ -531,6 +531,14 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. Pick an English-only model: the language list is greyed with "This model is English only."
 5. Not tried by a person on the real app: the command is compiled only by CI; the bar and progress were checked with the mock backend.
 
+## 7w. Phone connections (Settings > Phone)
+
+1. Settings > Phone > **Turn on phone connections…** shows what it opens; **Turn on**. The panel says "On" with this computer's address and port. Your computer's firewall may ask whether to allow Meetesh to accept connections: that is expected.
+2. **Pair a phone** shows a QR code with a countdown (5 minutes). **Hide code** hides it. Only own devices on the same Wi-Fi/hotspot can ever reach it.
+3. There is no phone app yet, so pairing cannot be completed by hand; the loopback tests (`cargo test -p meetesh-sync`) cover pairing, reconnecting, a wrong secret, a wrong certificate, revoke.
+4. Turn off: the code disappears and connections stop. Quit and reopen the app with it on: it is on again. A paired phone is listed under "Paired phones" while it is off? No: the list is shown only while on; a note says how many phones stay paired.
+5. Not tried by a person on the real app.
+
 ## 7v. Actions tab in a finished meeting
 
 1. Open a finished meeting that has action items (Threads switched on in Settings > Features). The tab **Actions** sits after Transcript.

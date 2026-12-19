@@ -66,6 +66,8 @@ pub struct NotesQueue {
 }
 
 pub struct AppState {
+    /// The phone companion's receiver (does nothing until the person turns phone connections on).
+    pub phone: Arc<meetesh_sync::Service>,
     /// Listening without start and stop (off unless the person turned it on).
     pub listener: Arc<crate::listen::Listener>,
     /// The "what is being discussed" list while recording.
@@ -106,6 +108,22 @@ pub struct AppState {
     pub downloading: Mutex<bool>,
 }
 
+/// The laptop's certificate for phone connections: made once and kept, because paired phones trust exactly it.
+fn load_phone_identity(dir: &Path) -> Result<meetesh_sync::Identity> {
+    let path = dir.join("phone_identity.json");
+    if let Some(id) = std::fs::read_to_string(&path).ok().and_then(|t| meetesh_sync::Identity::from_json(&t).ok()) {
+        return Ok(id);
+    }
+    let id = meetesh_sync::Identity::generate().map_err(Error::Other)?;
+    std::fs::write(&path, id.to_json())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)); // it holds the private key
+    }
+    Ok(id)
+}
+
 impl AppState {
     /// Open the database in `data_dir`, recover interrupted recordings, and set up the model store.
     pub fn open(data_dir: &Path) -> Result<Self> {
@@ -127,7 +145,20 @@ impl AppState {
             .into_iter()
             .filter_map(|r| db.get_setting(&selection_key(r)).ok().flatten().filter(|v| !v.is_empty()).map(|v| (r, v)))
             .collect::<HashMap<_, _>>();
+        // The receiver has its own connection to the same database file (WAL lets both work at once).
+        let phone_db = Arc::new(Mutex::new(Db::open(data_dir.join("meetesh.db"))?));
+        let phone = Arc::new(meetesh_sync::Service::new(
+            load_phone_identity(data_dir)?,
+            phone_db,
+            Arc::new(|e| {
+                // Audio from the phone is not used yet (it arrives many times a second): only say who came and went.
+                if !matches!(e, meetesh_sync::Event::Audio { .. }) {
+                    log::info!("phone: {e:?}");
+                }
+            }),
+        ));
         let state = AppState {
+            phone,
             listener: Arc::new(crate::listen::Listener::new()),
             live_points: Arc::new(crate::live_points::LivePoints::new(crate::live_points::load_enabled(&db))),
             auto_hints: Arc::new(crate::auto_hints::AutoHints::new(auto_mode)),

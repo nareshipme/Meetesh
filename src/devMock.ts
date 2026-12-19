@@ -147,6 +147,9 @@ export function installMock(variant: string) {
   const dismissed = new Set<string>();
   const mcpInfo = () => ({ enabled: isAct("mcp"), command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"], config: JSON.stringify({ mcpServers: { meetesh: { command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"] } } }, null, 2) });
   const peopleState = () => ({ enabled: isAct("people"), labels_on: isAct("speaker_labels"), model_installed: isInstalled("wespeaker-resnet34"), people: people.map((p) => ({ ...p })) });
+  let phoneOn = false;
+  let phones: any[] = [];
+  const phoneStatus = () => ({ running: phoneOn, port: phoneOn ? 47890 : null, address: "192.168.1.20", fingerprint: "ab".repeat(32), devices: phones.map((p) => ({ ...p })), connected: phoneOn ? phones.filter((p) => !p.revoked).map((p) => p.id).slice(0, 1) : [] });
   let retention = "none";
   const pinned = new Set<number>();
   // The system refused the other participants earlier in this session (shared by recording and listening).
@@ -1085,6 +1088,14 @@ let chatSeq = 0;
         case "retry_model_load":
           startLoad(a.id);
           return null;
+        case "phone_info": return phoneStatus();
+        case "set_phone_enabled": phoneOn = !!a.on; return phoneStatus();
+        case "phone_pair_offer": {
+          if (!phoneOn) throw "Phone connections are off.";
+          if (!phones.length) phones.push({ id: 1, name: "Pixel 8", created_at: Math.floor(Date.now() / 1000) - 86400, last_seen: Math.floor(Date.now() / 1000) - 60, revoked: false });
+          return { uri: "meetesh://pair?host=192.168.1.20&port=47890&secret=" + "cd".repeat(16) + "&fp=" + "ab".repeat(32), expires_at: Math.floor(Date.now() / 1000) + 300 };
+        }
+        case "phone_revoke": phones.forEach((p) => p.id === a.id && (p.revoked = true)); return phoneStatus();
         case "mcp_info": return mcpInfo();
         case "set_mcp_enabled": featOn.mcp = !!a.on; return mcpInfo();
         case "people_state": return peopleState();

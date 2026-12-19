@@ -22,7 +22,7 @@ mod state;
 mod system_audio;
 mod tray;
 
-use commands::{about, assist, chat, downloads, features, import, listen as listen_commands, meetings, retention, speakers, models, mcp as mcp_commands, online, people, permissions, recording, summary, tracks, transcription, widget};
+use commands::{about, assist, chat, downloads, features, import, listen as listen_commands, meetings, retention, speakers, models, mcp as mcp_commands, online, people, permissions, phone as phone_commands, recording, summary, tracks, transcription, widget};
 use state::AppState;
 use tauri::Manager;
 
@@ -50,6 +50,8 @@ pub fn run() {
             runtime::preload_all(app.handle());
             // Listening comes back by itself if it was on when the app was last closed.
             listen::resume_at_startup(app.handle());
+            // Phone connections come back by themselves if they were on.
+            phone_commands::resume_at_startup(app.handle());
             if let Err(e) = tray::setup(app.handle()) {
                 log::warn!("menu bar icon not created: {e}");
             }
@@ -197,6 +199,10 @@ pub fn run() {
             tracks::tracks_can_undo,
             mcp_commands::mcp_info,
             mcp_commands::set_mcp_enabled,
+            phone_commands::phone_info,
+            phone_commands::set_phone_enabled,
+            phone_commands::phone_pair_offer,
+            phone_commands::phone_revoke,
             people::people_state,
             people::set_people_enabled,
             people::rename_person,

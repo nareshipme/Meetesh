@@ -623,3 +623,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 /* Home: things worth a look (suggestions only, each can be dismissed) */
 .home-nudges { display: grid; gap: 6px; margin: 10px 0; }
+
+.phone-qr { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 8px 0; }
+.phone-qr img { background: #fff; padding: 6px; border-radius: 8px; }
+.phone-list { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 6px; }
+.phone-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
