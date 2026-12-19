@@ -133,13 +133,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: "aarch64-apple-ios,aarch64-linux-android" }
-      - run: cargo check -p meetesh-core --target aarch64-apple-ios
+      - run: cargo check -p meetesh-core -p meetesh-sync --target aarch64-apple-ios
       - name: Android (needs the NDK clang for the bundled SQLite)
         run: |
           NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin"
           export CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android24-clang"
           export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
-          cargo check -p meetesh-core --target aarch64-linux-android
+          cargo check -p meetesh-core -p meetesh-sync --target aarch64-linux-android
 
   # Downloads the live-assist model (3.1 GB), checks its checksum, and runs the real-model tests,
   # including Whisper and llama.cpp together in one process. Manual only: too heavy for every push.
