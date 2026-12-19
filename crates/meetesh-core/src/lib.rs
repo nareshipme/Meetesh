@@ -18,6 +18,7 @@ pub mod online;
 pub mod people;
 pub mod permissions;
 pub mod retention;
+pub mod sync;
 pub mod tracks;
 
 pub use asr::{Source, TranscriptSegment, Transcriber};

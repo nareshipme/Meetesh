@@ -1,0 +1,200 @@
+//! What a paired phone and the laptop say to each other while a meeting is going on.
+//!
+//! Text frames carry JSON messages ([`ClientMsg`] from the phone, [`ServerMsg`] from the laptop); binary frames carry
+//! audio from the phone ([`encode_audio`] / [`decode_audio`]): a sequence number and 16 kHz mono samples. The phone only
+//! ever receives short texts (points, hints, decisions), never the transcript or the audio.
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Error, Result};
+
+/// Bumped when the messages change in a way an older phone cannot follow.
+pub const VERSION: u32 = 1;
+/// Audio is sent as 16 kHz, 16-bit, mono.
+pub const SAMPLE_RATE: u32 = 16_000;
+/// The most samples in one audio frame (5 seconds): a bigger frame is refused rather than buffered.
+pub const MAX_FRAME_SAMPLES: usize = 5 * SAMPLE_RATE as usize;
+/// The longest text the laptop sends in one message.
+pub const MAX_TEXT_CHARS: usize = 600;
+
+/// From the phone.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientMsg {
+    /// First message: who it is and which protocol version it speaks.
+    Hello { key: String, version: u32 },
+    /// The person paused listening on the phone (capture and streaming have stopped).
+    Pause,
+    /// The person resumed.
+    Resume,
+    /// Ask a question in Chat (answered by the laptop); an action it proposes needs `Confirm` from the phone.
+    Chat { id: u32, text: String },
+    /// Confirm or refuse the change a chat answer proposed.
+    Confirm { id: u32, yes: bool },
+}
+
+/// From the laptop.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMsg {
+    /// Answer to `Hello`: paired and accepted. `listening` tells the phone whether the laptop is taking audio.
+    Welcome { version: u32, listening: bool },
+    /// What is being discussed now (a few short lines, replacing the previous ones).
+    Points { items: Vec<String> },
+    /// A hint, as the person would see it on the laptop.
+    Hint { text: String },
+    /// A decision or an action item just noticed.
+    Decision { text: String },
+    /// A chat answer; `proposal` is set when it wants to change something and waits for `Confirm`.
+    ChatAnswer { id: u32, text: String, proposal: Option<String> },
+    /// Something is wrong; the phone should show it (for example "this phone was revoked").
+    Error { message: String },
+}
+
+fn clip(s: &str) -> String {
+    s.chars().take(MAX_TEXT_CHARS).collect()
+}
+
+impl ServerMsg {
+    /// The same message with every text cut to [`MAX_TEXT_CHARS`], so a long answer cannot flood the phone.
+    pub fn clipped(self) -> ServerMsg {
+        match self {
+            ServerMsg::Points { items } => ServerMsg::Points { items: items.iter().take(8).map(|s| clip(s)).collect() },
+            ServerMsg::Hint { text } => ServerMsg::Hint { text: clip(&text) },
+            ServerMsg::Decision { text } => ServerMsg::Decision { text: clip(&text) },
+            ServerMsg::ChatAnswer { id, text, proposal } => ServerMsg::ChatAnswer { id, text: clip(&text), proposal: proposal.map(|p| clip(&p)) },
+            ServerMsg::Error { message } => ServerMsg::Error { message: clip(&message) },
+            other => other,
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(&self.clone().clipped()).unwrap_or_else(|_| "{\"type\":\"error\",\"message\":\"internal error\"}".into())
+    }
+}
+
+impl ClientMsg {
+    pub fn parse(text: &str) -> Result<ClientMsg> {
+        if text.len() > 8_000 {
+            return Err(Error::Other("message too long".into()));
+        }
+        serde_json::from_str(text).map_err(|_| Error::Other("not a Meetesh message".into()))
+    }
+}
+
+/// An audio frame: 4 bytes of sequence number (little endian), then the samples as 16-bit little endian.
+pub fn encode_audio(seq: u32, samples: &[f32]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(4 + samples.len() * 2);
+    out.extend_from_slice(&seq.to_le_bytes());
+    for s in samples {
+        out.extend_from_slice(&((s.clamp(-1.0, 1.0) * 32767.0).round() as i16).to_le_bytes());
+    }
+    out
+}
+
+/// Read an audio frame. Refuses an odd length, a frame without samples, and one bigger than [`MAX_FRAME_SAMPLES`].
+pub fn decode_audio(bytes: &[u8]) -> Result<(u32, Vec<f32>)> {
+    if bytes.len() < 6 || (bytes.len() - 4) % 2 != 0 {
+        return Err(Error::Other("bad audio frame".into()));
+    }
+    let n = (bytes.len() - 4) / 2;
+    if n > MAX_FRAME_SAMPLES {
+        return Err(Error::Other("audio frame too big".into()));
+    }
+    let seq = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    let samples = bytes[4..].chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32768.0).collect();
+    Ok((seq, samples))
+}
+
+/// Tracks the sequence numbers of incoming audio frames: tells how many frames were lost (the phone keeps its own
+/// copy, so a gap is repaired later) and ignores a frame it already had.
+#[derive(Debug, Default)]
+pub struct FrameCounter {
+    next: u32,
+    started: bool,
+    pub lost: u64,
+}
+
+impl FrameCounter {
+    /// Whether to use this frame (false for a repeat or an out-of-order old one).
+    pub fn accept(&mut self, seq: u32) -> bool {
+        if !self.started {
+            self.started = true;
+            self.next = seq.wrapping_add(1);
+            return true;
+        }
+        if seq == self.next {
+            self.next = seq.wrapping_add(1);
+            true
+        } else if seq.wrapping_sub(self.next) < u32::MAX / 2 {
+            self.lost += u64::from(seq.wrapping_sub(self.next));
+            self.next = seq.wrapping_add(1);
+            true
+        } else {
+            false
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_round_trip_as_json_and_unknown_ones_are_refused() {
+        let m = ClientMsg::Hello { key: "ab".into(), version: VERSION };
+        assert_eq!(ClientMsg::parse(&serde_json::to_string(&m).unwrap()).unwrap(), m);
+        assert_eq!(ClientMsg::parse("{\"type\":\"pause\"}").unwrap(), ClientMsg::Pause);
+        assert!(ClientMsg::parse("{\"type\":\"format_disk\"}").is_err());
+        assert!(ClientMsg::parse("nonsense").is_err());
+        assert!(ClientMsg::parse(&"x".repeat(9_000)).is_err());
+        let s = ServerMsg::ChatAnswer { id: 3, text: "ok".into(), proposal: Some("Star it".into()) };
+        let back: ServerMsg = serde_json::from_str(&s.to_json()).unwrap();
+        assert_eq!(back, s);
+    }
+
+    #[test]
+    fn texts_sent_to_the_phone_are_cut_short() {
+        let long = "é".repeat(2_000);
+        match (ServerMsg::Hint { text: long.clone() }).clipped() {
+            ServerMsg::Hint { text } => assert_eq!(text.chars().count(), MAX_TEXT_CHARS),
+            _ => unreachable!(),
+        }
+        match (ServerMsg::Points { items: (0..20).map(|i| format!("point {i}")).collect() }).clipped() {
+            ServerMsg::Points { items } => assert_eq!(items.len(), 8),
+            _ => unreachable!(),
+        }
+        assert!(ServerMsg::Error { message: long }.to_json().len() < 2_000);
+    }
+
+    #[test]
+    fn audio_frames_round_trip_within_one_step_and_bad_ones_are_refused() {
+        let samples: Vec<f32> = (0..160).map(|i| (i as f32 / 160.0) * 2.0 - 1.0).collect();
+        let bytes = encode_audio(7, &samples);
+        assert_eq!(bytes.len(), 4 + 160 * 2);
+        let (seq, back) = decode_audio(&bytes).unwrap();
+        assert_eq!(seq, 7);
+        assert!(samples.iter().zip(&back).all(|(a, b)| (a - b).abs() < 1.0 / 16_000.0));
+        assert!(decode_audio(&[]).is_err());
+        assert!(decode_audio(&[0, 0, 0, 0]).is_err(), "no samples");
+        assert!(decode_audio(&[0, 0, 0, 0, 1]).is_err(), "odd length");
+        assert!(decode_audio(&encode_audio(0, &vec![0.0; MAX_FRAME_SAMPLES + 1])).is_err(), "too big");
+        assert!(decode_audio(&encode_audio(0, &vec![0.0; MAX_FRAME_SAMPLES])).is_ok());
+        // out of range samples are clamped, not wrapped
+        let (_, b) = decode_audio(&encode_audio(0, &[2.0, -2.0])).unwrap();
+        assert!(b[0] > 0.99 && b[1] < -0.99);
+    }
+
+    #[test]
+    fn the_frame_counter_counts_gaps_and_drops_repeats() {
+        let mut c = FrameCounter::default();
+        assert!(c.accept(10) && c.accept(11) && c.accept(12));
+        assert!(!c.accept(11), "a repeat");
+        assert!(c.accept(15), "a gap is accepted");
+        assert_eq!(c.lost, 2);
+        assert!(!c.accept(14), "late, already skipped");
+        let mut w = FrameCounter::default();
+        assert!(w.accept(u32::MAX) && w.accept(0), "wraps around");
+        assert_eq!(w.lost, 0);
+    }
+}
