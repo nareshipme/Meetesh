@@ -153,6 +153,12 @@ impl LivePoints {
     fn publish(&self, app: &AppHandle, meeting_id: i64, p: &Points, updating: bool) {
         let ev = LivePointsEvent { meeting_id, enabled: self.enabled(), now: p.now.clone(), points: p.points.clone(), updating };
         *self.view.lock().unwrap() = ev.clone();
+        // Paired phones that are connected see the same short list (what is being discussed), never the transcript.
+        if !updating && !ev.now.is_empty() {
+            let mut items = vec![ev.now.clone()];
+            items.extend(ev.points.iter().cloned());
+            app.state::<crate::state::AppState>().phone.send(meetesh_core::sync::protocol::ServerMsg::Points { items });
+        }
         let _ = app.emit(LIVE_POINTS, ev);
     }
 }
