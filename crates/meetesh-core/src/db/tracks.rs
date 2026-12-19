@@ -33,6 +33,8 @@ pub struct Track {
     pub status: String,
     /// What the person says the track is about ("" for tracks found by the app).
     pub description: String,
+    /// Place inside its Now / Next / Later column, lowest first; ties keep the most recently touched thread on top.
+    pub sort_order: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -78,7 +80,7 @@ pub struct TrackDetail {
 
 #[derive(Serialize, Deserialize)]
 pub struct Snapshot {
-    tracks: Vec<(i64, String, String, String, i64, i64, String, String, String)>,
+    tracks: Vec<(i64, String, String, String, i64, i64, String, String, String, i64)>,
     segments: Vec<(i64, Option<i64>, i64, i64, i64, String, u32, String, Option<i64>, i64)>,
     actions: Vec<(i64, Option<i64>, i64, String, bool, String, i64, String, String, Option<i64>, i64, String)>,
 }
@@ -112,11 +114,11 @@ impl Db {
             "SELECT t.id, t.name, t.name_source, t.summary, t.created_at, t.updated_at,
                     (SELECT COUNT(DISTINCT meeting_id) FROM track_segments WHERE track_id = t.id AND state = 'assigned'),
                     (SELECT COUNT(*) FROM track_actions WHERE track_id = t.id AND done = 0 AND hold < 2),
-                    t.priority, t.status, t.description
+                    t.priority, t.status, t.description, t.sort_order
                FROM tracks t ORDER BY t.updated_at DESC, t.id DESC",
         )?;
         let rows = stmt.query_map([], |r| {
-            Ok(Track { id: r.get(0)?, name: r.get(1)?, name_source: r.get(2)?, summary: r.get(3)?, created_at: r.get(4)?, updated_at: r.get(5)?, meetings: r.get(6)?, open_actions: r.get(7)?, priority: r.get(8)?, status: r.get(9)?, description: r.get(10)? })
+            Ok(Track { id: r.get(0)?, name: r.get(1)?, name_source: r.get(2)?, summary: r.get(3)?, created_at: r.get(4)?, updated_at: r.get(5)?, meetings: r.get(6)?, open_actions: r.get(7)?, priority: r.get(8)?, status: r.get(9)?, description: r.get(10)?, sort_order: r.get(11)? })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
@@ -380,6 +382,30 @@ impl Db {
         Ok(())
     }
 
+    /// Put a thread in a Now / Next / Later column at a place: just before `before` (a thread of that column), or at the
+    /// end when `before` is `None`. The column is numbered again so the order is exact; other columns are not touched.
+    pub fn place_track(&self, id: i64, priority: &str, before: Option<i64>) -> Result<()> {
+        if !["now", "next", "later"].contains(&priority) {
+            return Err(Error::Other("Place a thread in Now, Next or Later".into()));
+        }
+        let tracks = self.tracks()?;
+        if !tracks.iter().any(|t| t.id == id) {
+            return Err(Error::Other("No such thread".into()));
+        }
+        let mut lane: Vec<&Track> = tracks.iter().filter(|t| t.priority == priority && t.id != id).collect();
+        lane.sort_by_key(|t| t.sort_order); // stable: equal values keep the list's most-recent-first order
+        let mut ids: Vec<i64> = lane.iter().map(|t| t.id).collect();
+        let at = before.and_then(|b| ids.iter().position(|x| *x == b)).unwrap_or(ids.len());
+        ids.insert(at, id);
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("UPDATE tracks SET priority = ?2 WHERE id = ?1", params![id, priority])?;
+        for (i, tid) in ids.iter().enumerate() {
+            tx.execute("UPDATE tracks SET sort_order = ?2 WHERE id = ?1", params![tid, (i as i64) * 10])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// The priority of a track: `none`, `now`, `next` or `later`. Only the person sets it.
     pub fn set_track_priority(&self, id: i64, priority: &str) -> Result<()> {
         if !["none", "now", "next", "later"].contains(&priority) {
@@ -501,8 +527,8 @@ impl Db {
     }
 
     pub fn tracks_snapshot(&self) -> Result<String> {
-        let tracks = self.conn.prepare("SELECT id, name, name_source, summary, created_at, updated_at, priority, status, description FROM tracks")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        let tracks = self.conn.prepare("SELECT id, name, name_source, summary, created_at, updated_at, priority, status, description, sort_order FROM tracks")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
         let segments = self.conn.prepare("SELECT id, track_id, meeting_id, start_ms, end_ms, excerpt, words, state, rejected_from, pinned FROM track_segments")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?)))?.collect::<std::result::Result<Vec<_>, _>>()?;
         let actions = self.conn.prepare("SELECT id, track_id, meeting_id, text, done, closed_hint, created_at, owner, asker, due_at, hold, orig_text FROM track_actions")?
@@ -518,7 +544,7 @@ impl Db {
         tx.execute("DELETE FROM track_segments", [])?;
         tx.execute("DELETE FROM tracks", [])?;
         for t in &s.tracks {
-            tx.execute("INSERT INTO tracks (id, name, name_source, summary, created_at, updated_at, priority, status, description) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)", params![t.0, t.1, t.2, t.3, t.4, t.5, t.6, t.7, t.8])?;
+            tx.execute("INSERT INTO tracks (id, name, name_source, summary, created_at, updated_at, priority, status, description, sort_order) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)", params![t.0, t.1, t.2, t.3, t.4, t.5, t.6, t.7, t.8, t.9])?;
         }
         for g in &s.segments {
             let exists: i64 = tx.query_row("SELECT COUNT(*) FROM meetings WHERE id = ?1", params![g.2], |r| r.get(0))?;
@@ -536,5 +562,41 @@ impl Db {
         }
         tx.commit()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::*;
+
+    #[test]
+    fn a_thread_can_be_placed_inside_a_column_and_the_order_is_kept() {
+        let db = Db::open_in_memory().unwrap();
+        let a = db.create_track("A", true).unwrap();
+        let b = db.create_track("B", true).unwrap();
+        let c = db.create_track("C", true).unwrap();
+        let order = |db: &Db, lane: &str| {
+            let mut v: Vec<_> = db.tracks().unwrap().into_iter().filter(|t| t.priority == lane).collect();
+            v.sort_by_key(|t| t.sort_order);
+            v.into_iter().map(|t| t.id).collect::<Vec<_>>()
+        };
+        db.place_track(a, "now", None).unwrap();
+        db.place_track(b, "now", None).unwrap();
+        db.place_track(c, "now", None).unwrap();
+        assert_eq!(order(&db, "now"), vec![a, b, c]);
+        db.place_track(c, "now", Some(a)).unwrap(); // C before A
+        assert_eq!(order(&db, "now"), vec![c, a, b]);
+        db.place_track(a, "later", None).unwrap(); // to another column, at its end
+        assert_eq!(order(&db, "now"), vec![c, b]);
+        assert_eq!(order(&db, "later"), vec![a]);
+        db.place_track(b, "later", Some(a)).unwrap();
+        assert_eq!(order(&db, "later"), vec![b, a]);
+        assert!(db.place_track(a, "none", None).is_err());
+        assert!(db.place_track(999, "now", None).is_err());
+        // the undo snapshot keeps the order
+        let snap = db.tracks_snapshot().unwrap();
+        db.place_track(a, "later", Some(b)).unwrap();
+        db.tracks_restore(&snap).unwrap();
+        assert_eq!(order(&db, "later"), vec![b, a]);
     }
 }

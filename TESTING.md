@@ -526,6 +526,13 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 3. Settings > Models still shows the model and language you had before. Start a new recording: it uses the Settings choice again.
 4. Pick an English-only model: the language list is greyed with "This model is English only."
 5. Not tried by a person on the real app: the command is compiled only by CI; the bar and progress were checked with the mock backend.
+## 7s. Order inside Now / Next / Later
+
+1. Have two threads marked Now (Threads page, priority menu). Home shows both under NOW.
+2. Drag the second onto the first. Expected: it is now above the first, a note says "... moved up in Now."; leave Home and come back: the order is kept. Restart the app: kept.
+3. Drag a thread from Next onto a thread in Now: it lands just above it and its priority is Now. Drop it on the empty part of Later: it is last in Later.
+4. Threads page > **Undo** the last change: the previous priority comes back, and so does the previous order.
+5. Not tried by a person on the real app: the command `track_place` is compiled only by CI. The drag and the order were checked in the mock-backend UI.
 
 ## 7r. Speakers on the microphone, and keeping a meeting's audio
 

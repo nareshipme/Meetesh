@@ -249,14 +249,16 @@ function HomeTracks({
   const [note, setNote] = useState<string | null>(null);
   const marked = tracks.filter((t) => t.priority !== "none");
   if (marked.length === 0) return null;
-  const drop = async (lane: "now" | "next" | "later") => {
+  // `before`: the thread it was dropped on (it goes just above that one), or null for the end of the column.
+  const drop = async (lane: "now" | "next" | "later", before: number | null) => {
     const t = tracks.find((x) => x.id === dragId);
     setDragId(null);
     setOver(null);
-    if (!t || t.priority === lane) return;
+    if (!t || t.id === before) return;
     try {
-      await api.trackSetPriority(t.id, lane);
-      setNote(`"${t.name}" moved to ${lane[0].toUpperCase()}${lane.slice(1)}. Drag it back to undo.`);
+      await api.trackPlace(t.id, lane, before);
+      const name = `${lane[0].toUpperCase()}${lane.slice(1)}`;
+      setNote(t.priority === lane ? `"${t.name}" moved up in ${name}.` : `"${t.name}" moved to ${name}. Drag it back to undo.`);
       await onMoved();
     } catch (e) {
       setNote(`Could not move it: ${e}`);
@@ -267,7 +269,7 @@ function HomeTracks({
       <h3>Where things stand</h3>
       <div className="home-lanes-grid">
         {LANES.map((lane) => {
-          const mine = marked.filter((t) => t.priority === lane.id);
+          const mine = marked.filter((t) => t.priority === lane.id).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
           if (mine.length === 0 && dragId === null) return null;
           return (
             <div
@@ -282,7 +284,7 @@ function HomeTracks({
               onDragLeave={() => setOver((o) => (o === lane.id ? null : o))}
               onDrop={(e) => {
                 e.preventDefault();
-                void drop(lane.id);
+                void drop(lane.id, null);
               }}
             >
               <span className="home-kicker">{lane.label.toUpperCase()}</span>
@@ -300,6 +302,11 @@ function HomeTracks({
                     }
                   }}
                   draggable
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    void drop(lane.id, t.id);
+                  }}
                   onDragStart={(e) => {
                     setDragId(t.id);
                     setNote(null);

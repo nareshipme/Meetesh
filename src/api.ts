@@ -385,6 +385,8 @@ export interface Track {
   status: string;
   /** What the person says it is about ("" for tracks the app found). */
   description: string;
+  /** Place inside its Now / Next / Later column, lowest first. */
+  sort_order: number;
 }
 /** How far "Write clearer titles" has got. */
 export interface TitleProgress {
@@ -537,6 +539,7 @@ export const api = {
   dismissNudge: (key: string) => invoke<void>("dismiss_nudge", { key }),
   threadSuggestions: () => invoke<ThreadSuggestion[]>("thread_suggestions"),
   hideThreadSuggestion: (id: number) => invoke<void>("hide_thread_suggestion", { id }),
+  trackPlace: (id: number, priority: "now" | "next" | "later", before: number | null) => invoke<void>("track_place", { id, priority, before }),
   trackSetPriority: (id: number, priority: Track["priority"]) => invoke<void>("track_set_priority", { id, priority }),
   trackMerge: (from: number, into: number) => invoke<void>("track_merge", { from, into }),
   trackDelete: (id: number) => invoke<void>("track_delete", { id }),
