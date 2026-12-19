@@ -19,10 +19,15 @@ async function boot() {
       /* not inside the desktop app */
     }
   }
+  // The phone app is this same front end on a phone (or `?phone` in a browser): its own single screen.
+  const phone = params.has("phone") || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const PhoneApp = phone && !widget ? (await import("./phone/PhoneApp")).default : null;
   const WidgetView = widget ? (await import("./components/WidgetView")).default : null;
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
-      {WidgetView ? (
+      {PhoneApp ? (
+        <PhoneApp />
+      ) : WidgetView ? (
         <WidgetView />
       ) : (
         <FeaturesProvider>

@@ -539,6 +539,13 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. Turn off: the code disappears and connections stop. Quit and reopen the app with it on: it is on again. While it is off the panel only says how many phones stay paired; the list and Remove are shown while it is on.
 5. Not tried by a person on the real app.
 
+## 7x. The phone screen (browser preview only)
+
+1. `npm run dev`, open `http://localhost:1420/?mock&phone` (use the port Vite prints) at a narrow width.
+2. Paste anything but a `meetesh://pair?...` text and press Pair: an error. Paste a valid one: **Listening** (green) with points, hints and decisions below.
+3. **Pause**: the banner turns amber "Paused" and the button reads **Resume listening**; resume goes back to green. **Forget this laptop** returns to the pairing screen.
+4. This is the mock: it does not talk to a laptop. Not tried on a phone.
+
 ## 7v. Actions tab in a finished meeting
 
 1. Open a finished meeting that has action items (Threads switched on in Settings > Features). The tab **Actions** sits after Transcript.
