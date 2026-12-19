@@ -1,4 +1,5 @@
 import MeetingTags from "./MeetingTags";
+import RetranscribeBar from "./RetranscribeBar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, Meeting } from "../api";
 import type { ModelLoadEvent } from "../api";
@@ -51,6 +52,7 @@ export default function MeetingView(props: Props) {
   const { meeting, recording, notify, onChange, onBack, onDeleted } = props;
   const [title, setTitle] = useState(meeting.title);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [retranscribeOpen, setRetranscribeOpen] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const transcript = useTranscript(meeting, notify, onChange);
   const { isActive } = useFeatures();
@@ -165,8 +167,11 @@ export default function MeetingView(props: Props) {
           {
             label: transcript.segments.length ? "Re-transcribe" : "Transcribe",
             disabled: !props.modelReady || transcript.transcribing,
-            onSelect: transcript.run,
+            onSelect: () => transcript.run(),
           },
+          ...(transcript.segments.length
+            ? [{ label: "Re-transcribe with another model or language…", disabled: !props.modelReady || transcript.transcribing, onSelect: () => setRetranscribeOpen(true) }]
+            : []),
         ]
       : []),
     { label: "Delete meeting…", danger: true, separated: true, onSelect: () => setConfirmDelete(true) },
@@ -217,6 +222,15 @@ export default function MeetingView(props: Props) {
         </div>
         <p className="meta">{meta.join(" · ")}</p>
         <MeetingTags meeting={meeting} notify={notify} onChange={onChange} />
+        {retranscribeOpen && (
+          <RetranscribeBar
+            onClose={() => setRetranscribeOpen(false)}
+            onStart={(m, l) => {
+              setRetranscribeOpen(false);
+              void transcript.run(m, l);
+            }}
+          />
+        )}
         {confirmDelete && (
           <div className="confirm-bar" role="alert">
             <span>Delete this meeting and its audio?</span>
@@ -417,7 +431,7 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
                 ) : modelReady ? (
                   <>
                     No transcript yet.{" "}
-                    <button className="link-btn inline" onClick={transcript.run} disabled={transcript.transcribing}>
+                    <button className="link-btn inline" onClick={() => transcript.run()} disabled={transcript.transcribing}>
                       Transcribe this recording
                     </button>
                   </>

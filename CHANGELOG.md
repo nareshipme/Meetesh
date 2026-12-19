@@ -5,6 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Re-transcribe with another speech model or language, just once.** ⋯ menu > "Re-transcribe with another model or language…" opens a small bar: pick any installed speech model and/or the language spoken, then "Transcribe again". Your Settings stay as they are, and the model used for that run is not kept in memory afterwards (English-only models ignore the language). Useful for a Hindi meeting recorded while Settings say English. The bar was checked in the browser with the mock backend; the app command (`transcribe_meeting` now takes an optional model and language, and the model loader was split so a one-off model can be loaded) is compiled only by CI and has not been tried with a real model.
+
 - **Design only: the phone companion decisions are recorded.** Live streaming over the local network, Tauri 2 mobile in this repository for Android and iOS, only points/hints/decisions on the phone, and continuous listening that starts by itself with a one-tap pause (like the desktop app). Nothing is built yet (`docs/design/phone-companion.md`).
 
 - **Chat can rename a thread.** "Rename thread Acme to Acme renewal" shows what will change, asks first, and has an Undo (the same change back). Same rules as the other chat actions: fixed wording, no model guessing, nothing is written until you confirm. Unit-tested in core; the app shell passes the action through unchanged (CI compiles it); mock-backend only for the UI.

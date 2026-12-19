@@ -283,15 +283,21 @@ pub fn get_transcriber(app: &AppHandle) -> Result<Arc<dyn Transcriber>> {
             return Ok(t.clone());
         }
     }
-    let t: Arc<dyn Transcriber> = match entry.engine {
-        Engine::Whisper => {
-            // An English-only model is always English; a multilingual one follows the person's choice (automatic by default).
-            let lang = if entry.language.is_empty() { meetesh_core::asr::languages::whisper_language(&chosen) } else { Some(entry.language.as_str()) };
-            Arc::new(WhisperTranscriber::load(&entry.id, &st.models.path(&entry), lang)?)
-        }
-        Engine::Parakeet => meetesh_core::asr::load_parakeet(&entry.id, &st.models.folder(&entry))?,
-        Engine::Sortformer | Engine::Wespeaker => return Err(Error::Other(format!("{} is not a speech model", entry.name))),
-    };
+    let t = load_transcriber(&st, &entry, &chosen)?;
     *cached = Some(t.clone());
     Ok(t)
+}
+
+/// Load a speech model for `entry` with the language `chosen` ("" or "auto" = detect). Not cached: the caller decides
+/// whether to keep it (`get_transcriber` does; a one-off Re-transcribe with another model or language does not).
+pub fn load_transcriber(st: &AppState, entry: &ModelEntry, chosen: &str) -> Result<Arc<dyn Transcriber>> {
+    Ok(match entry.engine {
+        Engine::Whisper => {
+            // An English-only model is always English; a multilingual one follows the person's choice (automatic by default).
+            let lang = if entry.language.is_empty() { meetesh_core::asr::languages::whisper_language(chosen) } else { Some(entry.language.as_str()) };
+            Arc::new(WhisperTranscriber::load(&entry.id, &st.models.path(entry), lang)?)
+        }
+        Engine::Parakeet => meetesh_core::asr::load_parakeet(&entry.id, &st.models.folder(entry))?,
+        Engine::Sortformer | Engine::Wespeaker => return Err(Error::Other(format!("{} is not a speech model", entry.name))),
+    })
 }
