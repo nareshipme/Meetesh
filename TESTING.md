@@ -519,6 +519,14 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. Nothing is changed by a nudge; opening the thread is a normal click.
 5. Not tried by a person on the real app: the two shell commands are compiled only by CI.
 
+## 7t. Re-transcribe with another model or language
+
+1. Open a finished meeting that still has its audio (Settings > Audio: keep it, or use "Keep this meeting's audio"). ⋯ > **Re-transcribe with another model or language…**.
+2. A bar shows a Speech model list (installed ones only) and a Language list. Pick the multilingual model and Hindi (or whatever was spoken), **Transcribe again**. Expected: the progress bar runs, the transcript is replaced, the meeting says which model wrote it.
+3. Settings > Models still shows the model and language you had before. Start a new recording: it uses the Settings choice again.
+4. Pick an English-only model: the language list is greyed with "This model is English only."
+5. Not tried by a person on the real app: the command is compiled only by CI; the bar and progress were checked with the mock backend.
+
 ## 7r. Speakers on the microphone, and keeping a meeting's audio
 
 1. Settings > Features: Speaker labels on, and the speaker model downloaded (Models). Record a call with the other side recorded too, where two people speak into your microphone (or play a two-voice recording into it) for at least a few seconds each. Stop. Expected: after the transcript, the lines from your microphone show two names ("Speaker 3" and "Speaker 4" if the other side had two), not only "You". Rename one to a real name in the transcript; it applies to that meeting.
