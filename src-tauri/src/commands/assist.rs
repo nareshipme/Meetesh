@@ -175,6 +175,10 @@ pub fn start_hint(app: &AppHandle, meeting_id: i64, trigger: Option<Trigger>) ->
                 log::warn!("could not keep the hint with the meeting: {e}");
             }
         }
+        // A connected phone shows the hint too.
+        if let (Some(text), None, false) = (&done.text, &done.error, done.cancelled) {
+            st.phone.send(meetesh_core::sync::protocol::ServerMsg::Hint { text: text.clone() });
+        }
         let _ = app.emit(HINT_DONE, done);
     });
     Ok(hint_id)

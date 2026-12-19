@@ -17,8 +17,13 @@ use crate::state::{ActiveRecording, AppState, SystemTrack};
 use crate::system_audio;
 
 #[tauri::command]
-pub fn list_input_devices() -> Result<Vec<capture::InputDevice>> {
-    capture::list_input_devices().map_err(Error::Other)
+pub fn list_input_devices(state: State<AppState>) -> Result<Vec<capture::InputDevice>> {
+    let mut devices = capture::list_input_devices().map_err(Error::Other)?;
+    // A phone that is connected right now can be the microphone too.
+    if state.phone.any_connected() {
+        devices.push(capture::InputDevice { name: capture::PHONE_DEVICE.to_string(), is_default: false });
+    }
+    Ok(devices)
 }
 
 /// Id of the meeting being recorded, if any (lets the UI resync after a reload).
@@ -106,8 +111,11 @@ fn start_inner(
         return Err(Error::Other("A recording is already in progress".into()));
     }
     // A blocked microphone records silence without any error, so say so now rather than leave an empty meeting.
-    if let Some(why) = meetesh_core::permissions::microphone_block(crate::os_permissions::platform(), crate::os_permissions::microphone()) {
-        return Err(Error::Other(why));
+    let use_phone = device.as_deref() == Some(capture::PHONE_DEVICE);
+    if !use_phone {
+        if let Some(why) = meetesh_core::permissions::microphone_block(crate::os_permissions::platform(), crate::os_permissions::microphone()) {
+            return Err(Error::Other(why));
+        }
     }
     let meeting = if resume {
         state.db.lock().unwrap().resume_recording(meeting_id, &state.recordings_root)?
@@ -148,7 +156,12 @@ fn start_inner(
         }
     }
 
-    let capture = match capture::start_capture(device, move |rate, ch| factory.make(rate, ch)) {
+    let started = if use_phone {
+        capture::start_phone(state.phone.clone(), move |rate, ch| factory.make(rate, ch))
+    } else {
+        capture::start_capture(device, move |rate, ch| factory.make(rate, ch))
+    };
+    let capture = match started {
         Ok(capture) => capture,
         Err(e) => {
             // Could not open the microphone: undo everything so no empty meeting is left behind.
