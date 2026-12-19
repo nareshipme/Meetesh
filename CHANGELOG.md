@@ -5,6 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **"Someone senior asked" on Home.** Settings > Profile has a new line, **Senior people** (names you write, separated by commas). An action that is yours, still open, and that one of them asked for appears under **Worth a look** ("Dana asked for this and it is still open."), with Dismiss like the other nudges. Names match ignoring case, or a first name against a full name ("Dana" and "Dana Rao"). Nothing is guessed about who is senior. Core unit-tested (371 tests); the Profile field was checked in the browser with the mock backend; the Home list itself was not seen with the new item in the mock. No app command changed (the profile commands pass the new field through).
+
 - **Design only: the phone companion decisions are recorded.** Live streaming over the local network, Tauri 2 mobile in this repository for Android and iOS, only points/hints/decisions on the phone, and continuous listening that starts by itself with a one-tap pause (like the desktop app). Nothing is built yet (`docs/design/phone-companion.md`).
 
 - **Chat can rename a thread.** "Rename thread Acme to Acme renewal" shows what will change, asks first, and has an Undo (the same change back). Same rules as the other chat actions: fixed wording, no model guessing, nothing is written until you confirm. Unit-tested in core; the app shell passes the action through unchanged (CI compiles it); mock-backend only for the UI.

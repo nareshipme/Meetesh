@@ -519,6 +519,13 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. Nothing is changed by a nudge; opening the thread is a normal click.
 5. Not tried by a person on the real app: the two shell commands are compiled only by CI.
 
+## 7u. Someone senior asked
+
+1. Settings > Profile: your name and a nickname (so actions are known to be yours), and **Senior people**: a name you have heard in a meeting, for example `Dana Rao`. Save.
+2. Have a meeting whose notes gave you an action asked by Dana (Threads > an action's Owner = you, Asked by = Dana). Home > Worth a look shows it: "Dana asked for this and it is still open." **Dismiss** removes it for good; ticking the action done also removes it.
+3. An action asked by someone not on the list, or owned by somebody else: not shown. Empty the Senior people line: nothing is shown.
+4. Not tried by a person on the real app.
+
 ## 7r. Speakers on the microphone, and keeping a meeting's audio
 
 1. Settings > Features: Speaker labels on, and the speaker model downloaded (Models). Record a call with the other side recorded too, where two people speak into your microphone (or play a two-voice recording into it) for at least a few seconds each. Stop. Expected: after the transcript, the lines from your microphone show two names ("Speaker 3" and "Speaker 4" if the other side had two), not only "You". Rename one to a real name in the transcript; it applies to that meeting.

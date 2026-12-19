@@ -456,6 +456,13 @@ impl Db {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
+    /// (action id, thread id, text, owner, who asked) of open actions that name someone who asked: what the "senior asked" nudge reads.
+    pub fn open_actions_asked(&self) -> Result<Vec<(i64, Option<i64>, String, String, String)>> {
+        let mut stmt = self.conn.prepare("SELECT id, track_id, text, owner, asker FROM track_actions WHERE done = 0 AND hold < 2 AND TRIM(asker) <> ''")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
     /// For tests that need a meeting from a particular day.
     #[cfg(test)]
     pub(crate) fn set_meeting_created_at(&self, id: i64, at: i64) {

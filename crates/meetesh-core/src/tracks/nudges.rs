@@ -4,7 +4,8 @@
 //! Only offered, never done: nothing is changed, and each one can be dismissed (it stays dismissed; a quiet thread is
 //! offered again only after it had another meeting and went quiet again). Plain rules, no model.
 //!
-//! Not here: "someone senior asked". Meetesh has no way to say who is senior yet.
+//! "Someone senior asked": an open action of yours that a person you listed as senior (Settings > Profile) asked for.
+//! Nothing is guessed about who is senior; only the names the person wrote count.
 
 use serde::Serialize;
 
@@ -22,7 +23,7 @@ const MAX_NUDGES: usize = 5;
 pub struct Nudge {
     /// Stable key, used to dismiss it.
     pub key: String,
-    /// "quiet" or "due".
+    /// "quiet", "due" or "senior".
     pub kind: String,
     pub track_id: Option<i64>,
     pub action_id: Option<i64>,
@@ -45,6 +46,20 @@ pub fn dismiss(db: &Db, key: &str) -> Result<()> {
 
 fn plural(n: i64, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// Whether two names are the same person: equal ignoring case, or one is a single word that is the other's first word
+/// ("Dana" and "Dana Rao"). Names are as the notes wrote them, so this is a hint, not an identity.
+fn same_person(a: &str, b: &str) -> bool {
+    let (a, b) = (a.trim().to_lowercase(), b.trim().to_lowercase());
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+    if a == b {
+        return true;
+    }
+    let first = |x: &str| x.split_whitespace().next().unwrap_or("").to_string();
+    (!a.contains(' ') && a == first(&b)) || (!b.contains(' ') && b == first(&a))
 }
 
 /// What is worth a look at time `now` (seconds since 1970), most urgent first, at most five.
@@ -93,6 +108,17 @@ pub fn nudges(db: &Db, now: i64) -> Result<Vec<Nudge>> {
             format!("Due in {}.", plural(left / DAY, "day", "days"))
         };
         out.push(Nudge { key: format!("due:{id}:{due}"), kind: "due".into(), track_id, action_id: Some(id), title: text, detail, urgency: 1_000 - left / DAY });
+    }
+
+    // Actions of yours that someone you listed as senior asked for.
+    let senior = db.profile()?.senior;
+    if !senior.is_empty() {
+        for (id, track_id, text, owner, asker) in db.open_actions_asked()? {
+            if !me.contains(&owner.trim().to_lowercase()) || !senior.iter().any(|s| same_person(s, &asker)) {
+                continue;
+            }
+            out.push(Nudge { key: format!("senior:{id}"), kind: "senior".into(), track_id, action_id: Some(id), title: text, detail: format!("{} asked for this and it is still open.", asker.trim()), urgency: 500 });
+        }
     }
 
     let mut kept = Vec::new();
@@ -164,7 +190,7 @@ mod tests {
     #[test]
     fn my_actions_due_soon_or_overdue_are_offered_most_urgent_first_and_others_are_not() {
         let db = Db::open_in_memory().unwrap();
-        db.set_profile(&crate::db::Profile { name: "Priya Nair".into(), nicknames: vec!["Priya".into()], role: String::new(), about: String::new() }).unwrap();
+        db.set_profile(&crate::db::Profile { name: "Priya Nair".into(), nicknames: vec!["Priya".into()], role: String::new(), about: String::new(), senior: vec![] }).unwrap();
         let (t, m, a1) = thread(&db, "Acme", 1, "none");
         let a2 = db.add_track_action(Some(t), m, "Call legal").unwrap();
         let a3 = db.add_track_action(Some(t), m, "Book the room").unwrap();
@@ -190,5 +216,28 @@ mod tests {
         let before = db.tracks().unwrap();
         assert_eq!(nudges(&db, NOW).unwrap().len(), 5);
         assert_eq!(db.tracks().unwrap(), before);
+    }
+
+    #[test]
+    fn an_action_a_senior_person_asked_you_for_is_offered_and_other_askers_are_not() {
+        let db = Db::open_in_memory().unwrap();
+        let (_, _, a) = thread(&db, "Acme renewal", 1, "later");
+        db.set_profile(&crate::db::Profile { name: "Priya Nair".into(), nicknames: vec!["Priya".into()], senior: vec!["Dana Rao".into()], ..Default::default() }).unwrap();
+        db.set_action_details(a, "Priya", "Dana", None).unwrap(); // "Dana" is the first word of "Dana Rao"
+        let n = nudges(&db, NOW).unwrap();
+        assert_eq!(n.len(), 1);
+        assert_eq!((n[0].kind.as_str(), n[0].action_id), ("senior", Some(a)));
+        assert!(n[0].detail.contains("Dana asked"));
+        // someone else asked: nothing
+        db.set_action_details(a, "Priya", "Sam", None).unwrap();
+        assert!(nudges(&db, NOW).unwrap().is_empty());
+        // it was asked of somebody else: nothing
+        db.set_action_details(a, "Sam", "Dana Rao", None).unwrap();
+        assert!(nudges(&db, NOW).unwrap().is_empty());
+        // nobody listed as senior: nothing
+        db.set_action_details(a, "Priya", "Dana Rao", None).unwrap();
+        assert_eq!(nudges(&db, NOW).unwrap().len(), 1, "it is offered again before the list is emptied");
+        db.set_profile(&crate::db::Profile { name: "Priya Nair".into(), nicknames: vec!["Priya".into()], ..Default::default() }).unwrap();
+        assert!(nudges(&db, NOW).unwrap().is_empty());
     }
 }
