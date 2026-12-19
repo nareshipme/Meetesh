@@ -30,6 +30,8 @@ pub struct OfferInfo {
 }
 
 type OnEvent = Arc<dyn Fn(Event) + Send + Sync>;
+/// Receives phone audio (16 kHz mono) in order, with silence where frames were lost, so it stays on the same clock.
+pub type AudioSink = Arc<dyn Fn(&[f32]) + Send + Sync>;
 
 /// Everything the app needs from the phone receiver in one place: switch it on and off, make pairing codes, list and
 /// remove phones. The app shell only calls this and passes the events on.
@@ -40,6 +42,7 @@ pub struct Service {
     handle: Mutex<Option<ServerHandle>>,
     connected: Arc<Mutex<BTreeSet<i64>>>,
     on_event: OnEvent,
+    sink: Arc<Mutex<Option<AudioSink>>>,
 }
 
 /// The address other devices on this network can reach this computer at. No packet is sent: connecting a UDP socket
@@ -59,7 +62,7 @@ fn now() -> i64 {
 
 impl Service {
     pub fn new(identity: Identity, db: Arc<Mutex<Db>>, on_event: OnEvent) -> Service {
-        Service { identity, db, offer: Arc::new(Mutex::new(None)), handle: Mutex::new(None), connected: Arc::new(Mutex::new(BTreeSet::new())), on_event }
+        Service { identity, db, offer: Arc::new(Mutex::new(None)), handle: Mutex::new(None), connected: Arc::new(Mutex::new(BTreeSet::new())), on_event, sink: Arc::new(Mutex::new(None)) }
     }
 
     /// Start listening on all network interfaces. `preferred_port` is tried first (so a phone paired earlier finds the
@@ -75,7 +78,7 @@ impl Service {
             Err(_) => Server::start(any(0), &self.identity, self.db.clone(), self.offer.clone(), tx).await?,
         };
         let port = handle.addr.port();
-        let (connected, on_event) = (self.connected.clone(), self.on_event.clone());
+        let (connected, on_event, sink) = (self.connected.clone(), self.on_event.clone(), self.sink.clone());
         tokio::spawn(async move {
             while let Some(e) = rx.recv().await {
                 match &e {
@@ -84,6 +87,17 @@ impl Service {
                     }
                     Event::Disconnected { device_id } => {
                         connected.lock().unwrap().remove(device_id);
+                    }
+                    Event::Audio { samples, lost, .. } => {
+                        let f = sink.lock().unwrap().clone();
+                        if let Some(f) = f {
+                            if *lost > 0 {
+                                // what was lost becomes silence, at most a minute of it
+                                let n = (samples.len() as u64 * *lost).min(16_000 * 60) as usize;
+                                f(&vec![0.0; n]);
+                            }
+                            f(samples);
+                        }
                     }
                     _ => {}
                 }
@@ -99,6 +113,16 @@ impl Service {
         *self.handle.lock().unwrap() = None; // dropping the handle stops the server
         *self.offer.lock().unwrap() = None;
         self.connected.lock().unwrap().clear();
+    }
+
+    /// Where phone audio goes (the recording that uses the phone as its microphone), or None to drop it.
+    pub fn set_audio_sink(&self, sink: Option<AudioSink>) {
+        *self.sink.lock().unwrap() = sink;
+    }
+
+    /// Whether at least one phone is connected now.
+    pub fn any_connected(&self) -> bool {
+        !self.connected.lock().unwrap().is_empty()
     }
 
     pub fn running(&self) -> bool {

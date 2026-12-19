@@ -36,6 +36,23 @@ fn pick_device(name: Option<&str>) -> Result<Device, String> {
     }
 }
 
+/// The name under which a connected phone appears in the list of microphones.
+pub const PHONE_DEVICE: &str = "Meetesh phone (over Wi-Fi)";
+
+/// Use the paired phone as the microphone: what it sends goes to the recording as if it were captured here. The
+/// phone sends 16 kHz mono, so the pusher is made for that. Stopping lets go of the phone's audio.
+pub fn start_phone<F>(phone: std::sync::Arc<meetesh_sync::Service>, make_pusher: F) -> Result<CaptureHandle, String>
+where
+    F: FnOnce(u32, u16) -> Pusher + Send + 'static,
+{
+    if !phone.any_connected() {
+        return Err("No phone is connected. Open the Meetesh phone app on the same Wi-Fi (Settings > Phone shows how to pair it).".into());
+    }
+    let pusher = std::sync::Mutex::new(make_pusher(16_000, 1));
+    phone.set_audio_sink(Some(std::sync::Arc::new(move |samples: &[f32]| pusher.lock().unwrap().push_interleaved(samples))));
+    Ok(CaptureHandle::new(move || phone.set_audio_sink(None)))
+}
+
 /// A running capture. Dropping it without calling `stop` leaves the capture running.
 pub struct CaptureHandle {
     stop: Box<dyn FnOnce() + Send>,
