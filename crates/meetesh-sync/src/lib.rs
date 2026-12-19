@@ -1,0 +1,14 @@
+//! The laptop side (and a test client) of the phone companion on the local network.
+//!
+//! A phone connects over TLS to a self-signed certificate it already knows by fingerprint (from the QR code), speaks
+//! WebSocket, and first either pairs (with the one-time secret) or says who it is (with its key). After that audio
+//! frames come in and short texts go out. Everything that decides something (who may pair, which key is valid, how
+//! frames are read) lives in `meetesh_core::sync` and is tested there; this crate only moves bytes.
+
+mod client;
+mod identity;
+mod server;
+
+pub use client::{connect, Client};
+pub use identity::Identity;
+pub use server::{Event, Server, ServerHandle};

@@ -23,6 +23,8 @@ pub const MAX_TEXT_CHARS: usize = 600;
 pub enum ClientMsg {
     /// First message: who it is and which protocol version it speaks.
     Hello { key: String, version: u32 },
+    /// First message of a phone that is not paired yet: the one-time secret from the QR code and a name for the phone.
+    Pair { secret: String, name: String, version: u32 },
     /// The person paused listening on the phone (capture and streaming have stopped).
     Pause,
     /// The person resumed.
@@ -37,6 +39,8 @@ pub enum ClientMsg {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMsg {
+    /// Answer to `Pair`: the key the phone keeps and shows in `Hello` from now on.
+    Paired { key: String },
     /// Answer to `Hello`: paired and accepted. `listening` tells the phone whether the laptop is taking audio.
     Welcome { version: u32, listening: bool },
     /// What is being discussed now (a few short lines, replacing the previous ones).
@@ -145,6 +149,8 @@ mod tests {
         let m = ClientMsg::Hello { key: "ab".into(), version: VERSION };
         assert_eq!(ClientMsg::parse(&serde_json::to_string(&m).unwrap()).unwrap(), m);
         assert_eq!(ClientMsg::parse("{\"type\":\"pause\"}").unwrap(), ClientMsg::Pause);
+        let p = ClientMsg::Pair { secret: "s".into(), name: "Pixel".into(), version: VERSION };
+        assert_eq!(ClientMsg::parse(&serde_json::to_string(&p).unwrap()).unwrap(), p);
         assert!(ClientMsg::parse("{\"type\":\"format_disk\"}").is_err());
         assert!(ClientMsg::parse("nonsense").is_err());
         assert!(ClientMsg::parse(&"x".repeat(9_000)).is_err());
