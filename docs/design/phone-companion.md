@@ -77,10 +77,9 @@ Each slice is one PR (draft, green CI, then merge), independent unless it says o
 
 Order of work when picked up: P1, P2, P3 (value on its own), then P4, P5, P6, P7. P8 and P9 only after the maintainer has used P7 on a real phone.
 
-## Decisions needed from the maintainer (not blocking P1 to P3)
-- Android first, then iOS: confirm. (Reason: the maintainer can test Android without an Apple developer account; iOS needs signing and TestFlight.)
-- Which phone to test on, and which headphones (PC-12).
-- Whether the phone app lives in this repository (recommended: same repository, `src-tauri` mobile targets) or a separate one.
+## Decisions (phase 1)
+- Same repository, Tauri 2 mobile targets for Android and iOS (decided 2026-12-18). Android is tested first because it needs no Apple developer account; iOS follows with its own CI target.
+- Still open, not blocking: which phone to test on and which headphones (PC-12).
 
 ## Phase 2: the live companion (proposal, added 2026-12-18 at the maintainer's request)
 
@@ -127,8 +126,10 @@ So "connected live via Bluetooth" is best met by running the same protocol over 
 | **P13** | Chat on the phone through the laptop, with confirmation on the phone for actions | P12 | M |
 | **P14** | Optional: other links (Bluetooth tethering or USB documented; BLE only if the Wi-Fi path proves insufficient) | P11 | S to M |
 
-### Decisions needed from the maintainer
-1. Is streaming over the local network (Wi-Fi or hotspot) acceptable as "live", with Bluetooth only as an optional IP link later? (Recommended: yes.)
-2. Android first for the live mode, iOS later and best effort?
-3. Should the phone show the live transcript, or only points, hints and decisions? (Recommended: only points, hints and decisions; the transcript is large and the phone is for glancing.)
-4. Continuous listening: pause by default at the start of each session until the person taps start? (Recommended: yes, for consent.)
+### Decisions (recorded 2026-12-18, from the maintainer)
+1. **Live over the local network (Wi-Fi or hotspot): yes.** Build this first. Bluetooth only later, as an IP link if ever.
+2. **One codebase: Tauri 2 mobile in this repository, for Android and iOS.** The order (Android first) is only about what can be tested without Apple signing; iOS gets a CI build target too. iOS background limits (see above) still apply and are measured, not promised.
+3. **The phone shows points, hints and decisions only, not the full transcript.**
+4. **Continuous listening starts by itself** (no tap needed), and the person can **pause and resume at any time, like the desktop app** (one tap on the phone, also the same pause as on the laptop). The listening state must stay unmissable on screen and in the notification while it runs, and a pause stops capture and streaming at once (PC-19). Consent notice kept (PC-9).
+
+Building order from here: P4 (laptop receiver, core first), P5 (phone app skeleton), P10 to P13 on top.
