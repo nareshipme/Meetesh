@@ -544,7 +544,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. Laptop A runs Meetesh (Settings > Phone: turn on, **Pair a phone**; copy the code text, it starts with `meetesh://pair?`). QR scanning is not built: the QR picture cannot be copied, so for now read the text from a debug build, or test with `cargo test -p meetesh-sync`.
 2. On another computer on the same Wi-Fi (or the same one): `cd phone-app && npx tauri dev`, paste the code, **Pair this phone**. The banner should turn green "Listening" and the laptop's Settings > Phone should list the phone as connected.
 3. On the laptop choose that phone as the microphone when starting a recording ("Meetesh phone (over Wi-Fi)"); speak near the second computer; the transcript fills. **Pause** on the phone app: the laptop gets nothing, the app says Paused.
-4. Not tried by a person; the Android/iOS builds are not tried at all (CI job `phone-android` is manual).
+4. Not tried by a person; the Android/iOS builds are not tried at all (workflow `phone-android.yml` is manual).
 
 ## 7x. The phone screen (browser preview only)
 
