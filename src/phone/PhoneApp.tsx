@@ -68,7 +68,9 @@ export default function PhoneApp() {
         ? { cls: "bad", title: "Laptop not reachable", sub: st.paused ? "Paused." : "Still listening: the sound is kept here and sent when the laptop is back." }
         : st.paused
           ? { cls: "paused", title: "Paused", sub: "Nothing is being heard or sent." }
-          : { cls: "live", title: "Listening", sub: `Sending to ${st.laptop || "your laptop"}.` };
+          : !st.mic_open
+            ? { cls: "bad", title: "Not listening", sub: st.mic_error ? `The microphone is not available: ${st.mic_error}` : "Opening the microphone…" }
+            : { cls: "live", title: "Listening", sub: `Sending to ${st.laptop || "your laptop"}.` };
 
   return (
     <main className="phone-app">

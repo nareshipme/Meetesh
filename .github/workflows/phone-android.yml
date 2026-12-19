@@ -26,6 +26,7 @@ jobs:
           export NDK_HOME="$ANDROID_NDK_HOME"
           echo "NDK at $NDK_HOME, SDK at $ANDROID_HOME"
           npm run tauri -- android init --ci
+          ./android-patch.sh
           npm run tauri -- android build --debug --apk --target aarch64
       - uses: actions/upload-artifact@v4
         with:

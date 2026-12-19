@@ -371,6 +371,10 @@ export interface PhoneAppState {
   /** Why the laptop refused this phone (when status is "refused"). */
   message: string;
   paused: boolean;
+  /** Whether the microphone is open right now. */
+  mic_open: boolean;
+  /** Why it is not open when it should be. */
+  mic_error: string;
   points: string[];
   hints: string[];
   decisions: string[];
