@@ -441,6 +441,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. Record or open a few meetings, open **Chat**, ask a question about one of them. Expected: the answer streams, then **Stop** goes away and the spinner stops; the rest of the app (sidebar, meetings, Settings) still reacts. (0.1.4 froze here on a Mac.)
 2. Ask with a name that may have been spelled differently in the transcript. Expected: if the other words match a meeting, it is shown as a source instead of "I could not find".
 3. Ask twice in a row; ask, press **Stop**, ask again.
+
 ## 7d. Speakers list, per-meeting speakers, naming Others, notes follow names
 
 1. Open a finished meeting with speakers told apart, Transcript tab. Expected: a **Speakers** strip above the lines with each speaker and their time; click one, type a name, Enter: the lines and the strip show it.
@@ -454,6 +455,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. Sidebar > meeting list: **Group** by track, label, speaker, starred, category, date. Expected: sections named after them, "No ..." last; a meeting with two labels appears under both; the choice survives a restart.
 2. Pick **Then** a second choice. Expected: each section has sub-headings; both fold by clicking.
 3. With old meetings that have no category: **Suggest categories**. Expected: a list of guesses with a reason (only titles/openings that point to one); untick one, **Apply**. Expected: only the ticked ones get a category; nothing changes before Apply.
+
 ## 7f. Threads (was Tracks): name, meeting tab, priority
 
 1. Sidebar, page title, buttons, Home and Settings > Features say **Threads**, never "Tracks" (MCP tool names in Settings > Other apps still say track).
@@ -470,6 +472,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 1. Open a transcript with "um", "uh" or a doubled word. Tick **Hide ums and repeated words** above the lines. Expected: those words are gone, lines that were only "hmm" disappear, capital letters stay sensible. Untick: the words come back. The choice is remembered.
 2. Copy transcript, export and search are unchanged by the tick (they keep the words as spoken).
+
 ## 7j. Floating live captions
 
 1. Settings > Features: switch on **Floating live captions**.
@@ -484,6 +487,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 3. **Use it**: the category is set. **No thanks** on another meeting: nothing is set, and the suggestion does not come back.
 4. Choose a category yourself while a suggestion is showing: the suggestion goes away and your choice stays.
 5. Not tried by a person on the real app: the shell hook after the notes are written and the two commands are compiled only by CI.
+
 ## 7l. Chat changes things (asks first)
 
 1. Chat: type `star this meeting`. Expected: a box says what will change (the meeting's title, "Now: not starred") with **Do it** and **Cancel**; nothing is starred yet (check the meeting list).
@@ -525,6 +529,14 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. Have a meeting whose notes gave you an action asked by Dana (Threads > an action's Owner = you, Asked by = Dana). Home > Worth a look shows it: "Dana asked for this and it is still open." **Dismiss** removes it for good; ticking the action done also removes it.
 3. An action asked by someone not on the list, or owned by somebody else: not shown. Empty the Senior people line: nothing is shown.
 4. Not tried by a person on the real app.
+
+## 7s. Order inside Now / Next / Later
+
+1. Have two threads marked Now (Threads page, priority menu). Home shows both under NOW.
+2. Drag the second onto the first. Expected: it is now above the first, a note says "... moved up in Now."; leave Home and come back: the order is kept. Restart the app: kept.
+3. Drag a thread from Next onto a thread in Now: it lands just above it and its priority is Now. Drop it on the empty part of Later: it is last in Later.
+4. Threads page > **Undo** the last change: the previous priority comes back, and so does the previous order.
+5. Not tried by a person on the real app: the command `track_place` is compiled only by CI. The drag and the order were checked in the mock-backend UI.
 
 ## 7r. Speakers on the microphone, and keeping a meeting's audio
 

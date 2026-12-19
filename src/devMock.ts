@@ -696,6 +696,17 @@ let chatSeq = 0;
           Object.assign(tTracks.find((t) => t.id === a.id), { description: String(a.description).trim() });
           tCount();
           return null;
+        case "track_place": {
+          tSnap();
+          const t = tTracks.find((x) => x.id === a.id);
+          const lane = tTracks.filter((x) => x.priority === a.priority && x.id !== a.id).sort((p, q) => (p.sort_order ?? 0) - (q.sort_order ?? 0));
+          const at = a.before == null ? lane.length : Math.max(0, lane.findIndex((x) => x.id === a.before));
+          lane.splice(at === -1 ? lane.length : at, 0, t);
+          lane.forEach((x, i) => (x.sort_order = i * 10));
+          t.priority = a.priority;
+          tCount();
+          return null;
+        }
         case "track_set_priority":
           tSnap();
           Object.assign(tTracks.find((t) => t.id === a.id), { priority: a.priority });
