@@ -24,6 +24,8 @@ log = { version = "0.4", optional = true }
 # traffic installs its own certificate there), not only the built-in list.
 ureq = { version = "2", features = ["native-certs"] }
 sha2 = "0.11.1"
+# Random numbers from the operating system (pairing secrets and device keys).
+getrandom = "0.3"
 serde_json = "1.0.154"
 symphonia = { version = "0.5.4", features = ["mp3", "aac", "isomp4", "ogg", "vorbis", "flac", "wav", "pcm", "alac"] }
 

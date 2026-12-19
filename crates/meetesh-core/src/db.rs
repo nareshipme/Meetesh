@@ -224,6 +224,15 @@ pub(crate) const MIGRATIONS: &[&str] = &[
      );",
     // 23: the order of threads inside a Now / Next / Later column (set by dragging on Home; lower comes first).
     "ALTER TABLE tracks ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;",
+    // 24: phones paired with the laptop (phone companion); only a hash of each device key is kept.
+    "CREATE TABLE paired_devices (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        name       TEXT    NOT NULL,
+        key_hash   TEXT    NOT NULL UNIQUE,
+        created_at INTEGER NOT NULL,
+        last_seen  INTEGER NOT NULL DEFAULT 0,
+        revoked    INTEGER NOT NULL DEFAULT 0
+     );",
 ];
 
 /// Values of `Meeting::title_source`.
@@ -295,6 +304,8 @@ mod search;
 mod tracks;
 mod assist_log;
 mod chat;
+mod devices;
+pub use devices::Device;
 mod speakers;
 pub use speakers::{MeetingSpeaker, NamedSpeaker, SpeakerMeeting, OTHERS_KEY};
 mod facets;
