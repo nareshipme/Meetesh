@@ -5,6 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Design only: the phone companion decisions are recorded.** Live streaming over the local network, Tauri 2 mobile in this repository for Android and iOS, only points/hints/decisions on the phone, and continuous listening that starts by itself with a one-tap pause (like the desktop app). Nothing is built yet (`docs/design/phone-companion.md`).
+
 - **Chat can rename a thread.** "Rename thread Acme to Acme renewal" shows what will change, asks first, and has an Undo (the same change back). Same rules as the other chat actions: fixed wording, no model guessing, nothing is written until you confirm. Unit-tested in core; the app shell passes the action through unchanged (CI compiles it); mock-backend only for the UI.
 
 - **Re-transcribe keeps the name you gave to "Others".** Running speech-to-text again used to wipe every speaker name. The numbered speakers (Speaker 1, 2, ...) are drawn again by the next "Tell the speakers apart", so those names still go, but the name of the other side of a call does not depend on numbering and now stays. Unit-tested in core; the app shell is not changed.
