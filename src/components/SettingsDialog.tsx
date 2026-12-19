@@ -9,6 +9,7 @@ import PermissionsPanel from "./PermissionsPanel";
 import FeaturesPanel from "./FeaturesPanel";
 import AudioRetention from "./AudioRetention";
 import McpPanel from "./McpPanel";
+import PhonePanel from "./PhonePanel";
 import PeoplePanel from "./PeoplePanel";
 import ProfilePanel from "./ProfilePanel";
 import AboutPanel from "./AboutPanel";
@@ -110,6 +111,19 @@ export default function SettingsDialog({ ms, auto, onClose }: Props) {
           <h3 className="section-title">Permissions</h3>
             <p className="muted small">What each feature needs. Only the microphone is required; everything else is optional and can be turned off.</p>
             <PermissionsPanel />
+          </section>
+        </>
+      ),
+    },
+    {
+      id: "phone",
+      label: "Phone",
+      words: "phone companion android iphone wifi qr code pair record remote",
+      body: (
+        <>
+          <section>
+            <h3 className="section-title">Phone</h3>
+            <PhonePanel />
           </section>
         </>
       ),

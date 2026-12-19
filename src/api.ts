@@ -346,6 +346,29 @@ export interface Suggestion {
   score: number;
 }
 
+export interface PairedPhone {
+  id: number;
+  name: string;
+  created_at: number;
+  last_seen: number | null;
+  revoked: boolean;
+}
+export interface PhoneStatus {
+  running: boolean;
+  port: number | null;
+  /** This computer's address on the local network, if it has one. */
+  address: string | null;
+  fingerprint: string;
+  devices: PairedPhone[];
+  /** Ids of the phones connected right now. */
+  connected: number[];
+}
+export interface PairOffer {
+  /** What the QR code carries. */
+  uri: string;
+  /** Unix seconds. */
+  expires_at: number;
+}
 export interface McpInfo {
   enabled: boolean;
   command: string;
@@ -672,6 +695,10 @@ export const api = {
   namedSpeakers: () => invoke<NamedSpeaker[]>("named_speakers"),
   renameSpeakerEverywhere: (old: string, name: string) => invoke<number>("rename_speaker_everywhere", { old, new: name }),
   renameSpeaker: (id: number, speaker: number, name: string) => invoke<void>("rename_speaker", { id, speaker, name }),
+  phoneInfo: () => invoke<PhoneStatus>("phone_info"),
+  setPhoneEnabled: (on: boolean) => invoke<PhoneStatus>("set_phone_enabled", { on }),
+  phonePairOffer: () => invoke<PairOffer>("phone_pair_offer"),
+  phoneRevoke: (id: number) => invoke<PhoneStatus>("phone_revoke", { id }),
   mcpInfo: () => invoke<McpInfo>("mcp_info"),
   setMcpEnabled: (on: boolean) => invoke<McpInfo>("set_mcp_enabled", { on }),
   peopleState: () => invoke<PeopleState>("people_state"),

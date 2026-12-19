@@ -30,6 +30,8 @@ cpal = "0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 meetesh-core = { path = "../crates/meetesh-core", features = ["whisper", "llm"] }
+# Receiver for the phone companion (local network, off until the person turns it on).
+meetesh-sync = { path = "../crates/meetesh-sync" }
 
 # The API key for the optional online notes model lives in the operating system's keychain.
 [target.'cfg(target_os = "macos")'.dependencies.keyring]

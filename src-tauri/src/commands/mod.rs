@@ -13,6 +13,7 @@ pub mod models;
 pub mod online;
 pub mod people;
 pub mod permissions;
+pub mod phone;
 pub mod recording;
 pub mod retention;
 pub mod speakers;

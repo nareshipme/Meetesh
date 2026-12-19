@@ -8,7 +8,9 @@
 mod client;
 mod identity;
 mod server;
+mod service;
 
 pub use client::{connect, Client};
 pub use identity::Identity;
+pub use service::{lan_address, OfferInfo, Service, Status};
 pub use server::{Event, Server, ServerHandle};
