@@ -1,0 +1,23 @@
+[package]
+name = "meetesh-phone"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/nareshipme/Meetesh"
+description = "The Meetesh phone companion (Tauri 2 mobile): listens by itself and sends the sound to the paired laptop."
+
+[lib]
+name = "meetesh_phone_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+log = "0.4"
+cpal = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+meetesh-core = { path = "../../crates/meetesh-core" }
+meetesh-sync = { path = "../../crates/meetesh-sync" }

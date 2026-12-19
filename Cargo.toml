@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/meetesh-core", "crates/meetesh-sync", "src-tauri"]
+members = ["crates/meetesh-core", "crates/meetesh-sync", "src-tauri", "phone-app/src-tauri"]
 
 # Dependencies (not our own crates) are optimized even in debug builds. Unoptimized, the SHA-256
 # stack hashes at about 25 MB/s, which made checking a 3 GB model look like a hung download in

@@ -2902,6 +2902,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "meetesh-phone"
+version = "0.1.0"
+dependencies = [
+ "cpal",
+ "log",
+ "meetesh-core",
+ "meetesh-sync",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+]
+
+[[package]]
 name = "meetesh-sync"
 version = "0.1.0"
 dependencies = [

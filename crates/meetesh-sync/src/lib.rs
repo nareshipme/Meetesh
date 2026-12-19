@@ -7,10 +7,12 @@
 
 mod client;
 mod identity;
+mod phone_app;
 mod server;
 mod service;
 mod session;
 
+pub use phone_app::{PairedLaptop, PhoneAppState, PhoneModel};
 pub use session::{PhoneSession, SessionConfig, SessionEvent};
 pub use client::{connect, Client};
 pub use identity::Identity;
