@@ -9,7 +9,9 @@ mod client;
 mod identity;
 mod server;
 mod service;
+mod session;
 
+pub use session::{PhoneSession, SessionConfig, SessionEvent};
 pub use client::{connect, Client};
 pub use identity::Identity;
 pub use service::{lan_address, OfferInfo, Service, Status};

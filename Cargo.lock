@@ -2864,6 +2864,7 @@ dependencies = [
  "libc",
  "log",
  "meetesh-core",
+ "meetesh-sync",
  "objc2",
  "objc2-core-audio",
  "objc2-core-audio-types",
