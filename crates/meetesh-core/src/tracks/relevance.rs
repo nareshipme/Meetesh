@@ -96,7 +96,7 @@ mod tests {
     use super::*;
 
     fn profile(role: &str, about: &str) -> Profile {
-        Profile { name: "Priya Nair".into(), nicknames: vec!["Priya".into()], role: role.into(), about: about.into() }
+        Profile { name: "Priya Nair".into(), nicknames: vec!["Priya".into()], role: role.into(), about: about.into(), senior: vec![] }
     }
 
     fn setup() -> (Db, i64, i64, i64) {

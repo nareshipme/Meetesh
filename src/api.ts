@@ -363,7 +363,7 @@ export interface ThreadSuggestion {
 /** Something worth a look: a thread gone quiet, or an action of yours due soon. Only offered. */
 export interface Nudge {
   key: string;
-  kind: "quiet" | "due";
+  kind: "quiet" | "due" | "senior";
   track_id: number | null;
   action_id: number | null;
   title: string;
@@ -428,6 +428,8 @@ export interface Profile {
   nicknames: string[];
   role: string;
   about: string;
+  /** People whose requests matter more: an action they asked you to do shows under "Worth a look". */
+  senior: string[];
 }
 export interface CategorySuggestion {
   meeting_id: number;

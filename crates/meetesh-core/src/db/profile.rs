@@ -11,6 +11,7 @@ const KEY: &str = "profile";
 const MAX_NAME: usize = 60;
 const MAX_NICKNAME: usize = 40;
 const MAX_NICKNAMES: usize = 10;
+const MAX_SENIOR: usize = 20;
 const MAX_ROLE: usize = 80;
 const MAX_ABOUT: usize = 400;
 
@@ -28,6 +29,10 @@ pub struct Profile {
     /// A line or two about what they work on.
     #[serde(default)]
     pub about: String,
+    /// People whose requests matter more ("Dana Rao", "my manager's name"): an action they asked you to do is offered
+    /// as a nudge on Home. Only what the person writes; nothing is guessed from meetings.
+    #[serde(default)]
+    pub senior: Vec<String>,
 }
 
 fn line(s: &str, max: usize, what: &str) -> Result<String> {
@@ -112,7 +117,17 @@ impl Db {
         if nicknames.len() > MAX_NICKNAMES {
             return Err(Error::Other(format!("At most {MAX_NICKNAMES} nicknames")));
         }
-        let clean = Profile { name: line(&p.name, MAX_NAME, "The name")?, nicknames, role: line(&p.role, MAX_ROLE, "The role")?, about: line(&p.about, MAX_ABOUT, "The text")? };
+        let mut senior = Vec::new();
+        for n in &p.senior {
+            let n = line(n, MAX_NAME, "A name")?;
+            if !n.is_empty() && !senior.iter().any(|x: &String| x.eq_ignore_ascii_case(&n)) {
+                senior.push(n);
+            }
+        }
+        if senior.len() > MAX_SENIOR {
+            return Err(Error::Other(format!("At most {MAX_SENIOR} senior people")));
+        }
+        let clean = Profile { name: line(&p.name, MAX_NAME, "The name")?, nicknames, role: line(&p.role, MAX_ROLE, "The role")?, about: line(&p.about, MAX_ABOUT, "The text")?, senior };
         if clean == Profile::default() {
             self.conn.execute("DELETE FROM settings WHERE key = ?1", rusqlite::params![KEY])?;
         } else {
@@ -131,10 +146,11 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         assert_eq!(db.profile().unwrap(), Profile::default());
         let p = db
-            .set_profile(&Profile { name: "  Priya   Nair ".into(), nicknames: vec!["Priya".into(), " ".into(), "priya".into(), "PN".into()], role: "founder".into(), about: "Runs the Acme deal".into() })
+            .set_profile(&Profile { name: "  Priya   Nair ".into(), nicknames: vec!["Priya".into(), " ".into(), "priya".into(), "PN".into()], role: "founder".into(), about: "Runs the Acme deal".into(), senior: vec![" Dana  Rao ".into(), "dana rao".into()] })
             .unwrap();
         assert_eq!(p.name, "Priya Nair");
         assert_eq!(p.nicknames, ["Priya", "PN"]);
+        assert_eq!(p.senior, ["Dana Rao"]);
         assert_eq!(db.profile().unwrap(), p);
         assert_eq!(p.all_names(), ["priya nair", "priya", "pn"]);
         assert_eq!(p.about_line(), "The person asking is Priya Nair (also called Priya, PN), founder. Runs the Acme deal");
@@ -148,7 +164,7 @@ mod tests {
 
     #[test]
     fn the_notes_line_names_you_and_only_adds_background_when_asked() {
-        let p = Profile { name: "Priya Nair".into(), nicknames: vec!["Priya".into()], role: "product lead".into(), about: "fintech pricing".into() };
+        let p = Profile { name: "Priya Nair".into(), nicknames: vec!["Priya".into()], role: "product lead".into(), about: "fintech pricing".into(), senior: vec![] };
         let plain = p.notes_line(false);
         assert!(plain.contains("lines marked You are Priya Nair") && plain.contains("Write Priya instead"));
         assert!(!plain.contains("fintech") && !plain.contains("product lead"));

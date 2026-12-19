@@ -15,8 +15,9 @@ export async function loadProfileNames() {
 
 /** Settings > Profile: how you are called and what you do. Written by you, kept on this computer, never worked out from meetings. */
 export default function ProfilePanel() {
-  const [p, setP] = useState<Profile>({ name: "", nicknames: [], role: "", about: "" });
+  const [p, setP] = useState<Profile>({ name: "", nicknames: [], role: "", about: "", senior: [] });
   const [nick, setNick] = useState("");
+  const [senior, setSenior] = useState("");
   const [state, setState] = useState<"loading" | "idle" | "saved" | string>("loading");
   useEffect(() => {
     api
@@ -24,15 +25,17 @@ export default function ProfilePanel() {
       .then((x) => {
         setP(x);
         setNick(x.nicknames.join(", "));
+        setSenior((x.senior ?? []).join(", "));
         setState("idle");
       })
       .catch((e) => setState(errorText(e)));
   }, []);
   const save = async () => {
     try {
-      const saved = await api.profileSet({ ...p, nicknames: nick.split(",") });
+      const saved = await api.profileSet({ ...p, nicknames: nick.split(","), senior: senior.split(",") });
       setP(saved);
       setNick(saved.nicknames.join(", "));
+      setSenior((saved.senior ?? []).join(", "));
       setMyNames([saved.name, ...saved.nicknames]);
       setState("saved");
     } catch (e) {
@@ -61,6 +64,11 @@ export default function ProfilePanel() {
         <span>What you work on (a line or two)</span>
         <textarea rows={3} value={p.about} maxLength={400} placeholder="Runs the Acme renewal and the spring launch." onChange={(e) => setP({ ...p, about: e.target.value })} />
       </label>
+      <label className="field">
+        <span>Senior people, separated by commas</span>
+        <input value={senior} placeholder="Dana Rao, Sam" onChange={(e) => setSenior(e.target.value)} />
+      </label>
+      <p className="muted small">Senior people are those whose requests matter more (your manager, a key customer). When one of them asks you for something in a meeting and it is still open, Home lists it under "Worth a look". Only the names you write count; nothing is guessed.</p>
       <div className="row">
         <button className="btn btn-primary btn-sm" onClick={save} disabled={state === "loading"}>
           Save
