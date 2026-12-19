@@ -5,6 +5,8 @@ machines, as opposed to tested by machine, is in [docs/VERIFICATION.md](docs/VER
 
 ## Unreleased
 
+- **Put threads in order inside Now / Next / Later.** On Home, drop a thread on another one to put it just above that one, or on the empty part of a column to put it last. The order is kept (new database field, `sort_order`), also across Undo of the last thread change. Core unit-tested; the order and the drag checked in the browser with the mock backend (reorder across columns and inside one, no page errors). The new app command `track_place` is compiled only by CI and not tried on a real app.
+
 - **Design only: the phone companion decisions are recorded.** Live streaming over the local network, Tauri 2 mobile in this repository for Android and iOS, only points/hints/decisions on the phone, and continuous listening that starts by itself with a one-tap pause (like the desktop app). Nothing is built yet (`docs/design/phone-companion.md`).
 
 - **Chat can rename a thread.** "Rename thread Acme to Acme renewal" shows what will change, asks first, and has an Undo (the same change back). Same rules as the other chat actions: fixed wording, no model guessing, nothing is written until you confirm. Unit-tested in core; the app shell passes the action through unchanged (CI compiles it); mock-backend only for the UI.

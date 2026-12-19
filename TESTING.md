@@ -519,6 +519,14 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 4. Nothing is changed by a nudge; opening the thread is a normal click.
 5. Not tried by a person on the real app: the two shell commands are compiled only by CI.
 
+## 7s. Order inside Now / Next / Later
+
+1. Have two threads marked Now (Threads page, priority menu). Home shows both under NOW.
+2. Drag the second onto the first. Expected: it is now above the first, a note says "... moved up in Now."; leave Home and come back: the order is kept. Restart the app: kept.
+3. Drag a thread from Next onto a thread in Now: it lands just above it and its priority is Now. Drop it on the empty part of Later: it is last in Later.
+4. Threads page > **Undo** the last change: the previous priority comes back, and so does the previous order.
+5. Not tried by a person on the real app: the command `track_place` is compiled only by CI. The drag and the order were checked in the mock-backend UI.
+
 ## 7r. Speakers on the microphone, and keeping a meeting's audio
 
 1. Settings > Features: Speaker labels on, and the speaker model downloaded (Models). Record a call with the other side recorded too, where two people speak into your microphone (or play a two-voice recording into it) for at least a few seconds each. Stop. Expected: after the transcript, the lines from your microphone show two names ("Speaker 3" and "Speaker 4" if the other side had two), not only "You". Rename one to a real name in the transcript; it applies to that meeting.
