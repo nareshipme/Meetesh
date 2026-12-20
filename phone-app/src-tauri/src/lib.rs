@@ -179,7 +179,10 @@ fn phone_name() -> String {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
+    builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             let laptop = std::fs::read_to_string(dir.join("laptop.json")).ok().and_then(|t| PairedLaptop::from_json(&t));

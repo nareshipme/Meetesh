@@ -4,6 +4,8 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Meetesh listens with the microphone and sends the sound to your own laptop on your Wi-Fi, only while the app shows "Listening".</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Meetesh uses the camera only to read the pairing code shown on your laptop.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Meetesh connects to your laptop on your local network.</string>
 	<key>UIBackgroundModes</key>

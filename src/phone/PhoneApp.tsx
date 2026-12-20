@@ -6,6 +6,18 @@ import { errorText } from "../lib/format";
  * The phone's screen. Listening starts by itself once paired; one big button pauses and resumes, and the state is the
  * first thing on the screen. It shows only what is being discussed, hints and decisions, never the transcript.
  */
+/** The camera scanner exists only inside the phone app (Android / iOS), not in a browser or on a laptop. */
+const canScan = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window && /Android|iPhone|iPad/i.test(navigator.userAgent);
+
+async function scanPairingCode(): Promise<string> {
+  const { scan, Format, checkPermissions, requestPermissions } = await import("@tauri-apps/plugin-barcode-scanner");
+  let perm = await checkPermissions();
+  if (perm !== "granted") perm = await requestPermissions();
+  if (perm !== "granted") throw new Error("The camera is not allowed. Allow it in the phone's settings, or paste the code instead.");
+  const result = await scan({ windowed: false, formats: [Format.QRCode] });
+  return result.content;
+}
+
 export default function PhoneApp() {
   const [st, setSt] = useState<PhoneAppState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +62,11 @@ export default function PhoneApp() {
           Once paired, this phone listens by itself and sends the sound to your laptop over your Wi-Fi, whenever the app is open. You can pause with one tap.
           Only your own laptop receives it; nothing goes through the internet.
         </p>
+        {canScan && (
+          <button className="phone-big primary" disabled={busy} onClick={() => run(async () => api.phoneAppPair(await scanPairingCode()))}>
+            Scan the code with the camera
+          </button>
+        )}
         <label className="phone-code">
           Pairing code
           <textarea value={code} onChange={(e) => setCode(e.target.value)} placeholder="meetesh://pair?host=…" rows={3} spellCheck={false} />
