@@ -200,3 +200,15 @@ async fn an_answer_for_one_phone_reaches_only_that_phone() {
     assert_eq!(next(&mut a).await, ServerMsg::Hint { text: "for all".into() });
     assert_eq!(next(&mut b).await, ServerMsg::Hint { text: "for all".into() }, "B never sees A's answer");
 }
+
+#[tokio::test]
+async fn the_laptop_is_found_among_addresses_by_its_certificate_only() {
+    let r = rig().await;
+    let nothing: std::net::SocketAddr = "127.0.0.1:1".parse().unwrap();
+    let found = meetesh_sync::find_among(vec![nothing, r.server.addr], &r.fp).await;
+    assert_eq!(found, Some(r.server.addr));
+    // a machine that answers with another certificate is not the laptop
+    let other = Identity::generate().unwrap().fingerprint();
+    assert_eq!(meetesh_sync::find_among(vec![nothing, r.server.addr], &other).await, None);
+    assert_eq!(meetesh_sync::find_among(vec![], &r.fp).await, None);
+}
