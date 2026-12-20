@@ -24,11 +24,7 @@ jobs:
         run: |
           npm run tauri -- ios init --ci
           npm run tauri -- ios build --debug --target aarch64-sim
-      - name: Show that the permission texts reached the app
+      - name: Show that the permission texts reached the project
         run: |
-          set -e
-          app=$(find phone-app/src-tauri/gen/apple -name Info.plist -not -path "*/Pods/*" | head -n 5)
-          echo "$app"
-          for f in $app; do echo "== $f"; plutil -p "$f" | grep -E "NSMicrophoneUsageDescription|NSLocalNetworkUsageDescription|UIBackgroundModes" || true; done
-          built=$(find ~/Library/Developer/Xcode/DerivedData phone-app/src-tauri/gen/apple -name "*.app" -maxdepth 8 2>/dev/null | head -n 3)
-          for a in $built; do echo "== built $a"; plutil -p "$a/Info.plist" | grep -E "NSMicrophoneUsageDescription|NSLocalNetworkUsageDescription|UIBackgroundModes" || echo "MISSING in $a"; done
+          f=phone-app/src-tauri/gen/apple/meetesh-phone_iOS/Info.plist
+          plutil -p "$f" | grep -E "NSMicrophoneUsageDescription|NSLocalNetworkUsageDescription|UIBackgroundModes"
