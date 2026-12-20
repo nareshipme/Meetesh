@@ -83,6 +83,12 @@ fn start_session(handle: &AppHandle, app: &App) {
             }
             app.save();
         }
+        if let SessionEvent::Moved { addr } = &e {
+            if let Some(l) = app.laptop.lock().unwrap().as_mut() {
+                l.addr = addr.clone(); // the laptop has a new address: keep it for the next start
+            }
+            app.save();
+        }
         model.apply(&e);
         let _ = h.emit(CHANGED, ());
     });

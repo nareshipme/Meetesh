@@ -6,6 +6,7 @@
 //! frames are read) lives in `meetesh_core::sync` and is tested there; this crate only moves bytes.
 
 mod client;
+mod discover;
 mod identity;
 mod phone_app;
 mod server;
@@ -15,6 +16,7 @@ mod session;
 pub use phone_app::{ChatLine, PairedLaptop, PhoneAppState, PhoneModel};
 pub use session::{PhoneSession, SessionConfig, SessionEvent};
 pub use client::{connect, Client};
+pub use discover::{find_among, find_laptop, neighbours};
 pub use identity::Identity;
 pub use service::{lan_address, AudioSink, OfferInfo, Service, Status};
 pub use server::{Event, Server, ServerHandle};

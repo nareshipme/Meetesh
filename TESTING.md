@@ -654,3 +654,11 @@ Checked so far: the mock page (a browser, no laptop) and `cargo test -p meetesh-
 3. Expected: the laptop transcript has your words from the locked minute. If not, note the phone make and battery-saver setting in docs/VERIFICATION.md.
 
 Not checked yet: needs a real Android phone.
+
+## 7ab. The phone finds the laptop after an address change
+
+1. Phone paired and listening (7y). Turn the laptop's Wi-Fi off and on, or restart the router, so it gets another address (check Settings > Phone for the new one).
+2. Expected: the phone shows "Laptop not reachable"; within about half a minute it connects again by itself, without pairing again, and the laptop's Settings > Phone shows it connected.
+3. A different Wi-Fi network (not the same x.x.x range) is not searched: pair again there.
+
+Not checked yet: needs a real phone and laptop.
