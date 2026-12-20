@@ -24,3 +24,7 @@ jobs:
         run: |
           npm run tauri -- ios init --ci
           npm run tauri -- ios build --debug --target aarch64-sim
+      - name: Show that the permission texts reached the project
+        run: |
+          f=phone-app/src-tauri/gen/apple/meetesh-phone_iOS/Info.plist
+          plutil -p "$f" | grep -E "NSMicrophoneUsageDescription|NSLocalNetworkUsageDescription|UIBackgroundModes"
