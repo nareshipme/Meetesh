@@ -32,13 +32,13 @@ struct ChatPiece {
 }
 
 #[derive(Clone, Serialize)]
-struct ChatDone {
+pub struct ChatDone {
     /// The saved answer, `None` when it failed or was stopped before any text.
-    entry: Option<ChatEntry>,
+    pub entry: Option<ChatEntry>,
     /// The places found, shown while the answer is written and kept with it.
     sources: Vec<ChatSource>,
     cancelled: bool,
-    error: Option<String>,
+    pub error: Option<String>,
 }
 
 /// The saved conversation, oldest first.
@@ -78,6 +78,14 @@ impl Drop for Clear {
 /// When a meeting is being recorded, its latest lines are part of what can be asked about.
 #[tauri::command]
 pub fn chat_send(app: AppHandle, state: State<AppState>, question: String, format: Option<String>) -> Result<ChatEntry> {
+    send_question(app, &state, question, format, None)
+}
+
+/// What to do with the finished answer besides showing it (the phone's question sends it back to the phone).
+pub type OnDone = Box<dyn FnOnce(&ChatDone) + Send>;
+
+/// `chat_send` for callers that are not the window: the same question, saving and answering, plus a callback.
+pub fn send_question(app: AppHandle, state: &AppState, question: String, format: Option<String>, on_done: Option<OnDone>) -> Result<ChatEntry> {
     let format = ChatFormat::parse(format.as_deref().unwrap_or("answer"));
     let question = question.trim().to_string();
     if question.is_empty() {
@@ -109,6 +117,9 @@ pub fn chat_send(app: AppHandle, state: State<AppState>, question: String, forma
         let _clear = Clear;
         let st = app.state::<AppState>();
         let done = run(&app, &st, &question, &history, &cancel, format);
+        if let Some(f) = on_done {
+            f(&done);
+        }
         let _ = app.emit(CHAT_DONE, done);
         release_unused_assistants(&app);
     });

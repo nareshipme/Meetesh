@@ -173,3 +173,30 @@ async fn the_service_starts_makes_a_pairing_code_that_works_lists_the_phone_and_
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(connect(&format!("127.0.0.1:{port}"), &p.fingerprint).await.is_err(), "nothing listens any more");
 }
+
+#[tokio::test]
+async fn an_answer_for_one_phone_reaches_only_that_phone() {
+    let mut r = rig().await;
+    let mut phones = vec![];
+    for name in ["A", "B"] {
+        let key = pair(&r, name).await;
+        event(&mut r).await; // Paired
+        event(&mut r).await; // Connected
+        event(&mut r).await; // Disconnected (the pairing connection)
+        let mut c = connect(&r.server.addr.to_string(), &r.fp).await.unwrap();
+        c.send(&ClientMsg::Hello { key, version: VERSION }).await.unwrap();
+        next(&mut c).await;
+        let device_id = match event(&mut r).await {
+            Event::Connected { device_id, .. } => device_id,
+            e => panic!("{e:?}"),
+        };
+        phones.push((device_id, c));
+    }
+    let (id_a, mut a) = phones.remove(0);
+    let (_id_b, mut b) = phones.remove(0);
+    r.server.send_to(id_a, ServerMsg::ChatAnswer { id: 1, text: "for A".into(), proposal: None });
+    r.server.send(ServerMsg::Hint { text: "for all".into() });
+    assert!(matches!(next(&mut a).await, ServerMsg::ChatAnswer { ref text, .. } if text == "for A"));
+    assert_eq!(next(&mut a).await, ServerMsg::Hint { text: "for all".into() });
+    assert_eq!(next(&mut b).await, ServerMsg::Hint { text: "for all".into() }, "B never sees A's answer");
+}

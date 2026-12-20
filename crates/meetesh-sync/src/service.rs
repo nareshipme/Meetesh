@@ -166,4 +166,11 @@ impl Service {
             h.send(m);
         }
     }
+
+    /// Send to one phone only.
+    pub fn send_to(&self, device_id: i64, m: meetesh_core::sync::protocol::ServerMsg) {
+        if let Some(h) = self.handle.lock().unwrap().as_ref() {
+            h.send_to(device_id, m);
+        }
+    }
 }

@@ -637,3 +637,12 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. A list of meeting stretches appears with an excerpt; the best ones say "Likely".
 3. **Add to this track**: it appears under History. **Undo** removes it. Write the meeting's notes again: it is still in the track.
 4. **Not this track**: click **Find related meetings** again; that stretch is not offered again.
+
+## 7z. Ask Meetesh from the phone
+
+1. Laptop: Settings > Phone on, phone paired and connected (7w, 7y).
+2. Phone screen: type a question in **Ask** and tap Ask. Expected: the question appears with "Asking your laptop…"; within a few seconds the answer replaces it; the same question and answer are in the laptop's Chat history.
+3. Close the laptop connection (turn Phone off) and try again. Expected: Ask is disabled / the message says the laptop is not connected.
+4. With two phones paired, ask on one: the other shows nothing.
+
+Checked so far: the mock page (a browser, no laptop) and `cargo test -p meetesh-sync`; steps 2-4 need real devices.

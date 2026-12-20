@@ -34,13 +34,17 @@ pub struct Server;
 pub struct ServerHandle {
     pub addr: SocketAddr,
     stop: watch::Sender<bool>,
-    out: broadcast::Sender<ServerMsg>,
+    out: broadcast::Sender<(Option<i64>, ServerMsg)>,
 }
 
 impl ServerHandle {
     /// Send a short text to every connected phone (points, a hint, a decision).
     pub fn send(&self, m: ServerMsg) {
-        let _ = self.out.send(m);
+        let _ = self.out.send((None, m));
+    }
+    /// Send to one phone only (an answer to its own question).
+    pub fn send_to(&self, device_id: i64, m: ServerMsg) {
+        let _ = self.out.send((Some(device_id), m));
     }
     pub fn stop(&self) {
         let _ = self.stop.send(true);
@@ -103,7 +107,7 @@ async fn serve(
     db: Arc<Mutex<Db>>,
     offer: Arc<Mutex<Option<PairingOffer>>>,
     events: mpsc::UnboundedSender<Event>,
-    mut out: broadcast::Receiver<ServerMsg>,
+    mut out: broadcast::Receiver<(Option<i64>, ServerMsg)>,
     mut stop: watch::Receiver<bool>,
 ) -> Result<(), String> {
     let tls = acceptor.accept(tcp).await.map_err(|e| e.to_string())?;
@@ -162,7 +166,11 @@ async fn serve(
             tokio::select! {
                 _ = stop.changed() => return Ok(()),
                 msg = out.recv() => match msg {
-                    Ok(m) => ws.send(say(m)).await.map_err(|e| e.to_string())?,
+                    Ok((to, m)) => {
+                        if to.is_none() || to == Some(device_id) {
+                            ws.send(say(m)).await.map_err(|e| e.to_string())?;
+                        }
+                    }
                     Err(broadcast::error::RecvError::Lagged(_)) => {} // a slow phone misses old texts; the newest matter
                     Err(_) => return Ok(()),
                 },

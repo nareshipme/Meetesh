@@ -63,12 +63,23 @@ pub struct PhoneAppState {
     pub points: Vec<String>,
     pub hints: Vec<String>,
     pub decisions: Vec<String>,
+    /// Questions asked of the laptop's Chat, newest first.
+    pub chat: Vec<ChatLine>,
+}
+
+/// One question to the laptop and, once it arrives, the answer.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct ChatLine {
+    pub id: u32,
+    pub question: String,
+    pub answer: Option<String>,
 }
 
 const KEEP: usize = 20;
 
 pub struct PhoneModel {
     state: Mutex<PhoneAppState>,
+    next_chat: std::sync::atomic::AtomicU32,
 }
 
 impl PhoneModel {
@@ -85,12 +96,31 @@ impl PhoneModel {
                 points: vec![],
                 hints: vec![],
                 decisions: vec![],
+                chat: vec![],
             }),
+            next_chat: std::sync::atomic::AtomicU32::new(1),
         }
     }
 
     pub fn state(&self) -> PhoneAppState {
         self.state.lock().unwrap().clone()
+    }
+
+    /// Note a question about to be sent to the laptop and return its number. Refused while the laptop is not connected
+    /// (the question would be lost), so the person is told instead of waiting for an answer that never comes.
+    pub fn ask(&self, text: &str) -> Result<u32, String> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Err("Type a question first.".into());
+        }
+        let mut s = self.state.lock().unwrap();
+        if s.status != "connected" {
+            return Err("The laptop is not connected right now.".into());
+        }
+        let id = self.next_chat.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        s.chat.insert(0, ChatLine { id, question: text.to_string(), answer: None });
+        s.chat.truncate(5);
+        Ok(id)
     }
 
     pub fn set_paused(&self, paused: bool) {
@@ -139,6 +169,11 @@ impl PhoneModel {
                 ServerMsg::Decision { text } => {
                     s.decisions.insert(0, text.clone());
                     s.decisions.truncate(KEEP);
+                }
+                ServerMsg::ChatAnswer { id, text, .. } => {
+                    if let Some(l) = s.chat.iter_mut().find(|l| l.id == *id) {
+                        l.answer = Some(text.clone());
+                    }
                 }
                 _ => {}
             },
@@ -192,5 +227,25 @@ mod tests {
         m.set_paused(true);
         assert!(m.state().paused);
         assert!(!PhoneModel::new(None).state().paired);
+    }
+
+    #[test]
+    fn a_question_waits_for_its_answer() {
+        let m = PhoneModel::new(None);
+        assert!(m.ask("what did we decide?").is_err(), "not connected yet");
+        m.apply(&SessionEvent::Connected { listening: true });
+        assert!(m.ask("   ").is_err());
+        let a = m.ask("what did we decide?").unwrap();
+        let b = m.ask("who owns it?").unwrap();
+        assert_ne!(a, b);
+        m.apply(&SessionEvent::Message(ServerMsg::ChatAnswer { id: a, text: "ship Friday".into(), proposal: None }));
+        let chat = m.state().chat;
+        assert_eq!(chat[0].question, "who owns it?", "newest first");
+        assert!(chat[0].answer.is_none());
+        assert_eq!(chat[1].answer.as_deref(), Some("ship Friday"));
+        for i in 0..8 {
+            m.ask(&format!("q{i}")).unwrap();
+        }
+        assert_eq!(m.state().chat.len(), 5, "five kept");
     }
 }
