@@ -43,6 +43,8 @@ pub enum SessionEvent {
     Message(ServerMsg),
     /// The laptop refused this phone for good (not paired, removed, other version): the app should say so and stop.
     Refused { message: String },
+    /// The laptop was found at another address (its network address changed): keep it.
+    Moved { addr: String },
 }
 
 enum Cmd {
@@ -112,6 +114,7 @@ async fn run(mut cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send +
     let mut seq: u32 = 0;
     let mut paused = false;
     let mut wait = Duration::from_millis(500);
+    let mut fails: u32 = 0;
     loop {
         // Try to get a connection; keep collecting audio while it is down.
         let client = match open(&mut cfg, &on_event).await {
@@ -121,7 +124,21 @@ async fn run(mut cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send +
                 return;
             }
             Err(Fail::Down(reason)) => {
+                fails += 1;
                 on_event(SessionEvent::Disconnected { reason });
+                // Down several times in a row: the laptop may have a new address. Look for it by its certificate.
+                if fails % 3 == 0 {
+                    let port = cfg.addr.rsplit(':').next().and_then(|p| p.parse::<u16>().ok()).unwrap_or(47890);
+                    if let Some(found) = crate::find_laptop(port, &cfg.fingerprint).await {
+                        let addr = found.to_string();
+                        if addr != cfg.addr {
+                            cfg.addr = addr.clone();
+                            on_event(SessionEvent::Moved { addr });
+                            wait = Duration::from_millis(500);
+                            continue;
+                        }
+                    }
+                }
                 let until = tokio::time::sleep(wait);
                 tokio::pin!(until);
                 loop {
@@ -140,6 +157,7 @@ async fn run(mut cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send +
             }
         };
         wait = Duration::from_millis(500);
+        fails = 0;
         let mut client: Client = client;
         let mut flushed = true;
         if paused && client.send(&ClientMsg::Pause).await.is_err() {

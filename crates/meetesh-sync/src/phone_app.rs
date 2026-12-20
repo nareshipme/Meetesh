@@ -156,6 +156,7 @@ impl PhoneModel {
                 s.message.clear();
             }
             SessionEvent::Disconnected { .. } => s.status = "offline".into(),
+            SessionEvent::Moved { addr } => s.laptop = addr.split(':').next().unwrap_or("").to_string(),
             SessionEvent::Refused { message } => {
                 s.status = "refused".into();
                 s.message = message.clone();
