@@ -51,6 +51,7 @@ pub fn run() {
             // Listening comes back by itself if it was on when the app was last closed.
             listen::resume_at_startup(app.handle());
             // Phone connections come back by themselves if they were on.
+            phone_commands::init(app.handle());
             phone_commands::resume_at_startup(app.handle());
             if let Err(e) = tray::setup(app.handle()) {
                 log::warn!("menu bar icon not created: {e}");

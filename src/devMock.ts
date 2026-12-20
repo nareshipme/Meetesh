@@ -147,8 +147,8 @@ export function installMock(variant: string) {
   const dismissed = new Set<string>();
   const mcpInfo = () => ({ enabled: isAct("mcp"), command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"], config: JSON.stringify({ mcpServers: { meetesh: { command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"] } } }, null, 2) });
   const peopleState = () => ({ enabled: isAct("people"), labels_on: isAct("speaker_labels"), model_installed: isInstalled("wespeaker-resnet34"), people: people.map((p) => ({ ...p })) });
-  const pa = { paired: false, laptop: "", status: "connected", message: "", paused: false, mic_open: true, mic_error: "", points: [] as string[], hints: [] as string[], decisions: [] as string[] };
-  const paState = () => ({ ...pa, points: [...pa.points], hints: [...pa.hints], decisions: [...pa.decisions] });
+  const pa = { paired: false, laptop: "", status: "connected", message: "", paused: false, mic_open: true, mic_error: "", points: [] as string[], hints: [] as string[], decisions: [] as string[], chat: [] as { id: number; question: string; answer: string | null }[] };
+  const paState = () => ({ ...pa, points: [...pa.points], hints: [...pa.hints], decisions: [...pa.decisions], chat: pa.chat.map((c) => ({ ...c })) });
   let phoneOn = false;
   let phones: any[] = [];
   const phoneStatus = () => ({ running: phoneOn, port: phoneOn ? 47890 : null, address: "192.168.1.20", fingerprint: "ab".repeat(32), devices: phones.map((p) => ({ ...p })), connected: phoneOn ? phones.filter((p) => !p.revoked).map((p) => p.id).slice(0, 1) : [] });
@@ -1096,7 +1096,16 @@ let chatSeq = 0;
           Object.assign(pa, { paired: true, laptop: "192.168.1.20", status: "connected", paused: false, points: ["Renewal terms for the Acme contract", "Price is the open question", "Legal wants the draft by Friday"], hints: ["Ask whether the discount applies to the second year as well."], decisions: ["Ship the pricing page on Friday"] });
           return paState();
         case "phone_app_set_paused": pa.paused = !!a.paused; pa.mic_open = !pa.paused; return paState();
-        case "phone_app_forget": Object.assign(pa, { paired: false, laptop: "", points: [], hints: [], decisions: [], paused: false }); return paState();
+        case "phone_app_ask": {
+          const q = String(a.text ?? "").trim();
+          if (!q) throw "Type a question first.";
+          const id = (pa.chat[0]?.id ?? 0) + 1;
+          pa.chat.unshift({ id, question: q, answer: null });
+          pa.chat = pa.chat.slice(0, 5);
+          setTimeout(() => { const l = pa.chat.find((c) => c.id === id); if (l) { l.answer = "Dana asked about the second-year discount; the answer was left open."; emit("phone-app-changed", null); } }, 700);
+          return paState();
+        }
+        case "phone_app_forget": Object.assign(pa, { paired: false, laptop: "", points: [], hints: [], decisions: [], chat: [], paused: false }); return paState();
         case "phone_info": return phoneStatus();
         case "set_phone_enabled": phoneOn = !!a.on; return phoneStatus();
         case "phone_pair_offer": {

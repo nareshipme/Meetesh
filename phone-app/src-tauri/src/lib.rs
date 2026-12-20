@@ -146,6 +146,17 @@ fn phone_app_set_paused(app: State<App>, paused: bool) -> CmdResult<PhoneAppStat
     Ok(app.state())
 }
 
+/// Ask the laptop's Chat a question; the answer arrives as a change of state.
+#[tauri::command]
+fn phone_app_ask(app: State<App>, text: String) -> CmdResult<PhoneAppState> {
+    let id = app.model.lock().unwrap().ask(&text)?;
+    match app.session.lock().unwrap().as_ref() {
+        Some(s) => s.chat(id, text.trim().to_string()),
+        None => return Err("Not paired".into()),
+    }
+    Ok(app.state())
+}
+
 #[tauri::command]
 fn phone_app_forget(app: State<App>) -> PhoneAppState {
     stop_all(&app);
@@ -184,7 +195,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![phone_app_state, phone_app_pair, phone_app_set_paused, phone_app_forget])
+        .invoke_handler(tauri::generate_handler![phone_app_state, phone_app_pair, phone_app_set_paused, phone_app_ask, phone_app_forget])
         .run(tauri::generate_context!())
         .expect("error while running the Meetesh phone app");
 }

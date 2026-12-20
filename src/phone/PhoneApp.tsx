@@ -11,6 +11,7 @@ export default function PhoneApp() {
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [question, setQuestion] = useState("");
 
   const refresh = useCallback(() => api.phoneAppState().then(setSt).catch((e) => setError(errorText(e))), []);
   useEffect(() => {
@@ -97,6 +98,29 @@ export default function PhoneApp() {
       <section aria-label="Decisions">
         <h2>Decisions</h2>
         {st.decisions.length === 0 ? <p className="muted small">None yet.</p> : <ul>{st.decisions.map((d, i) => <li key={i}>{d}</li>)}</ul>}
+      </section>
+
+      <section aria-label="Ask Meetesh">
+        <h2>Ask</h2>
+        <form
+          className="phone-ask"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = question.trim();
+            if (!q) return;
+            setQuestion("");
+            void run(() => api.phoneAppAsk(q));
+          }}
+        >
+          <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask about your meetings…" aria-label="Question" />
+          <button type="submit" disabled={busy || !question.trim() || st.status !== "connected"}>Ask</button>
+        </form>
+        {st.chat.map((c) => (
+          <div key={c.id} className="phone-qa">
+            <div className="q">{c.question}</div>
+            <div className="a">{c.answer ?? <span className="muted">Asking your laptop…</span>}</div>
+          </div>
+        ))}
       </section>
 
       <button className="link-btn small" onClick={() => run(() => api.phoneAppForget())}>

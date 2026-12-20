@@ -150,12 +150,7 @@ impl AppState {
         let phone = Arc::new(meetesh_sync::Service::new(
             load_phone_identity(data_dir)?,
             phone_db,
-            Arc::new(|e| {
-                // Audio from the phone is not used yet (it arrives many times a second): only say who came and went.
-                if !matches!(e, meetesh_sync::Event::Audio { .. }) {
-                    log::info!("phone: {e:?}");
-                }
-            }),
+            Arc::new(crate::commands::phone::on_event),
         ));
         let state = AppState {
             phone,
