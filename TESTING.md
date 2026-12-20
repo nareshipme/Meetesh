@@ -647,6 +647,14 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 Checked so far: the mock page (a browser, no laptop) and `cargo test -p meetesh-sync`; steps 2-4 need real devices.
 
+## 7aa. Phone listens with the screen off (Android)
+
+1. Install the debug APK from the Phone app (Android) workflow run, pair it (7y), allow the microphone and notifications.
+2. A "Meetesh is running" notification appears. Lock the phone, speak for a minute near it with a recording running on the laptop, unlock.
+3. Expected: the laptop transcript has your words from the locked minute. If not, note the phone make and battery-saver setting in docs/VERIFICATION.md.
+
+Not checked yet: needs a real Android phone.
+
 ## 7ab. The phone finds the laptop after an address change
 
 1. Phone paired and listening (7y). Turn the laptop's Wi-Fi off and on, or restart the router, so it gets another address (check Settings > Phone for the new one).
