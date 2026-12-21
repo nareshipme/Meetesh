@@ -74,4 +74,4 @@ Order of work: B10, B11, B12, B13, B14, B15, B16, B17, B18, B19, then the older 
 - B18. **Chat: output types and actions.** Ask for a table, a list, an email draft, a summary, a status report; copy / save as a note / export; actions from chat such as "add this as an action to track X", "star this meeting", "set a category". Every action asks first and can be undone.
 - B19. **A new DMG with all of the above**, built from `main` through the Release workflow (macos-cross), with the notes saying what was and was not tried on a real Mac.
 
-- B21. Phone companion phase 3 (the phone's own copy and catching up after a long outage): designed in docs/design/phone-companion.md (slices P15-P18), not built. Today only ten minutes of audio are kept for a dropped connection.
+- B21. Phone companion phase 3 (the phone's own copy and catching up after a long outage): designed in docs/design/phone-companion.md (slices P15-P18); P15 (frame-number sets and the laptop's ledger) is in, P16-P18 not built. Today only ten minutes of audio are kept for a dropped connection.
