@@ -113,6 +113,18 @@ jobs:
           "$sdk\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
           Write-Host "Vulkan SDK at $sdk"
           & "$sdk\Bin\glslc.exe" --version
+          # Since SDK 1.4.370 the link step could not find vulkan-1.lib (LNK1181). Find the import library wherever the
+          # SDK keeps it and put its folder on LIB, which link.exe searches; list what the SDK has so the next failure
+          # (if any) says where to look.
+          Get-ChildItem $sdk -Directory | ForEach-Object { Write-Host "SDK folder: $($_.Name)" }
+          $lib = Get-ChildItem $sdk -Recurse -Filter 'vulkan-1.lib' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($lib) {
+            Write-Host "vulkan-1.lib found at $($lib.FullName)"
+            "LIB=$($lib.DirectoryName);$env:LIB" | Out-File -FilePath $env:GITHUB_ENV -Append
+          } else {
+            Write-Host "vulkan-1.lib is not in the SDK; files named like it:"
+            Get-ChildItem $sdk -Recurse -Filter '*vulkan*.lib' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName }
+          }
           Write-Host "vulkan-1.dll (the loader) present in System32: $(Test-Path C:\Windows\System32\vulkan-1.dll)"
           Get-Command ninja
       - run: cargo build -p meetesh-core --features vulkan --example gpu_probe
