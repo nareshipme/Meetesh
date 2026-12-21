@@ -40,3 +40,19 @@ Not done: the same run without the English instruction (to show it is the instru
 ## Search
 
 Hindi, Telugu and French words are found by the normal search. Chinese words were not (the index sees a whole sentence as one word); search now falls back to a plain "contains" search when the query has Chinese, Japanese or Korean characters (`db/search.rs`, tested on the sentences above).
+
+## IndicConformer vs Whisper (Hindi, Telugu), 2026-12-21
+
+Spike for Backlog B20. Public FLEURS test clips (read sentences, not conversation, not mixed language, not the maintainer's own recordings), reference text from FLEURS, word error rate (lower is better) after only trimming spaces (no punctuation or spelling normalisation, so absolute numbers are pessimistic).
+
+| Engine (language set by hand) | Hindi WER | Telugu WER | Speed on this CPU (4 threads, int8) |
+|---|---|---|---|
+| AI4Bharat IndicConformer 600M, int8, 40 clips each | 14.6% (CER 6.1%) | 23.2% (CER 7.1%) | about 20 times faster than the audio |
+| Whisper Large v3 Turbo, int8, first 12 clips each | 34.4% (CER 11.0%) | 73.7% (CER 37.3%) | about the audio's length (Hindi 1.2x, Telugu 0.6x) |
+| Whisper Small, int8, first 12 clips each | 59.9% | 113.6% | Hindi 0.8x, Telugu 6x (loops) |
+
+The Whisper rows use fewer clips (they are slow here), so treat them as a rough order of magnitude; the gap is large enough that it does not hang on those clips.
+
+Model used: the community int8 repackaging `Gowtham-Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8` (MIT, one 659 MB file per language plus a shared tokens file, run with sherpa-onnx). The official `ai4bharat/indic-conformer-600m-multilingual` is gated on Hugging Face (needs a login), so the app cannot download it anonymously.
+
+Things seen: the model writes English words in the script of the chosen language (Hindi file: "नॉर्थ", Telugu file: "రిసార్ట్స్"); it needs the language chosen per recording (the language mask is part of the file), which fits "no per-segment detection". Not measured: conversation audio, Hindi-English or Telugu-English mixing, noise, speakers talking over each other, memory use inside the app.
