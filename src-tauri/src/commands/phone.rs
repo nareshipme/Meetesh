@@ -135,6 +135,8 @@ pub fn on_event(e: meetesh_sync::Event) {
             log::info!("phone: confirm {id}={yes} from device {device_id}");
             st.phone.send_to(device_id, ServerMsg::ChatAnswer { id, text, proposal: None });
         }
+        // Late frames are only taken once the app saves them (slice P17); never log their samples.
+        Event::LateAudio { .. } => {}
         other => log::info!("phone: {other:?}"),
     }
 }

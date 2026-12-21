@@ -129,6 +129,17 @@ impl Ranges {
         }
     }
 
+    /// The first frame number at or after `start` that is not in the set: everything from `start` up to it is held
+    /// without a gap (equal to `start` when `start` itself is missing).
+    pub fn contiguous_from(&self, start: u32) -> u32 {
+        for &(a, b) in &self.0 {
+            if start >= a && start < b {
+                return b;
+            }
+        }
+        start
+    }
+
     /// Text for storing: "0-120,150-200".
     pub fn to_text(&self) -> String {
         self.0.iter().map(|(a, b)| format!("{a}-{b}")).collect::<Vec<_>>().join(",")
@@ -211,6 +222,15 @@ mod tests {
         assert!(Ranges::new().chunks(10).is_empty());
         assert_eq!(r(&[(0, 3)]).chunks(0), vec![(0, 1), (1, 2), (2, 3)], "a size of zero is treated as one");
         assert_eq!(r(&[(u32::MAX - 2, u32::MAX)]).chunks(5), vec![(u32::MAX - 2, u32::MAX)]);
+    }
+
+    #[test]
+    fn contiguous_from_any_start() {
+        let x = r(&[(1, 40), (60, 100)]);
+        assert_eq!(x.contiguous_from(1), 40);
+        assert_eq!(x.contiguous_from(40), 40, "the first missing frame itself");
+        assert_eq!(x.contiguous_from(60), 100);
+        assert_eq!(Ranges::new().contiguous_from(1), 1);
     }
 
     #[test]

@@ -28,6 +28,16 @@ impl Db {
         Ok(text.map(|t| Ranges::from_text(&t)).unwrap_or_default())
     }
 
+    /// Replace what is known of the frames the laptop holds for a phone's listening session.
+    pub fn phone_frames_set(&self, device_id: i64, session: &str, frames: &Ranges) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO phone_frames (device_id, session, ranges) VALUES (?1, ?2, ?3)
+             ON CONFLICT(device_id, session) DO UPDATE SET ranges = excluded.ranges",
+            params![device_id, session, frames.to_text()],
+        )?;
+        Ok(())
+    }
+
     /// Note that frames `[from, to)` of a phone's listening session now are on the laptop (merged with what was known).
     pub fn phone_frames_add(&self, device_id: i64, session: &str, from: u32, to: u32) -> Result<()> {
         let mut r = self.phone_frames(device_id, session)?;

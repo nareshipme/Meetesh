@@ -14,7 +14,7 @@ mod service;
 mod session;
 
 pub use phone_app::{ChatLine, PairedLaptop, PhoneAppState, PhoneModel};
-pub use session::{PhoneSession, SessionConfig, SessionEvent};
+pub use session::{FrameStore, MemoryStore, PhoneSession, SessionConfig, SessionEvent, Store};
 pub use client::{connect, Client};
 pub use discover::{find_among, find_laptop, neighbours};
 pub use identity::Identity;
