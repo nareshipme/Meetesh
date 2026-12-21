@@ -56,3 +56,9 @@ The Whisper rows use fewer clips (they are slow here), so treat them as a rough 
 Model used: the community int8 repackaging `Gowtham-Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8` (MIT, one 659 MB file per language plus a shared tokens file, run with sherpa-onnx). The official `ai4bharat/indic-conformer-600m-multilingual` is gated on Hugging Face (needs a login), so the app cannot download it anonymously.
 
 Things seen: the model writes English words in the script of the chosen language (Hindi file: "नॉर्थ", Telugu file: "రిసార్ట్స్"); it needs the language chosen per recording (the language mask is part of the file), which fits "no per-segment detection". Not measured: conversation audio, Hindi-English or Telugu-English mixing, noise, speakers talking over each other, memory use inside the app.
+
+### Through Meetesh's own Rust engine, and cut into pieces (2026-12-21)
+
+The Rust engine (`asr/indic.rs`, own mel features, CTC decoding) gives the same text quality as sherpa-onnx: first 20 clips, Hindi 11.6% and Telugu 23.1% word errors, 0.05 times the audio's length on this CPU (4 threads).
+
+Live captions cut the audio and transcribe each piece alone. A worst-case simulation (30 FLEURS clips per language, fixed cuts that ignore pauses, sherpa-onnx): whole clip Hindi 13.2% / Telugu 20.6%; 8 s pieces 16.0 / 24.0; 5 s 19.0 / 29.0; 3 s 24.0 / 34.0; 3 s cut at the quietest spot 21.5 / 36.0; 2 s 27.9 / 51.0. Meetesh cuts at pauses (minimum about a second of silence) rather than at fixed lengths, so real use should be closer to the whole-clip numbers, but this was not measured on conversation. Even 3 s pieces of Telugu are better than Whisper Large v3 Turbo on whole clips (74%).

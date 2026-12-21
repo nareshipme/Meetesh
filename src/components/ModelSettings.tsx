@@ -33,6 +33,13 @@ function SpeechLanguage({ speech }: { speech: ModelInfo["speech"] }) {
       </p>
     );
   }
+  if (speech === "one-language") {
+    return (
+      <p className="muted small">
+        This model understands one language only, the one in its name. Choose it for meetings held in that language (each meeting can be re-transcribed with another model). It writes English words in that language's script and no punctuation. Notes are always written in English.
+      </p>
+    );
+  }
   if (speech === "auto") {
     return (
       <p className="muted small">

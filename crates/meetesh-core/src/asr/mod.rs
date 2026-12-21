@@ -5,6 +5,7 @@
 //! from the manifest, never named in logic (NFR-21).
 
 pub mod chunker;
+pub mod indic;
 pub mod languages;
 pub mod live;
 pub mod run;
@@ -91,6 +92,19 @@ pub fn load_parakeet(model_id: &str, dir: &std::path::Path) -> Result<std::sync:
     {
         let _ = (model_id, dir);
         Err(crate::Error::Other("This build of Meetesh does not include the Parakeet speech engine (it is not available on Intel Macs). Choose a Whisper model in Settings.".into()))
+    }
+}
+
+/// Load an IndicConformer model (Hindi or Telugu) from its folder. `model_file` is the main ONNX file's name.
+pub fn load_indic(model_id: &str, dir: &std::path::Path, model_file: &str) -> Result<std::sync::Arc<dyn Transcriber>> {
+    #[cfg(has_parakeet)]
+    {
+        Ok(std::sync::Arc::new(indic::IndicTranscriber::load(model_id, dir, model_file)?))
+    }
+    #[cfg(not(has_parakeet))]
+    {
+        let _ = (model_id, dir, model_file);
+        Err(crate::Error::Other("This build of Meetesh does not include the ONNX speech engine (it is not available on Intel Macs). Choose a Whisper model in Settings.".into()))
     }
 }
 

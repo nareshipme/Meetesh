@@ -996,7 +996,7 @@ let chatSeq = 0;
             installed: isInstalled(c.id),
             partial_bytes: partial[c.id] ?? 0,
             is_default: c.id === "whisper-base.en" || c.id === ASSIST_ID,
-            speech: c.role !== "asr" ? "" : c.id.startsWith("parakeet") ? "auto" : c.id.endsWith(".en") || c.id.includes(".en-") ? "english" : "multilingual",
+            speech: c.role !== "asr" ? "" : c.id.startsWith("parakeet") ? "auto" : c.id.startsWith("indicconformer") ? "one-language" : c.id.endsWith(".en") || c.id.includes(".en-") ? "english" : "multilingual",
             selected_for: (["asr", "assist", "summary"] as const).filter((slot) => selectedId(slot) === c.id),
             files:
               c.id === "parakeet-tdt-0.6b-v3-int8"

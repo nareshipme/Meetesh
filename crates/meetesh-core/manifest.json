@@ -201,6 +201,50 @@
       "language": "",
       "min_ram_mb": 1000,
       "companions": []
+    },
+    {
+      "id": "indicconformer-hi-int8",
+      "role": "asr",
+      "engine": "indic",
+      "name": "IndicConformer 600M (Hindi, int8)",
+      "description": "AI4Bharat's Hindi speech model: much more accurate than Whisper on Hindi in our test (public read speech: 14.6% word errors vs 34% for Whisper Large v3 Turbo) and fast on a normal CPU. Only Hindi: pick it for meetings in Hindi; English words are written in Hindi script. Writes no punctuation. 659 MB.",
+      "file_name": "indicconformer-hi-int8/indicconformer-hi.int8.onnx",
+      "url": "https://huggingface.co/Gowtham-Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8/resolve/9fa6d9a76a863c4449935086f56155d3bc3994c1/indicconformer-hi.int8.onnx",
+      "sha256": "e7d10ea05377022004fb548c3d59bc0c114bd62276f0190410c0da64e16d4930",
+      "size_bytes": 658569148,
+      "companions": [
+        {
+          "url": "https://huggingface.co/Gowtham-Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8/resolve/9fa6d9a76a863c4449935086f56155d3bc3994c1/indicconformer-tokens.txt",
+          "sha256": "d4130fcac3d8300b5c225070b01a23487087835465b6898ea5ebf7023e7e55b4",
+          "size_bytes": 68875,
+          "file_name": "indicconformer-hi-int8/indicconformer-tokens.txt"
+        }
+      ],
+      "license": "MIT (AI4Bharat IndicConformer 600M; int8 ONNX repackaging by Gowtham-Docglasses-AI)",
+      "language": "hi",
+      "min_ram_mb": 3000
+    },
+    {
+      "id": "indicconformer-te-int8",
+      "role": "asr",
+      "engine": "indic",
+      "name": "IndicConformer 600M (Telugu, int8)",
+      "description": "AI4Bharat's Telugu speech model: much more accurate than Whisper on Telugu in our test (public read speech: 23.2% word errors vs 74% for Whisper Large v3 Turbo) and fast on a normal CPU. Only Telugu: pick it for meetings in Telugu; English words are written in Telugu script. Writes no punctuation. 659 MB.",
+      "file_name": "indicconformer-te-int8/indicconformer-te.int8.onnx",
+      "url": "https://huggingface.co/Gowtham-Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8/resolve/9fa6d9a76a863c4449935086f56155d3bc3994c1/indicconformer-te.int8.onnx",
+      "sha256": "c5e8e2bb70419fb5575b126480953661f9245b2b0c82924621c0e60c77e81958",
+      "size_bytes": 658569148,
+      "companions": [
+        {
+          "url": "https://huggingface.co/Gowtham-Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8/resolve/9fa6d9a76a863c4449935086f56155d3bc3994c1/indicconformer-tokens.txt",
+          "sha256": "d4130fcac3d8300b5c225070b01a23487087835465b6898ea5ebf7023e7e55b4",
+          "size_bytes": 68875,
+          "file_name": "indicconformer-te-int8/indicconformer-tokens.txt"
+        }
+      ],
+      "license": "MIT (AI4Bharat IndicConformer 600M; int8 ONNX repackaging by Gowtham-Docglasses-AI)",
+      "language": "te",
+      "min_ram_mb": 3000
     }
   ],
   "defaults": {
