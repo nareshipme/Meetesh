@@ -55,6 +55,9 @@ pub enum ServerMsg {
     Error { message: String },
 }
 
+/// Decisions sent to a phone for one meeting.
+pub const MAX_DECISIONS: usize = 5;
+
 fn clip(s: &str) -> String {
     s.chars().take(MAX_TEXT_CHARS).collect()
 }
@@ -70,6 +73,14 @@ impl ServerMsg {
             ServerMsg::Error { message } => ServerMsg::Error { message: clip(&message) },
             other => other,
         }
+    }
+
+    /// The messages that tell a phone about a finished meeting's decisions: at most `MAX_DECISIONS`, empty ones left
+    /// out, in the order to send them. The phone puts the newest on top, so the first decision is sent last and ends
+    /// up first on the list.
+    pub fn decisions(decisions: &[String]) -> Vec<ServerMsg> {
+        let kept: Vec<&str> = decisions.iter().map(|d| d.trim()).filter(|d| !d.is_empty()).take(MAX_DECISIONS).collect();
+        kept.into_iter().rev().map(|d| ServerMsg::Decision { text: d.to_string() }).collect()
     }
 
     pub fn to_json(&self) -> String {
@@ -142,6 +153,16 @@ impl FrameCounter {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn decisions_go_to_the_phone_first_one_last_so_it_lands_on_top() {
+        let d: Vec<String> = ["Launch Friday", "  ", "Android test Thursday", "Notes by Thursday"].iter().map(|s| s.to_string()).collect();
+        let m = ServerMsg::decisions(&d);
+        assert_eq!(m, vec![ServerMsg::Decision { text: "Notes by Thursday".into() }, ServerMsg::Decision { text: "Android test Thursday".into() }, ServerMsg::Decision { text: "Launch Friday".into() }]);
+        let many: Vec<String> = (0..12).map(|i| format!("d{i}")).collect();
+        assert_eq!(ServerMsg::decisions(&many).len(), MAX_DECISIONS);
+        assert!(ServerMsg::decisions(&[]).is_empty());
+    }
+
     use super::*;
 
     #[test]
