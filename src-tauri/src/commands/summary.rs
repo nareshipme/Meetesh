@@ -250,6 +250,10 @@ fn run_one(app: &AppHandle, meeting_id: i64, cancel: &Arc<AtomicBool>) {
         })?;
         let md = summary.to_markdown();
         st.db.lock().unwrap().set_summary(meeting_id, &md, assistant.model_id())?;
+        // A connected phone shows the decisions of the meeting that just got its notes (nothing happens with no phone).
+        for m in meetesh_core::sync::protocol::ServerMsg::decisions(&summary.decisions) {
+            st.phone.send(m);
+        }
         // Optional (off unless switched on): keep a category suggestion on the meeting. It is only shown, never applied.
         if crate::commands::features::active(&st, "auto_category") {
             let stored = st.db.lock().unwrap().store_category_suggestion(meeting_id);
