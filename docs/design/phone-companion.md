@@ -133,3 +133,35 @@ So "connected live via Bluetooth" is best met by running the same protocol over 
 4. **Continuous listening starts by itself** (no tap needed), and the person can **pause and resume at any time, like the desktop app** (one tap on the phone, also the same pause as on the laptop). The listening state must stay unmissable on screen and in the notification while it runs, and a pause stops capture and streaming at once (PC-19). Consent notice kept (PC-9).
 
 Building order from here: P4 (laptop receiver, core first), P5 (phone app skeleton), P10 to P13 on top.
+
+## Phase 3: the phone's own copy and catching up after a long outage (design, 2026-12-22; not built)
+
+### What exists today and what is missing
+Today the phone streams 0.5-second frames, each with a sequence number. When the laptop is out of reach the phone keeps up to **ten minutes** of frames in memory and sends them in order when the connection is back; the laptop counts anything older as lost and fills the gap with silence (`Event::Audio.lost`). So a short Wi-Fi drop loses nothing, but: an outage longer than ten minutes loses the oldest audio, closing or restarting the phone app loses everything not yet sent, and nothing on the phone can be played back or re-transcribed later. PC-17 ("the connection dropping loses no recorded audio") is therefore only met for ten minutes.
+
+### Decisions (made by the builder, per the maintainer's "decide, do not wait" rule; revisit when the phone has been used)
+1. **The phone writes its own copy as it listens**, in files of five minutes (16 kHz, 16-bit mono WAV in the app's private storage, named by the listening session and the sequence number of the first frame). It is written whether or not the laptop is reachable. Frames still stream live; the copy is the safety net, not the transport.
+2. **The copy is the truth for catching up, the live stream is the fast path.** On every (re)connection the phone says which sequence ranges it has stored (`Have { session, from_seq, to_seq }`) and the laptop answers with the ranges it did **not** receive (`Need { session, ranges }`). The phone uploads exactly those ranges, in order, in chunks of at most five seconds (the existing frame limit), tagged `late` so the laptop knows they are not live. Nothing is uploaded that the laptop already has, so a long outage costs only what it lost, and uploading twice is harmless (the laptop ignores ranges it already holds: PC-6).
+3. **Late audio is not fed into the live captions.** It goes to the laptop's existing audio import for that listening session: the laptop keeps one WAV per phone listening session, writes late chunks into the right time position (the position is `seq * 0.5 s`), and when a range arrives the meeting's transcript for that stretch is transcribed from the file with the normal finished-recording pipeline (the same one "Transcribe this recording" uses), so the lines land in time order with the right timestamps. Hints and live points are not produced for late audio (they would arrive minutes too late to matter).
+4. **Which meeting it belongs to** is decided by the laptop, not the phone: a phone listening session is already cut into meetings by the laptop's listen mode, and the laptop records, per meeting, the sequence range it covered. A late range inside a known meeting's range is added to that meeting; a range outside any meeting goes to a new "recovered from phone" meeting, like a recovered recording.
+5. **Retention on the phone:** the copy is deleted when the laptop confirms (`Stored { session, up_to_seq }`) that it holds everything up to that point, and in any case after seven days. A setting (default on) "Keep nothing on the phone after it reached the laptop" is the same as the delete-after-sync setting planned in P6; turning copying off entirely is possible but then PC-17 only holds for ten minutes, and the screen says so.
+6. **Privacy and consent:** the copy is audio of other people, so it is only written while the listening state is on and visible (same as streaming), it stays in the app's private storage (not the photo or file library), it is never sent anywhere but the paired laptop, and pausing stops writing at once (PC-19). The phone shows how much audio is waiting to be uploaded.
+7. **Budget:** one hour of 16 kHz 16-bit mono is 115 MB, so a day of continuous listening is about 2.8 GB on the phone before upload; the phone refuses to start a new five-minute file below 500 MB free and says so rather than silently stopping.
+
+### Protocol additions (version 2; a version-1 phone keeps working with the ten-minute buffer)
+| Message | From | Meaning |
+|---|---|---|
+| `Have { session, ranges }` | phone | stored ranges of this listening session (sent after Hello; also after each new file closes) |
+| `Need { session, ranges }` | laptop | the parts of those ranges it does not hold |
+| audio frame with `late` flag | phone | an upload chunk for a needed range (same binary frame plus a flag byte) |
+| `Stored { session, up_to_seq }` | laptop | everything up to here is safe on the laptop: the phone may delete those files |
+
+### Work slices
+| Slice | Content | Tests |
+|---|---|---|
+| **P15** | Core: sequence-range arithmetic (merge, subtract, chunking) and the laptop's per-session received-ranges ledger, persisted so a laptop restart does not forget | unit tests on the arithmetic and the ledger (no network) |
+| **P16** | Protocol v2 messages and the loopback tests: phone offers ranges, laptop asks for the gaps, the gaps arrive, a repeat upload changes nothing, a dropped connection resumes from the last stored range | `meetesh-sync` loopback tests, run three times |
+| **P17** | Phone: write the five-minute files while listening, the free-space rule, deletion on `Stored` and after seven days | unit tests on file naming and expiry; the Android and iOS CI builds |
+| **P18** | Laptop: write late chunks into the session WAV, attach the range to a meeting (or a recovered one), transcribe the stretch with the finished-recording pipeline | core test with a scripted session; shell code compiled in CI |
+
+Not built yet. Nothing in this phase has run on a real phone; PC-17 for outages longer than ten minutes can only be claimed after a real kill-the-Wi-Fi test (Wi-Fi off for 30 minutes while someone talks, then on).
