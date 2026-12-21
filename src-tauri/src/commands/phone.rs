@@ -2,7 +2,10 @@
 
 use meetesh_core::{Error, Result};
 use meetesh_sync::{OfferInfo, Status};
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+use meetesh_core::assist::chat_actions::{self, ChatAction, Parsed};
 
 use meetesh_core::sync::protocol::ServerMsg;
 use tauri::{AppHandle, Manager, State};
@@ -49,6 +52,10 @@ pub fn phone_revoke(state: State<AppState>, id: i64) -> Result<Status> {
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
+/// Changes a phone was asked to confirm, by (phone, question number): what to do on yes, and its one-line summary.
+/// Kept in memory only, so a restart forgets them and the phone's buttons then get "nothing was waiting".
+static PENDING: Mutex<Option<HashMap<(i64, u32), (ChatAction, String)>>> = Mutex::new(None);
+
 /// Remember the app so a phone's question can be answered from the receiver's thread. Called once at start.
 pub fn init(app: &AppHandle) {
     let _ = APP.set(app.clone());
@@ -66,6 +73,33 @@ pub fn on_event(e: meetesh_sync::Event) {
             let reply = |app: &AppHandle, text: String| {
                 app.state::<AppState>().phone.send_to(device_id, ServerMsg::ChatAnswer { id, text, proposal: None });
             };
+            // A request to change something ("star this meeting") is read without the model and sent back to be
+            // confirmed on the phone; anything else is a question for the model.
+            {
+                let st = app.state::<AppState>();
+                PENDING.lock().unwrap().get_or_insert_with(HashMap::new).remove(&(device_id, id));
+                let live = st.active.lock().unwrap().as_ref().map(|a| a.meeting_id);
+                let parsed = if crate::commands::features::active(&st, "chat") { Some(chat_actions::propose(&st.db.lock().unwrap(), &text, live)) } else { None };
+                match parsed {
+                    Some(Ok(Parsed::Proposal { proposal })) => {
+                        let shown = format!("{}\n{}", proposal.summary, proposal.detail).trim().to_string();
+                        let mut p = PENDING.lock().unwrap();
+                        let map = p.get_or_insert_with(HashMap::new);
+                        if map.len() >= 50 {
+                            map.clear(); // never grows without bound
+                        }
+                        map.insert((device_id, id), (proposal.action, proposal.summary.clone()));
+                        drop(p);
+                        st.phone.send_to(device_id, ServerMsg::ChatAnswer { id, text: shown, proposal: Some(proposal.summary) });
+                        return;
+                    }
+                    Some(Ok(Parsed::Unclear { message })) => {
+                        reply(&app, message);
+                        return;
+                    }
+                    _ => {} // an ordinary question (or Chat is off: the answer below says so)
+                }
+            }
             let done_app = app.clone();
             let st = app.state::<AppState>();
             let started = crate::commands::chat::send_question(
@@ -87,8 +121,19 @@ pub fn on_event(e: meetesh_sync::Event) {
             }
         }
         Event::Confirm { device_id, id, yes } => {
-            // Chat answers sent to the phone carry no proposal yet, so there is nothing to confirm.
-            log::info!("phone: confirm {id}={yes} from device {device_id} ignored");
+            let Some(app) = APP.get().cloned() else { return };
+            let st = app.state::<AppState>();
+            let pending = PENDING.lock().unwrap().get_or_insert_with(HashMap::new).remove(&(device_id, id));
+            let text = match pending {
+                None => "Nothing was waiting for an answer.".to_string(),
+                Some(_) if !yes => "Okay, left it as it was.".to_string(),
+                Some((action, summary)) => match chat_actions::apply(&st.db.lock().unwrap(), &action) {
+                    Ok(_) => format!("Done: {summary}"),
+                    Err(e) => format!("Could not do it: {e}"),
+                },
+            };
+            log::info!("phone: confirm {id}={yes} from device {device_id}");
+            st.phone.send_to(device_id, ServerMsg::ChatAnswer { id, text, proposal: None });
         }
         other => log::info!("phone: {other:?}"),
     }

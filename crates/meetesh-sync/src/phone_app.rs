@@ -73,6 +73,8 @@ pub struct ChatLine {
     pub id: u32,
     pub question: String,
     pub answer: Option<String>,
+    /// The laptop wants a yes or no to a change it read from the question ("Star “Acme sync”"); `None` when nothing waits.
+    pub proposal: Option<String>,
 }
 
 const KEEP: usize = 20;
@@ -118,9 +120,25 @@ impl PhoneModel {
             return Err("The laptop is not connected right now.".into());
         }
         let id = self.next_chat.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        s.chat.insert(0, ChatLine { id, question: text.to_string(), answer: None });
+        s.chat.insert(0, ChatLine { id, question: text.to_string(), answer: None, proposal: None });
         s.chat.truncate(5);
         Ok(id)
+    }
+
+    /// Note the yes or no for question `id`: the buttons go away at once, and the laptop's reply (what was done) replaces
+    /// the answer. Refused while the laptop is not connected, or when no proposal waits on that question.
+    pub fn confirm(&self, id: u32) -> Result<(), String> {
+        let mut s = self.state.lock().unwrap();
+        if s.status != "connected" {
+            return Err("The laptop is not connected right now.".into());
+        }
+        match s.chat.iter_mut().find(|l| l.id == id && l.proposal.is_some()) {
+            Some(l) => {
+                l.proposal = None;
+                Ok(())
+            }
+            None => Err("Nothing is waiting for an answer.".into()),
+        }
     }
 
     pub fn set_paused(&self, paused: bool) {
@@ -171,9 +189,10 @@ impl PhoneModel {
                     s.decisions.insert(0, text.clone());
                     s.decisions.truncate(KEEP);
                 }
-                ServerMsg::ChatAnswer { id, text, .. } => {
+                ServerMsg::ChatAnswer { id, text, proposal } => {
                     if let Some(l) = s.chat.iter_mut().find(|l| l.id == *id) {
                         l.answer = Some(text.clone());
+                        l.proposal = proposal.clone();
                     }
                 }
                 _ => {}
@@ -228,6 +247,24 @@ mod tests {
         m.set_paused(true);
         assert!(m.state().paused);
         assert!(!PhoneModel::new(None).state().paired);
+    }
+
+    #[test]
+    fn a_proposed_change_waits_for_a_yes_or_no_once() {
+        let m = PhoneModel::new(None);
+        m.apply(&SessionEvent::Connected { listening: true });
+        let id = m.ask("star this meeting").unwrap();
+        assert!(m.confirm(id).is_err(), "nothing is waiting yet");
+        m.apply(&SessionEvent::Message(ServerMsg::ChatAnswer { id, text: "Star “Acme sync”?".into(), proposal: Some("Star “Acme sync”".into()) }));
+        assert_eq!(m.state().chat[0].proposal.as_deref(), Some("Star “Acme sync”"));
+        m.confirm(id).unwrap();
+        assert!(m.state().chat[0].proposal.is_none(), "the buttons go away at once");
+        assert!(m.confirm(id).is_err(), "answering twice is refused");
+        m.apply(&SessionEvent::Message(ServerMsg::ChatAnswer { id, text: "Done: Star “Acme sync”".into(), proposal: None }));
+        assert_eq!(m.state().chat[0].answer.as_deref(), Some("Done: Star “Acme sync”"));
+        m.apply(&SessionEvent::Disconnected { reason: "x".into() });
+        let id2 = 99;
+        assert!(m.confirm(id2).is_err());
     }
 
     #[test]

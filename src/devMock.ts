@@ -160,7 +160,7 @@ export function installMock(variant: string) {
   const dismissed = new Set<string>();
   const mcpInfo = () => ({ enabled: isAct("mcp"), command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"], config: JSON.stringify({ mcpServers: { meetesh: { command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"] } } }, null, 2) });
   const peopleState = () => ({ enabled: isAct("people"), labels_on: isAct("speaker_labels"), model_installed: isInstalled("wespeaker-resnet34"), people: people.map((p) => ({ ...p })) });
-  const pa = { paired: false, laptop: "", status: "connected", message: "", paused: false, mic_open: true, mic_error: "", points: [] as string[], hints: [] as string[], decisions: [] as string[], chat: [] as { id: number; question: string; answer: string | null }[] };
+  const pa = { paired: false, laptop: "", status: "connected", message: "", paused: false, mic_open: true, mic_error: "", points: [] as string[], hints: [] as string[], decisions: [] as string[], chat: [] as { id: number; question: string; answer: string | null; proposal: string | null }[] };
   const paState = () => ({ ...pa, points: [...pa.points], hints: [...pa.hints], decisions: [...pa.decisions], chat: pa.chat.map((c) => ({ ...c })) });
   let phoneOn = false;
   let phones: any[] = [];
@@ -1124,9 +1124,17 @@ let chatSeq = 0;
           const q = String(a.text ?? "").trim();
           if (!q) throw "Type a question first.";
           const id = (pa.chat[0]?.id ?? 0) + 1;
-          pa.chat.unshift({ id, question: q, answer: null });
+          pa.chat.unshift({ id, question: q, answer: null, proposal: null });
           pa.chat = pa.chat.slice(0, 5);
-          setTimeout(() => { const l = pa.chat.find((c) => c.id === id); if (l) { l.answer = "Dana asked about the second-year discount; the answer was left open."; emit("phone-app-changed", null); } }, 700);
+          const star = /^star /i.test(q); // the mock reads "star ..." as a change to confirm
+          setTimeout(() => { const l = pa.chat.find((c) => c.id === id); if (l) { if (star) { l.answer = "Star “Acme customer call”?"; l.proposal = "Star “Acme customer call”"; } else l.answer = "Dana asked about the second-year discount; the answer was left open."; emit("phone-app-changed", null); } }, 700);
+          return paState();
+        }
+        case "phone_app_confirm": {
+          const l = pa.chat.find((c) => c.id === a.id && c.proposal);
+          if (!l) throw "Nothing is waiting for an answer.";
+          l.proposal = null;
+          setTimeout(() => { l.answer = a.yes ? "Done: Star “Acme customer call”" : "Okay, left it as it was."; emit("phone-app-changed", null); }, 400);
           return paState();
         }
         case "phone_app_forget": Object.assign(pa, { paired: false, laptop: "", points: [], hints: [], decisions: [], chat: [], paused: false }); return paState();

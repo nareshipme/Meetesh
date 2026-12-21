@@ -641,6 +641,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .phone-qa { margin-top: 10px; }
 .phone-qa .q { font-weight: 600; }
 .phone-qa .a { white-space: pre-wrap; margin-top: 2px; }
+.phone-confirm { display: flex; gap: 8px; margin-top: 6px; }
+.phone-confirm button { flex: 1; padding: 10px; }
 .phone-code { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .phone-code textarea { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--fg); }
 .phone-state { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); }

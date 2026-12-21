@@ -381,7 +381,7 @@ export interface PhoneAppState {
   hints: string[];
   decisions: string[];
   /** Questions asked of the laptop's Chat, newest first. */
-  chat: { id: number; question: string; answer: string | null }[];
+  chat: { id: number; question: string; answer: string | null; /** A change the laptop wants a yes or no to; null when nothing waits. */ proposal: string | null }[];
 }
 export interface PairOffer {
   /** What the QR code carries. */
@@ -722,6 +722,7 @@ export const api = {
   phoneAppPair: (uri: string) => invoke<PhoneAppState>("phone_app_pair", { uri }),
   phoneAppSetPaused: (paused: boolean) => invoke<PhoneAppState>("phone_app_set_paused", { paused }),
   phoneAppAsk: (text: string) => invoke<PhoneAppState>("phone_app_ask", { text }),
+  phoneAppConfirm: (id: number, yes: boolean) => invoke<PhoneAppState>("phone_app_confirm", { id, yes }),
   phoneAppForget: () => invoke<PhoneAppState>("phone_app_forget"),
   onPhoneAppChanged: (cb: () => void) => listen("phone-app-changed", () => cb()),
   phoneInfo: () => invoke<PhoneStatus>("phone_info"),
