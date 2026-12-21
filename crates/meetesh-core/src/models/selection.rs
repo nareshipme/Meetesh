@@ -91,7 +91,7 @@ mod tests {
         let m = Manifest::bundled();
         let ids = |slot| choices(&m, Profile::Desktop, slot).iter().map(|e| e.id.clone()).collect::<Vec<_>>();
         assert!(ids(Role::Asr).iter().filter(|i| i.starts_with("whisper")).count() >= 3);
-        assert!(ids(Role::Asr).iter().all(|i| i.starts_with("whisper") || i.starts_with("parakeet")));
+        assert!(ids(Role::Asr).iter().all(|i| i.starts_with("whisper") || i.starts_with("parakeet") || i.starts_with("indicconformer")));
         assert_eq!(ids(Role::Assist), ids(Role::Summary), "the same language models serve hints and notes");
         assert!(ids(Role::Assist).len() >= 2);
         assert!(choices(&m, Profile::Mobile, Role::Assist).is_empty());

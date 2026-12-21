@@ -34,6 +34,9 @@ pub enum Engine {
     Whisper,
     /// NVIDIA Parakeet on ONNX Runtime (a folder of files; `file_name` is the main one).
     Parakeet,
+    /// AI4Bharat IndicConformer (Hindi or Telugu, one language per file) on ONNX Runtime; a folder holding
+    /// the model file (`file_name`) and `indicconformer-tokens.txt`.
+    Indic,
     /// NVIDIA Sortformer speaker diarization on ONNX Runtime (a single file), for `Role::Diarize`.
     Sortformer,
     /// WeSpeaker voice fingerprints on ONNX Runtime (a single file), for `Role::Voiceprint`.
@@ -47,7 +50,7 @@ impl Engine {
         match self {
             Engine::Whisper => true,
             // Both run on ONNX Runtime, which is the part that is missing on Intel Macs.
-            Engine::Parakeet | Engine::Sortformer | Engine::Wespeaker => cfg!(has_parakeet),
+            Engine::Parakeet | Engine::Indic | Engine::Sortformer | Engine::Wespeaker => cfg!(has_parakeet),
         }
     }
 }
@@ -154,7 +157,7 @@ impl Manifest {
             if e.companions.iter().any(|c| c.file_name.rsplit_once('/').map_or("", |(d, _)| d) != e.folder()) {
                 return Err(Error::Other(format!("model {}: companion files must sit beside the main file", e.id)));
             }
-            if e.engine == Engine::Parakeet && e.role != Role::Asr {
+            if matches!(e.engine, Engine::Parakeet | Engine::Indic) && e.role != Role::Asr {
                 return Err(Error::Other(format!("model {}: only speech models can use the Parakeet engine", e.id)));
             }
             if (e.engine == Engine::Sortformer) != (e.role == Role::Diarize) {
@@ -243,6 +246,20 @@ mod tests {
         // Whisper models are single files on the default engine
         assert!(m.get("whisper-base.en").unwrap().companions.is_empty());
         assert_eq!(m.get("whisper-base.en").unwrap().engine, Engine::Whisper);
+    }
+
+    #[test]
+    fn the_indic_models_are_pinned_folders_with_one_language_each() {
+        let m = Manifest::bundled();
+        for (id, lang) in [("indicconformer-hi-int8", "hi"), ("indicconformer-te-int8", "te")] {
+            let e = m.get(id).unwrap();
+            assert_eq!((e.engine, e.role, e.language.as_str()), (Engine::Indic, Role::Asr, lang));
+            assert_eq!(e.folder(), id);
+            assert!(e.file_name.ends_with(&format!("indicconformer-{lang}.int8.onnx")));
+            assert_eq!(e.companions.len(), 1);
+            assert!(e.companions[0].file_name.ends_with("/indicconformer-tokens.txt"));
+            assert!(e.url.contains("/resolve/9fa6d9a76a863c4449935086f56155d3bc3994c1/"), "pinned to a commit, not a branch");
+        }
     }
 
     #[test]

@@ -98,8 +98,8 @@ export interface ModelInfo {
   selected_for: Array<"asr" | "assist" | "summary">;
   /** The files, for downloading by hand: where each goes in the models folder, where it comes from, size, checksum. */
   files: ModelFile[];
-  /** Speech models: "english" (English only), "multilingual" (follows the speech language) or "auto" (detects it); "" otherwise. */
-  speech: "english" | "multilingual" | "auto" | "";
+  /** Speech models: "english" (English only), "multilingual" (follows the speech language) "one-language" (one fixed language, picked by picking the model) or "auto" (detects it); "" otherwise. */
+  speech: "english" | "multilingual" | "one-language" | "auto" | "";
 }
 
 export interface ModelFile {

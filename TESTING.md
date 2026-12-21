@@ -669,3 +669,12 @@ Not checked yet: needs a real phone and laptop.
 2. Phone app, not yet paired: tap **Scan the code with the camera**, allow the camera, point it at the QR code. Expected: the phone pairs and starts listening. Refusing the camera shows a message and pasting still works.
 
 Not checked yet: needs a real phone.
+
+## 7ad. Hindi and Telugu speech models (IndicConformer)
+
+1. Settings > Models: "IndicConformer 600M (Hindi, int8)" and "(Telugu, int8)" are listed with a note that each understands one language. Download one (659 MB plus a small vocabulary file).
+2. Choose it as the speech model, start a meeting and speak Hindi (or Telugu): captions appear after each pause, in Devanagari (or Telugu) script, without punctuation.
+3. On a finished meeting, Re-transcribe with the other model to compare.
+4. Not offered on Intel Macs.
+
+Automated: `cargo test -p meetesh-core` (mel features, FFT, token list and CTC decoding, manifest entries). By hand from the core: `cargo run --release -p meetesh-core --features parakeet-dynamic --example indic_run -- <model folder> indicconformer-hi.int8.onnx clip.wav` with `ORT_DYLIB_PATH` pointing to an ONNX Runtime library.

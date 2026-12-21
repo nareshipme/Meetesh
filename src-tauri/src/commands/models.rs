@@ -80,6 +80,7 @@ pub fn list_models(state: State<AppState>) -> Vec<ModelInfo> {
             speech: match (m.role, m.engine) {
                 (Role::Asr, meetesh_core::models::Engine::Whisper) if m.language.is_empty() => "multilingual",
                 (Role::Asr, meetesh_core::models::Engine::Whisper) => "english",
+                (Role::Asr, meetesh_core::models::Engine::Indic) => "one-language",
                 (Role::Asr, _) => "auto",
                 _ => "",
             },

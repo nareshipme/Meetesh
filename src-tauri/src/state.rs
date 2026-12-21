@@ -324,6 +324,10 @@ pub fn load_transcriber(st: &AppState, entry: &ModelEntry, chosen: &str) -> Resu
             Arc::new(WhisperTranscriber::load(&entry.id, &st.models.path(entry), lang)?)
         }
         Engine::Parakeet => meetesh_core::asr::load_parakeet(&entry.id, &st.models.folder(entry))?,
+        Engine::Indic => {
+            let file = entry.file_name.rsplit('/').next().unwrap_or(&entry.file_name);
+            meetesh_core::asr::load_indic(&entry.id, &st.models.folder(entry), file)?
+        }
         Engine::Sortformer | Engine::Wespeaker => return Err(Error::Other(format!("{} is not a speech model", entry.name))),
     })
 }
