@@ -233,6 +233,8 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         last_seen  INTEGER NOT NULL DEFAULT 0,
         revoked    INTEGER NOT NULL DEFAULT 0
      );",
+    // 25: an English translation of each transcript line (written on request; empty = not translated)
+    "ALTER TABLE transcript_segments ADD COLUMN translation TEXT NOT NULL DEFAULT '';",
 ];
 
 /// Values of `Meeting::title_source`.
@@ -482,7 +484,7 @@ impl Db {
 
     pub fn get_transcript(&self, id: i64) -> Result<Vec<TranscriptSegment>> {
         let mut stmt = self.conn.prepare(
-            "SELECT s.start_ms, s.end_ms, s.text, s.source, s.speaker, n.name
+            "SELECT s.start_ms, s.end_ms, s.text, s.source, s.speaker, n.name, s.translation
                FROM transcript_segments s
                LEFT JOIN speaker_names n ON n.meeting_id = s.meeting_id
                 AND n.speaker = COALESCE(s.speaker, CASE WHEN s.source = 'system' THEN 200 END)
@@ -492,9 +494,29 @@ impl Db {
             let mut s = TranscriptSegment::new(r.get(0)?, r.get(1)?, r.get::<_, String>(2)?).from_source(Source::parse(&r.get::<_, String>(3)?));
             s.speaker = r.get::<_, Option<i64>>(4)?.and_then(|n| u8::try_from(n).ok());
             s.speaker_name = r.get(5)?;
+            s.translation = Some(r.get::<_, String>(6)?).filter(|t| !t.is_empty());
             Ok(s)
         })?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+
+    /// Lines of a meeting's transcript (row id and text, in order) that have no English translation yet.
+    pub fn untranslated_lines(&self, meeting_id: i64) -> Result<Vec<(i64, String)>> {
+        let mut stmt = self.conn.prepare("SELECT id, text FROM transcript_segments WHERE meeting_id = ?1 AND translation = '' ORDER BY start_ms, id")?;
+        let rows = stmt.query_map(params![meeting_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+
+    /// Keep the English translation of one transcript line (`translation` empty clears it).
+    pub fn set_line_translation(&self, line_id: i64, translation: &str) -> Result<()> {
+        self.conn.execute("UPDATE transcript_segments SET translation = ?1 WHERE id = ?2", params![translation.trim(), line_id])?;
+        Ok(())
+    }
+
+    /// Remove every translation of a meeting (to translate it again).
+    pub fn clear_translations(&self, meeting_id: i64) -> Result<()> {
+        self.conn.execute("UPDATE transcript_segments SET translation = '' WHERE meeting_id = ?1", params![meeting_id])?;
+        Ok(())
     }
 
     /// Speakers that now have a name but that the notes still call by the old "Speaker N" label (the notes were
@@ -793,6 +815,26 @@ fn row_to_meeting(r: &rusqlite::Row<'_>) -> rusqlite::Result<Meeting> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn translations_are_kept_beside_the_original_and_cleared_on_request() {
+        let db = Db::open_in_memory().unwrap();
+        let m = db.create_meeting(Some("t")).unwrap();
+        db.replace_transcript(m.id, "x", &[TranscriptSegment::new(0, 1000, "नमस्ते"), TranscriptSegment::new(1000, 2000, "Okay")]).unwrap();
+        let lines = db.untranslated_lines(m.id).unwrap();
+        assert_eq!(lines.iter().map(|l| l.1.as_str()).collect::<Vec<_>>(), ["नमस्ते", "Okay"]);
+        db.set_line_translation(lines[0].0, "  Hello ").unwrap();
+        let t = db.get_transcript(m.id).unwrap();
+        assert_eq!((t[0].text.as_str(), t[0].translation.as_deref()), ("नमस्ते", Some("Hello")), "the original stays");
+        assert_eq!(t[1].translation, None);
+        assert_eq!(db.untranslated_lines(m.id).unwrap().len(), 1);
+        db.clear_translations(m.id).unwrap();
+        assert!(db.get_transcript(m.id).unwrap().iter().all(|s| s.translation.is_none()));
+        // Transcribing again replaces the lines, so old translations never stick to new text.
+        db.set_line_translation(db.untranslated_lines(m.id).unwrap()[0].0, "Hello").unwrap();
+        db.replace_transcript(m.id, "y", &[TranscriptSegment::new(0, 1000, "नमस्कार")]).unwrap();
+        assert_eq!(db.get_transcript(m.id).unwrap()[0].translation, None);
+    }
 
     #[test]
     fn notes_that_say_speaker_n_for_a_named_speaker_are_noticed() {

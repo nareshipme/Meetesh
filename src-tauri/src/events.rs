@@ -11,6 +11,7 @@ pub const LIVE_DONE: &str = "live-done";
 pub const HINT_PIECE: &str = "hint-piece";
 pub const HINT_DONE: &str = "hint-done";
 pub const SUMMARY_PROGRESS: &str = "summary-progress";
+pub const TRANSLATION_PROGRESS: &str = "translation-progress";
 pub const LIVE_POINTS: &str = "live-points";
 pub const MODEL_LOAD: &str = "model-load";
 

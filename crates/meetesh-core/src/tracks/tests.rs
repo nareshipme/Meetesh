@@ -657,7 +657,7 @@ mod commitments_tests {
     }
 
     fn seg(start: i64, text: &str, name: Option<&str>, source: Source) -> TranscriptSegment {
-        TranscriptSegment { start_ms: start, end_ms: start + 4000, text: text.into(), source, speaker: None, speaker_name: name.map(String::from) }
+        TranscriptSegment { start_ms: start, end_ms: start + 4000, text: text.into(), source, speaker: None, translation: None, speaker_name: name.map(String::from) }
     }
 
     #[test]

@@ -678,3 +678,12 @@ Not checked yet: needs a real phone.
 4. Not offered on Intel Macs.
 
 Automated: `cargo test -p meetesh-core` (mel features, FFT, token list and CTC decoding, manifest entries). By hand from the core: `cargo run --release -p meetesh-core --features parakeet-dynamic --example indic_run -- <model folder> indicconformer-hi.int8.onnx clip.wav` with `ORT_DYLIB_PATH` pointing to an ONNX Runtime library.
+
+## 7ae. Translate a transcript to English
+
+1. Open a finished meeting whose transcript has Hindi, Telugu or other non-English lines (record or import one, or transcribe it with an IndicConformer model).
+2. On the Transcript tab a "Translate to English" button appears (greyed out until a notes model is installed). Press it: a progress bar runs while the on-device model translates, a few lines at a time.
+3. A "Show in English" switch appears; the lines flip between English and the words as spoken. Hovering a translated line shows what was said. Notes, search and exports still use the original.
+4. If some lines stayed untranslated the button reads "Translate N more lines".
+
+Automated: `cargo test -p meetesh-core` (numbered-reply parsing, batches, storage); by hand with the real model: `cargo run --release -p meetesh-core --features llm --example translate_check -- <gemma gguf>`.

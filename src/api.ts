@@ -56,6 +56,8 @@ export interface TranscriptSegment {
   speaker?: number | null;
   /** The name given to that speaker in this meeting, if any. */
   speaker_name?: string | null;
+  /** The line in English, once translated on request (the original stays in `text`). */
+  translation?: string | null;
 }
 
 /** Telling the speakers of a finished meeting apart. */
@@ -697,6 +699,9 @@ export const api = {
   onHintPiece: (cb: (e: HintPieceEvent) => void) => listen<HintPieceEvent>("hint-piece", (e) => cb(e.payload)),
   onHintDone: (cb: (e: HintDoneEvent) => void) => listen<HintDoneEvent>("hint-done", (e) => cb(e.payload)),
   summarizeMeeting: (id: number) => invoke<void>("summarize_meeting", { id }),
+  /** Translate the meeting's transcript lines into English with the on-device model (in the background). */
+  translateMeeting: (id: number) => invoke<void>("translate_meeting", { id }),
+  clearTranslation: (id: number) => invoke<void>("clear_translation", { id }),
   /** Stop this meeting's notes, or take them out of the line. */
   cancelSummary: (id: number) => invoke<void>("cancel_summary", { id }),
   summaryStatus: (id: number) => invoke<SummaryStatus>("summary_status", { id }),
@@ -762,6 +767,7 @@ export const api = {
   clearOnlineKey: () => invoke<OnlineStatus>("clear_online_key"),
   testOnline: (settings: OnlineSettings) => invoke<void>("test_online", { settings }),
   listOnlineModels: (settings: OnlineSettings) => invoke<string[]>("list_online_models", { settings }),
+  onTranslation: (cb: (e: SummaryEvent) => void) => listen<SummaryEvent>("translation-progress", (e) => cb(e.payload)),
   onSummary: (cb: (e: SummaryEvent) => void) => listen<SummaryEvent>("summary-progress", (e) => cb(e.payload)),
   onLevel: (cb: (level: number) => void) => listen<number>("recording-level", (e) => cb(e.payload)),
 };

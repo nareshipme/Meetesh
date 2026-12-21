@@ -593,6 +593,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .track-row .track-row-remove { justify-self: end; }
 
 .clean-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; }
+.translate-bar { align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 0; }
 
 /* the floating live transcript */
 .widget { display: flex; flex-direction: column; height: 100vh; background: var(--bg); }

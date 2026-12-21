@@ -115,6 +115,19 @@ export function installMock(variant: string) {
     SAMPLE_LINES.map((text, i) => ({ start_ms: 2000 + i * 7000, end_ms: 6000 + i * 7000, text, source: i % 3 === 1 ? "mic" : "system" })),
   );
 
+  // A call in Hindi, Telugu and English, to try "Translate to English" (the mock translates from this table).
+  const TRANSLATIONS: Record<string, string> = {
+    "नमस्ते, आज हम लॉन्च की तारीख पर बात करेंगे।": "Hello, today we will talk about the launch date.",
+    "శుక్రవారం launch చేద్దాం, టెస్టింగ్ పూర్తయితే.": "Let's launch on Friday, if testing is finished.",
+    "ठीक है, मैं रिलीज़ नोट्स गुरुवार तक भेज दूँगा।": "Okay, I will send the release notes by Thursday.",
+  };
+  transcripts.set(3, [
+    { start_ms: 1000, end_ms: 5000, text: "नमस्ते, आज हम लॉन्च की तारीख पर बात करेंगे।", source: "system" },
+    { start_ms: 6000, end_ms: 9000, text: "Sounds good, go ahead.", source: "mic" },
+    { start_ms: 10000, end_ms: 14000, text: "శుక్రవారం launch చేద్దాం, టెస్టింగ్ పూర్తయితే.", source: "system" },
+    { start_ms: 15000, end_ms: 19000, text: "ठीक है, मैं रिलीज़ नोट्स गुरुवार तक भेज दूँगा।", source: "system" },
+  ]);
+
   const net = { proxy: "", mirror: "" };
   const online = { enabled: false, auto: false, preset: "openrouter", base_url: "", auth_header: "", model: "", has_key: false };
   const ONLINE_PRESETS = [
@@ -850,6 +863,17 @@ let chatSeq = 0;
           return `# ${find(a.id).title}\n\n*sample*\n`;
         case "export_markdown":
           return `/Users/me/Library/Application Support/app.meetesh.desktop/exports/${a.id}-meeting.md`;
+        case "translate_meeting": {
+          emit("translation-progress", { meeting_id: a.id, state: "running", position: 0, paused_for: null, done: 0, total: 2, finished: false, cancelled: false, error: null });
+          setTimeout(() => {
+            transcripts.set(a.id, (transcripts.get(a.id) ?? []).map((x: any) => (x.translation ? x : { ...x, translation: /^[\x00-\x7F]*$/.test(x.text) ? x.text : TRANSLATIONS[x.text] ?? x.text })));
+            emit("translation-progress", { meeting_id: a.id, state: "finished", position: 0, paused_for: null, done: 2, total: 2, finished: true, cancelled: false, error: null });
+          }, 700);
+          return null;
+        }
+        case "clear_translation":
+          transcripts.set(a.id, (transcripts.get(a.id) ?? []).map((x: any) => ({ ...x, translation: null })));
+          return null;
         case "summarize_meeting":
           queueNotes(a.id);
           return null;

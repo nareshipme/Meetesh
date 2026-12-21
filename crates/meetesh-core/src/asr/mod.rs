@@ -61,11 +61,14 @@ pub struct TranscriptSegment {
     /// The name the person gave that speaker in this meeting, if any.
     #[serde(default)]
     pub speaker_name: Option<String>,
+    /// The line in English, once it has been translated on request. Nothing means not translated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translation: Option<String>,
 }
 
 impl TranscriptSegment {
     pub fn new(start_ms: i64, end_ms: i64, text: impl Into<String>) -> Self {
-        TranscriptSegment { start_ms, end_ms, text: text.into(), source: Source::Mic, speaker: None, speaker_name: None }
+        TranscriptSegment { start_ms, end_ms, text: text.into(), source: Source::Mic, speaker: None, speaker_name: None, translation: None }
     }
 
     pub fn from_source(mut self, source: Source) -> Self {

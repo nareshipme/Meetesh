@@ -23,6 +23,7 @@ import Tabs from "./Tabs";
 import MeetingActions from "./MeetingActions";
 import MeetingTracks from "./MeetingTracks";
 import TranscriptList from "./TranscriptList";
+import TranslateBar from "./TranslateBar";
 
 interface Props {
   meeting: Meeting;
@@ -330,6 +331,22 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
       /* not remembered */
     }
   };
+  // "Show in English" (display only; remembered)
+  const [showEnglish, setShowEnglishRaw] = useState(() => {
+    try {
+      return localStorage.getItem("meetesh.showEnglish") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setShowEnglish = (v: boolean) => {
+    setShowEnglishRaw(v);
+    try {
+      localStorage.setItem("meetesh.showEnglish", v ? "1" : "0");
+    } catch {
+      /* not remembered */
+    }
+  };
   const assistLog = useAssistLog(meeting.id, meeting.status);
   const picked = useRef(false); // the user chose a tab themselves: stop switching for them
   useEffect(() => {
@@ -420,8 +437,10 @@ function ReviewView({ meeting, modelReady, onOpenTrack, assistReady, speakersRea
             <label className="check small clean-toggle" title="Leave out ums, uhs and repeated words while you read. The transcript itself, search, notes and exports keep the words as spoken.">
               <input type="checkbox" checked={cleanRead} onChange={(e) => setCleanRead(e.target.checked)} /> Hide ums and repeated words
             </label>
+            <TranslateBar meetingId={meeting.id} segments={transcript.segments} assistReady={assistReady} show={showEnglish} onShow={setShowEnglish} reload={transcript.reload} notify={notify} />
             <TranscriptList
               clean={cleanRead}
+              english={showEnglish}
               segments={transcript.segments}
               following={transcript.transcribing}
               labelled={labelled}
