@@ -136,6 +136,12 @@ export default function PhoneApp() {
           <div key={c.id} className="phone-qa">
             <div className="q">{c.question}</div>
             <div className="a">{c.answer ?? <span className="muted">Asking your laptop…</span>}</div>
+            {c.proposal && (
+              <div className="phone-confirm" role="group" aria-label="Confirm the change">
+                <button className="primary" disabled={busy} onClick={() => run(() => api.phoneAppConfirm(c.id, true))}>Yes, do it</button>
+                <button disabled={busy} onClick={() => run(() => api.phoneAppConfirm(c.id, false))}>No</button>
+              </div>
+            )}
           </div>
         ))}
       </section>

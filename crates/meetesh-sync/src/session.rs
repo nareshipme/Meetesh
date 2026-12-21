@@ -51,6 +51,7 @@ enum Cmd {
     Audio(Vec<f32>),
     Paused(bool),
     Chat { id: u32, text: String },
+    Confirm { id: u32, yes: bool },
     Stop,
 }
 
@@ -96,6 +97,11 @@ impl PhoneSession {
 
     pub fn chat(&self, id: u32, text: String) {
         let _ = self.tx.send(Cmd::Chat { id, text });
+    }
+
+    /// Answer yes or no to the change the laptop proposed for question `id`.
+    pub fn confirm(&self, id: u32, yes: bool) {
+        let _ = self.tx.send(Cmd::Confirm { id, yes });
     }
 
     pub fn stop(&self) {
@@ -148,7 +154,7 @@ async fn run(mut cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send +
                             None | Some(Cmd::Stop) => return,
                             Some(Cmd::Audio(f)) => { queue(&mut pending, &mut seq, f); }
                             Some(Cmd::Paused(p)) => paused = p,
-                            Some(Cmd::Chat { .. }) => {}
+                            Some(Cmd::Chat { .. } | Cmd::Confirm { .. }) => {}
                         }
                     }
                 }
@@ -187,6 +193,9 @@ async fn run(mut cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send +
                     }
                     Some(Cmd::Chat { id, text }) => {
                         if client.send(&ClientMsg::Chat { id, text }).await.is_err() { break "connection lost".into(); }
+                    }
+                    Some(Cmd::Confirm { id, yes }) => {
+                        if client.send(&ClientMsg::Confirm { id, yes }).await.is_err() { break "connection lost".into(); }
                     }
                 },
                 msg = client.recv() => match msg {

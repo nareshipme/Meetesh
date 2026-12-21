@@ -687,3 +687,7 @@ Automated: `cargo test -p meetesh-core` (mel features, FFT, token list and CTC d
 4. If some lines stayed untranslated the button reads "Translate N more lines".
 
 Automated: `cargo test -p meetesh-core` (numbered-reply parsing, batches, storage); by hand with the real model: `cargo run --release -p meetesh-core --features llm --example translate_check -- <gemma gguf>`.
+
+## 7ag. Confirm a change from the phone
+
+With a phone connected, type "star Acme" (any meeting title) or "rename thread X to Y" in the phone's Ask box: the answer says what would change and shows Yes / No. Yes makes the laptop do it ("Done: ..."), No leaves it. An ordinary question is answered by the model as before. Automated: `cargo test -p meetesh-sync` (`a_proposed_change_waits_for_a_yes_or_no_once`).

@@ -163,6 +163,17 @@ fn phone_app_ask(app: State<App>, text: String) -> CmdResult<PhoneAppState> {
     Ok(app.state())
 }
 
+/// Say yes or no to the change the laptop proposed for a question.
+#[tauri::command]
+fn phone_app_confirm(app: State<App>, id: u32, yes: bool) -> CmdResult<PhoneAppState> {
+    app.model.lock().unwrap().confirm(id)?;
+    match app.session.lock().unwrap().as_ref() {
+        Some(s) => s.confirm(id, yes),
+        None => return Err("Not paired".into()),
+    }
+    Ok(app.state())
+}
+
 #[tauri::command]
 fn phone_app_forget(app: State<App>) -> PhoneAppState {
     stop_all(&app);
@@ -204,7 +215,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![phone_app_state, phone_app_pair, phone_app_set_paused, phone_app_ask, phone_app_forget])
+        .invoke_handler(tauri::generate_handler![phone_app_state, phone_app_pair, phone_app_set_paused, phone_app_ask, phone_app_confirm, phone_app_forget])
         .run(tauri::generate_context!())
         .expect("error while running the Meetesh phone app");
 }
