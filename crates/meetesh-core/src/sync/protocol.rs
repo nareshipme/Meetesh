@@ -33,6 +33,9 @@ pub enum ClientMsg {
     Chat { id: u32, text: String },
     /// Confirm or refuse the change a chat answer proposed.
     Confirm { id: u32, yes: bool },
+    /// Which audio frames of listening session `session` the phone has stored (`[from, to)` frame numbers). Sent first
+    /// after every connection and again after an upload; the laptop answers with `Need` and `Stored`.
+    Have { session: String, ranges: Vec<(u32, u32)> },
 }
 
 /// From the laptop.
@@ -51,6 +54,11 @@ pub enum ServerMsg {
     Decision { text: String },
     /// A chat answer; `proposal` is set when it wants to change something and waits for `Confirm`.
     ChatAnswer { id: u32, text: String, proposal: Option<String> },
+    /// The frames of `session` the laptop does not hold: upload them (as late frames).
+    Need { session: String, ranges: Vec<(u32, u32)> },
+    /// Every frame of `session` numbered below `below_seq` is safe on the laptop (frames count from 1): the phone may
+    /// delete its copy of them.
+    Stored { session: String, below_seq: u32 },
     /// Something is wrong; the phone should show it (for example "this phone was revoked").
     Error { message: String },
 }
@@ -107,6 +115,20 @@ pub fn encode_audio(seq: u32, samples: &[f32]) -> Vec<u8> {
     out
 }
 
+/// Set in the sequence number of an audio frame that is sent late (catching up), not live.
+pub const LATE_FLAG: u32 = 0x8000_0000;
+
+/// A frame sent late: the same as [`encode_audio`] with [`LATE_FLAG`] set. `seq` must be below the flag.
+pub fn encode_late_audio(seq: u32, samples: &[f32]) -> Vec<u8> {
+    encode_audio(seq | LATE_FLAG, samples)
+}
+
+/// Read an audio frame and say whether it was sent late: `(seq, late, samples)`.
+pub fn decode_frame(bytes: &[u8]) -> Result<(u32, bool, Vec<f32>)> {
+    let (raw, samples) = decode_audio(bytes)?;
+    Ok((raw & !LATE_FLAG, raw & LATE_FLAG != 0, samples))
+}
+
 /// Read an audio frame. Refuses an odd length, a frame without samples, and one bigger than [`MAX_FRAME_SAMPLES`].
 pub fn decode_audio(bytes: &[u8]) -> Result<(u32, Vec<f32>)> {
     if bytes.len() < 6 || (bytes.len() - 4) % 2 != 0 {
@@ -153,6 +175,23 @@ impl FrameCounter {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn late_frames_carry_a_flag_and_the_new_messages_round_trip() {
+        let live = encode_audio(7, &[0.5, -0.5]);
+        assert_eq!(decode_frame(&live).unwrap().0, 7);
+        assert!(!decode_frame(&live).unwrap().1);
+        let late = encode_late_audio(7, &[0.5, -0.5]);
+        let (seq, is_late, samples) = decode_frame(&late).unwrap();
+        assert_eq!((seq, is_late, samples.len()), (7, true, 2));
+        for m in [ClientMsg::Have { session: "s1".into(), ranges: vec![(1, 40), (60, 90)] }] {
+            assert_eq!(ClientMsg::parse(&serde_json::to_string(&m).unwrap()).unwrap(), m);
+        }
+        for m in [ServerMsg::Need { session: "s1".into(), ranges: vec![(40, 60)] }, ServerMsg::Stored { session: "s1".into(), below_seq: 40 }] {
+            let back: ServerMsg = serde_json::from_str(&m.to_json()).unwrap();
+            assert_eq!(back, m);
+        }
+    }
+
     #[test]
     fn decisions_go_to_the_phone_first_one_last_so_it_lands_on_top() {
         let d: Vec<String> = ["Launch Friday", "  ", "Android test Thursday", "Notes by Thursday"].iter().map(|s| s.to_string()).collect();

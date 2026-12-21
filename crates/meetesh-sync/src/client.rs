@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use futures_util::{SinkExt, StreamExt};
-use meetesh_core::sync::protocol::{encode_audio, ClientMsg, ServerMsg};
+use meetesh_core::sync::protocol::{encode_audio, encode_late_audio, ClientMsg, ServerMsg};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerifier, ServerCertVerified};
 use rustls::crypto::{ring, verify_tls12_signature, verify_tls13_signature, CryptoProvider};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
@@ -68,6 +68,11 @@ impl Client {
 
     pub async fn send_audio(&mut self, seq: u32, samples: &[f32]) -> Result<(), String> {
         self.ws.send(Message::binary(encode_audio(seq, samples))).await.map_err(|e| e.to_string())
+    }
+
+    /// A frame sent late, while catching up (see [`meetesh_core::sync::protocol::LATE_FLAG`]).
+    pub async fn send_late_audio(&mut self, seq: u32, samples: &[f32]) -> Result<(), String> {
+        self.ws.send(Message::binary(encode_late_audio(seq, samples))).await.map_err(|e| e.to_string())
     }
 
     /// The next message from the laptop, or None when the connection is closed.

@@ -1,11 +1,13 @@
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use meetesh_core::db::Db;
 use meetesh_core::sync::pairing::PairingOffer;
-use meetesh_core::sync::protocol::{decode_audio, ClientMsg, FrameCounter, ServerMsg, VERSION};
+use meetesh_core::sync::protocol::{decode_frame, ClientMsg, FrameCounter, ServerMsg, VERSION};
+use meetesh_core::sync::ranges::Ranges;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{broadcast, mpsc, watch};
@@ -22,6 +24,9 @@ pub enum Event {
     Disconnected { device_id: i64 },
     /// A chunk of audio (16 kHz mono) in order; `lost` frames went missing just before it.
     Audio { device_id: i64, seq: u32, samples: Vec<f32>, lost: u64 },
+    /// A frame the phone sent late (catching up after the connection was down): frame number `seq` of listening
+    /// session `session`. Not part of the live captions; each frame arrives once.
+    LateAudio { device_id: i64, session: String, seq: u32, samples: Vec<f32> },
     /// The person paused or resumed listening on the phone.
     Paused { device_id: i64, paused: bool },
     Chat { device_id: i64, id: u32, text: String },
@@ -35,6 +40,7 @@ pub struct ServerHandle {
     pub addr: SocketAddr,
     stop: watch::Sender<bool>,
     out: broadcast::Sender<(Option<i64>, ServerMsg)>,
+    accept_late: Arc<AtomicBool>,
 }
 
 impl ServerHandle {
@@ -45,6 +51,11 @@ impl ServerHandle {
     /// Send to one phone only (an answer to its own question).
     pub fn send_to(&self, device_id: i64, m: ServerMsg) {
         let _ = self.out.send((Some(device_id), m));
+    }
+    /// Whether late frames (a phone catching up) are asked for and taken. Off by default: only turn it on when the
+    /// app saves every [`Event::LateAudio`] it gets, because the phone deletes what the laptop says it holds.
+    pub fn set_accept_late(&self, on: bool) {
+        self.accept_late.store(on, Ordering::Relaxed);
     }
     pub fn stop(&self) {
         let _ = self.stop.send(true);
@@ -77,6 +88,8 @@ impl Server {
         let (stop_tx, stop_rx) = watch::channel(false);
         let (out_tx, _) = broadcast::channel(64);
         let out = out_tx.clone();
+        let accept_late = Arc::new(AtomicBool::new(false));
+        let late_flag = accept_late.clone();
         tokio::spawn(async move {
             let mut stop = stop_rx.clone();
             loop {
@@ -84,16 +97,16 @@ impl Server {
                     _ = stop.changed() => break,
                     accepted = listener.accept() => {
                         let Ok((tcp, _)) = accepted else { continue };
-                        let (acceptor, db, offer, events) = (acceptor.clone(), db.clone(), offer.clone(), events.clone());
+                        let (acceptor, db, offer, events, late) = (acceptor.clone(), db.clone(), offer.clone(), events.clone(), late_flag.clone());
                         let (out_rx, stop) = (out.subscribe(), stop_rx.clone());
                         tokio::spawn(async move {
-                            let _ = serve(tcp, acceptor, db, offer, events, out_rx, stop).await;
+                            let _ = serve(tcp, acceptor, db, offer, events, out_rx, stop, late).await;
                         });
                     }
                 }
             }
         });
-        Ok(ServerHandle { addr, stop: stop_tx, out: out_tx })
+        Ok(ServerHandle { addr, stop: stop_tx, out: out_tx, accept_late })
     }
 }
 
@@ -109,6 +122,7 @@ async fn serve(
     events: mpsc::UnboundedSender<Event>,
     mut out: broadcast::Receiver<(Option<i64>, ServerMsg)>,
     mut stop: watch::Receiver<bool>,
+    accept_late: Arc<AtomicBool>,
 ) -> Result<(), String> {
     let tls = acceptor.accept(tcp).await.map_err(|e| e.to_string())?;
     let mut ws = tokio_tungstenite::accept_async(tls).await.map_err(|e| e.to_string())?;
@@ -161,6 +175,15 @@ async fn serve(
     let _ = events.send(Event::Connected { device_id, name });
 
     let mut counter = FrameCounter::default();
+    // Which frames of the phone's current listening session the laptop holds (told by its first `Have`).
+    let mut session: Option<String> = None;
+    let mut known = Ranges::new();
+    let mut unsaved = 0u32;
+    let save = |session: &Option<String>, known: &Ranges| {
+        if let Some(s) = session {
+            let _ = db.lock().unwrap().phone_frames_set(device_id, s, known);
+        }
+    };
     let result: Result<(), String> = async {
         loop {
             tokio::select! {
@@ -182,10 +205,33 @@ async fn serve(
                             let _ = ws.send(say(ServerMsg::Error { message: "This phone was removed from the laptop.".into() })).await;
                             return Ok(());
                         }
-                        let Ok((seq, samples)) = decode_audio(&b) else { continue };
-                        let before = counter.lost;
-                        if counter.accept(seq) {
-                            let _ = events.send(Event::Audio { device_id, seq, samples, lost: counter.lost - before });
+                        let Ok((seq, late, samples)) = decode_frame(&b) else { continue };
+                        if late {
+                            // Catching up: only for a session the phone named, and only what is not held yet.
+                            if let (Some(sess), true) = (&session, accept_late.load(Ordering::Relaxed)) {
+                                if !known.contains(seq) {
+                                    known.insert(seq, seq + 1);
+                                    unsaved += 1;
+                                    let _ = events.send(Event::LateAudio { device_id, session: sess.clone(), seq, samples });
+                                }
+                            }
+                        } else {
+                            let before = counter.lost;
+                            if counter.accept(seq) {
+                                // Already held (it came late first): not played twice.
+                                let repeat = session.is_some() && known.contains(seq);
+                                if session.is_some() && !repeat {
+                                    known.insert(seq, seq + 1);
+                                    unsaved += 1;
+                                }
+                                if !repeat {
+                                    let _ = events.send(Event::Audio { device_id, seq, samples, lost: counter.lost - before });
+                                }
+                            }
+                        }
+                        if unsaved >= 20 {
+                            save(&session, &known);
+                            unsaved = 0;
                         }
                     }
                     Some(Ok(Message::Text(t))) => match ClientMsg::parse(t.as_str()) {
@@ -193,6 +239,18 @@ async fn serve(
                         Ok(ClientMsg::Resume) => { let _ = events.send(Event::Paused { device_id, paused: false }); }
                         Ok(ClientMsg::Chat { id, text }) => { let _ = events.send(Event::Chat { device_id, id, text }); }
                         Ok(ClientMsg::Confirm { id, yes }) => { let _ = events.send(Event::Confirm { device_id, id, yes }); }
+                        Ok(ClientMsg::Have { session: name, ranges }) if !name.is_empty() && name.len() <= 64 => {
+                            // A new connection (or an upload that finished) says what the phone holds: remember what we
+                            // hold, ask for the difference, and say how far everything is safe.
+                            save(&session, &known);
+                            known = db.lock().unwrap().phone_frames(device_id, &name).unwrap_or_default();
+                            unsaved = 0;
+                            let need = if accept_late.load(Ordering::Relaxed) { known.lacking_from(&Ranges::from_pairs(ranges)) } else { Ranges::new() };
+                            let below_seq = known.contiguous_from(1);
+                            session = Some(name.clone());
+                            ws.send(say(ServerMsg::Need { session: name.clone(), ranges: need.pairs().to_vec() })).await.map_err(|e| e.to_string())?;
+                            ws.send(say(ServerMsg::Stored { session: name, below_seq })).await.map_err(|e| e.to_string())?;
+                        }
                         _ => {}
                     },
                     Some(Ok(_)) => {}
@@ -201,6 +259,7 @@ async fn serve(
         }
     }
     .await;
+    save(&session, &known);
     let _ = events.send(Event::Disconnected { device_id });
     result
 }

@@ -90,6 +90,8 @@ pub fn on_event(e: meetesh_sync::Event) {
             // Chat answers sent to the phone carry no proposal yet, so there is nothing to confirm.
             log::info!("phone: confirm {id}={yes} from device {device_id} ignored");
         }
+        // Late frames are only taken once the app saves them (slice P17); never log their samples.
+        Event::LateAudio { .. } => {}
         other => log::info!("phone: {other:?}"),
     }
 }

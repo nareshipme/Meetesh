@@ -5,7 +5,7 @@ use std::time::Duration;
 use meetesh_core::db::Db;
 use meetesh_core::sync::pairing::PairingOffer;
 use meetesh_core::sync::protocol::ServerMsg;
-use meetesh_sync::{Event, Identity, PhoneSession, Server, ServerHandle, SessionConfig, SessionEvent};
+use meetesh_sync::{Event, FrameStore, Identity, MemoryStore, PhoneSession, Server, ServerHandle, SessionConfig, SessionEvent, Store};
 use tokio::sync::mpsc;
 
 struct Laptop {
@@ -130,4 +130,91 @@ async fn a_phone_that_is_not_paired_or_trusts_another_laptop_is_refused_without_
     let (on, log) = collector();
     let _s = PhoneSession::start(SessionConfig { addr: l.server.addr.to_string(), fingerprint: l.id.fingerprint(), name: "X".into(), key: Some("not a key".into()), secret: None }, on);
     until("refused", || log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Refused { .. }))).await;
+}
+
+fn store_with(frames: std::ops::RangeInclusive<u32>) -> Store {
+    let mut m = MemoryStore::new(10_000);
+    for n in frames {
+        m.put(n, &vec![n as f32 / 100.0; 8_000]);
+    }
+    Arc::new(Mutex::new(m))
+}
+
+/// Late frames the laptop receives, as (session, seq, first sample), until `quiet` passes with nothing new.
+async fn late_events(l: &mut Laptop, quiet: Duration) -> Vec<(String, u32, f32)> {
+    let mut got = vec![];
+    while let Ok(Some(e)) = tokio::time::timeout(quiet, l.events.recv()).await {
+        if let Event::LateAudio { session, seq, samples, .. } = e {
+            got.push((session, seq, samples[0]));
+        }
+    }
+    got
+}
+
+#[tokio::test]
+async fn frames_stored_on_the_phone_but_never_streamed_are_uploaded_once_and_then_released() {
+    let db = Arc::new(Mutex::new(Db::open_in_memory().unwrap()));
+    let id = Identity::generate().unwrap();
+    let mut l = laptop_on(0, id.clone(), db.clone()).await;
+    l.server.set_accept_late(true);
+    let (on, log) = collector();
+    let cfg = SessionConfig { addr: l.server.addr.to_string(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) };
+
+    // The phone has frames 1..=6 stored that the laptop never heard (for example the app was closed with a long outage).
+    let store = store_with(1..=6);
+    let _s = PhoneSession::start_with(cfg, on, store.clone(), "listen-1".into());
+    let got = late_events(&mut l, Duration::from_millis(800)).await;
+    assert_eq!(got.iter().map(|g| (g.0.as_str(), g.1)).collect::<Vec<_>>(), (1..=6).map(|n| ("listen-1", n)).collect::<Vec<_>>(), "each frame once, in order");
+    assert!((got[2].2 - 0.03).abs() < 0.001, "the samples are the stored ones");
+    until("released", || store.lock().unwrap().have().is_empty()).await;
+    assert!(log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Stored { below_seq: 7 })));
+    let device = db.lock().unwrap().devices().unwrap()[0].id;
+    assert_eq!(db.lock().unwrap().phone_frames(device, "listen-1").unwrap().pairs(), &[(1, 7)], "the laptop remembers what it holds");
+}
+
+#[tokio::test]
+async fn only_the_frames_the_laptop_lacks_are_sent_and_a_repeat_sends_nothing() {
+    let db = Arc::new(Mutex::new(Db::open_in_memory().unwrap()));
+    let id = Identity::generate().unwrap();
+    let mut l = laptop_on(0, id.clone(), db.clone()).await;
+    l.server.set_accept_late(true);
+    let (on, log) = collector();
+    // First connection pairs the phone (nothing stored).
+    let s = PhoneSession::start(SessionConfig { addr: l.server.addr.to_string(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) }, on);
+    until("paired", || log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Connected { .. }))).await;
+    let key = log.lock().unwrap().iter().find_map(|e| if let SessionEvent::Paired { key } = e { Some(key.clone()) } else { None }).unwrap();
+    s.stop();
+    drop(s);
+    let device = db.lock().unwrap().devices().unwrap()[0].id;
+    // The laptop already holds frames 1..=3 of this listening session.
+    db.lock().unwrap().phone_frames_set(device, "listen-2", &meetesh_core::sync::ranges::Ranges::from_pairs([(1, 4)])).unwrap();
+    while l.events.try_recv().is_ok() {}
+
+    let addr = l.server.addr.to_string();
+    let cfg = |key: &str| SessionConfig { addr: addr.clone(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: Some(key.into()), secret: None };
+    let (on2, _log2) = collector();
+    let _s2 = PhoneSession::start_with(cfg(&key), on2, store_with(1..=6), "listen-2".into());
+    let got = late_events(&mut l, Duration::from_millis(800)).await;
+    assert_eq!(got.iter().map(|g| g.1).collect::<Vec<_>>(), vec![4, 5, 6], "frames 1 to 3 are not sent again");
+
+    // The same frames offered again (a restart that kept its files): nothing is sent, the laptop already holds all.
+    let (on3, log3) = collector();
+    let store3 = store_with(1..=6);
+    let _s3 = PhoneSession::start_with(cfg(&key), on3, store3.clone(), "listen-2".into());
+    let again = late_events(&mut l, Duration::from_millis(800)).await;
+    assert!(again.is_empty(), "no frame is uploaded twice: {again:?}");
+    until("released again", || store3.lock().unwrap().have().is_empty()).await;
+    assert!(log3.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Stored { below_seq: 7 })));
+}
+
+#[tokio::test]
+async fn nothing_is_asked_for_or_confirmed_late_while_the_app_does_not_save_late_frames() {
+    let db = Arc::new(Mutex::new(Db::open_in_memory().unwrap()));
+    let id = Identity::generate().unwrap();
+    let mut l = laptop_on(0, id.clone(), db).await; // accept_late stays off
+    let (on, _log) = collector();
+    let store = store_with(1..=4);
+    let _s = PhoneSession::start_with(SessionConfig { addr: l.server.addr.to_string(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) }, on, store.clone(), "listen-3".into());
+    assert!(late_events(&mut l, Duration::from_millis(800)).await.is_empty());
+    assert_eq!(store.lock().unwrap().have().len(), 4, "the phone keeps what the laptop does not hold");
 }
