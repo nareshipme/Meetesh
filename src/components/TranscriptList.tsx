@@ -19,10 +19,12 @@ interface Props {
   onRename?: (speaker: number, name: string) => void;
   /** Show the lines without ums, uhs and repeated words (display only). */
   clean?: boolean;
+  /** Show each line's English translation where there is one (display only). */
+  english?: boolean;
 }
 
 /** The transcript lines in a scrolling box that stays on the newest line while it grows. */
-export default function TranscriptList({ segments, following, empty, labelled, twoSided, onRename, clean }: Props) {
+export default function TranscriptList({ segments, following, empty, labelled, twoSided, onRename, clean, english }: Props) {
   const follow = useFollowBottom<HTMLDivElement>(following, [segments]);
   // The line whose speaker name is being edited.
   const [editing, setEditing] = useState<number | null>(null);
@@ -36,7 +38,8 @@ export default function TranscriptList({ segments, following, empty, labelled, t
         {segments.length > 0 ? (
           <ol className="segments">
             {segments.map((seg, i) => {
-              const s = clean ? { ...seg, text: cleanFillers(seg.text) } : seg;
+              const shown = english && seg.translation ? seg.translation : seg.text;
+              const s = clean ? { ...seg, text: cleanFillers(shown) } : { ...seg, text: shown };
               if (clean && s.text === "") return null; // only a hesitation: nothing to read
               const name = labelled ? who(s, twoSided) : null;
               const key = speakerKey(s, twoSided);
@@ -67,7 +70,7 @@ export default function TranscriptList({ segments, following, empty, labelled, t
                     ) : (
                       name && <b className={`who ${whoClass(s)}`}>{name}</b>
                     )}
-                    {s.text}
+                    {english && seg.translation && seg.translation !== seg.text ? <span title={`As spoken: ${seg.text}`}>{s.text}</span> : s.text}
                   </span>
                 </li>
               );

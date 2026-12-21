@@ -22,7 +22,7 @@ mod state;
 mod system_audio;
 mod tray;
 
-use commands::{about, assist, chat, downloads, features, import, listen as listen_commands, meetings, retention, speakers, models, mcp as mcp_commands, online, people, permissions, phone as phone_commands, recording, summary, tracks, transcription, widget};
+use commands::{about, assist, chat, downloads, features, import, listen as listen_commands, meetings, retention, speakers, models, mcp as mcp_commands, online, people, permissions, phone as phone_commands, recording, summary, translate, tracks, transcription, widget};
 use state::AppState;
 use tauri::Manager;
 
@@ -124,6 +124,8 @@ pub fn run() {
             assist::set_auto_hints,
             summary::summarize_meeting,
             summary::cancel_summary,
+            translate::translate_meeting,
+            translate::clear_translation,
             summary::summary_status,
             summary::clear_summary,
             online::online_status,

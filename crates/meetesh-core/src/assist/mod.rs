@@ -20,6 +20,7 @@ pub mod prompt;
 pub mod summary;
 pub mod track_memory;
 pub mod title;
+pub mod translate;
 pub mod track_title;
 pub mod trigger;
 #[cfg(feature = "llm")]

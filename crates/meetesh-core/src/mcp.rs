@@ -255,7 +255,7 @@ mod tests {
     use std::io::Cursor;
 
     fn seg(start_ms: i64, text: &str) -> TranscriptSegment {
-        TranscriptSegment { start_ms, end_ms: start_ms + 1000, text: text.into(), source: Source::Mic, speaker: None, speaker_name: None }
+        TranscriptSegment { start_ms, end_ms: start_ms + 1000, text: text.into(), source: Source::Mic, speaker: None, speaker_name: None, translation: None }
     }
 
     /// A database file with one finished meeting and one being recorded.
