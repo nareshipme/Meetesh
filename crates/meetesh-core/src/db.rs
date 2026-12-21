@@ -235,6 +235,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
      );",
     // 25: an English translation of each transcript line (written on request; empty = not translated)
     "ALTER TABLE transcript_segments ADD COLUMN translation TEXT NOT NULL DEFAULT '';",
+    // 26: which audio frames of a phone's listening session the laptop holds (phone companion, phase 3)
+    "CREATE TABLE phone_frames (
+        device_id INTEGER NOT NULL REFERENCES paired_devices(id) ON DELETE CASCADE,
+        session   TEXT    NOT NULL,
+        ranges    TEXT    NOT NULL,
+        PRIMARY KEY (device_id, session)
+     );",
 ];
 
 /// Values of `Meeting::title_source`.
