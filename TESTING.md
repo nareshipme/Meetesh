@@ -662,3 +662,10 @@ Not checked yet: needs a real Android phone.
 3. A different Wi-Fi network (not the same x.x.x range) is not searched: pair again there.
 
 Not checked yet: needs a real phone and laptop.
+
+## 7ac. Scan the pairing code with the phone's camera
+
+1. Laptop: Settings > Phone > Pair a phone (the QR code shows).
+2. Phone app, not yet paired: tap **Scan the code with the camera**, allow the camera, point it at the QR code. Expected: the phone pairs and starts listening. Refusing the camera shows a message and pasting still works.
+
+Not checked yet: needs a real phone.
