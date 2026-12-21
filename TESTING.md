@@ -691,3 +691,6 @@ Automated: `cargo test -p meetesh-core` (numbered-reply parsing, batches, storag
 ## 7ag. Confirm a change from the phone
 
 With a phone connected, type "star Acme" (any meeting title) or "rename thread X to Y" in the phone's Ask box: the answer says what would change and shows Yes / No. Yes makes the laptop do it ("Done: ..."), No leaves it. An ordinary question is answered by the model as before. Automated: `cargo test -p meetesh-sync` (`a_proposed_change_waits_for_a_yes_or_no_once`).
+## 7af. Decisions on the phone
+
+With a phone connected (Settings > Phone), finish a meeting and let its notes be written: the phone's Decisions list shows the decisions from the notes (up to five, the first on top). With no phone connected nothing happens. Automated: `cargo test -p meetesh-core` (`decisions_go_to_the_phone_first_one_last_so_it_lands_on_top`).
