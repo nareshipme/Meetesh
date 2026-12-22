@@ -33,8 +33,13 @@ pub fn import_audio(app: AppHandle, path: String) -> Result<Meeting> {
     if !path.is_file() {
         return Err(Error::Other("That file was not found.".into()));
     }
+    import_file(app, path.clone(), title_of(&path), false)
+}
+
+/// The work of [`import_audio`] for a file the app made itself: `delete_source` removes it once it has been decoded.
+pub fn import_file(app: AppHandle, path: PathBuf, title: String, delete_source: bool) -> Result<Meeting> {
     let st = app.state::<AppState>();
-    let meeting = st.db.lock().unwrap().start_import(&title_of(&path), &st.recordings_root)?;
+    let meeting = st.db.lock().unwrap().start_import(&title, &st.recordings_root)?;
     let id = meeting.id;
     let dir = PathBuf::from(&meeting.audio_dir);
     std::thread::spawn(move || {
@@ -43,6 +48,9 @@ pub fn import_audio(app: AppHandle, path: String) -> Result<Meeting> {
         };
         let cancel = AtomicBool::new(false);
         let result = decode_to_dir(&path, &dir, &cancel, |p| emit(p, false, None));
+        if delete_source {
+            let _ = std::fs::remove_file(&path);
+        }
         let st = app.state::<AppState>();
         match result {
             Ok(imported) => {
