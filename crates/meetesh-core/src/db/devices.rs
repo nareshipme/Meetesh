@@ -28,6 +28,46 @@ impl Db {
         Ok(text.map(|t| Ranges::from_text(&t)).unwrap_or_default())
     }
 
+    /// Note that late frames `[from, to)` were saved and still wait to become a meeting.
+    pub fn phone_late_add(&self, device_id: i64, session: &str, from: u32, to: u32) -> Result<()> {
+        let text: Option<String> = self.conn.query_row("SELECT ranges FROM phone_late WHERE device_id = ?1 AND session = ?2", params![device_id, session], |r| r.get(0)).ok();
+        let mut r = text.map(|t| Ranges::from_text(&t)).unwrap_or_default();
+        r.insert(from, to);
+        self.conn.execute(
+            "INSERT INTO phone_late (device_id, session, ranges) VALUES (?1, ?2, ?3)
+             ON CONFLICT(device_id, session) DO UPDATE SET ranges = excluded.ranges",
+            params![device_id, session, r.to_text()],
+        )?;
+        Ok(())
+    }
+
+    /// Take the waiting late stretches of at least `min_frames` frames (they stop waiting); shorter ones stay. Each is
+    /// `(device_id, session, from, to)`.
+    pub fn phone_late_take(&self, min_frames: u32) -> Result<Vec<(i64, String, u32, u32)>> {
+        let rows: Vec<(i64, String, String)> = {
+            let mut stmt = self.conn.prepare("SELECT device_id, session, ranges FROM phone_late")?;
+            let it = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            it.collect::<std::result::Result<_, _>>()?
+        };
+        let mut out = vec![];
+        for (dev, session, text) in rows {
+            let mut keep = Ranges::new();
+            for &(a, b) in Ranges::from_text(&text).pairs() {
+                if b - a >= min_frames {
+                    out.push((dev, session.clone(), a, b));
+                } else {
+                    keep.insert(a, b);
+                }
+            }
+            if keep.is_empty() {
+                self.conn.execute("DELETE FROM phone_late WHERE device_id = ?1 AND session = ?2", params![dev, session])?;
+            } else {
+                self.conn.execute("UPDATE phone_late SET ranges = ?3 WHERE device_id = ?1 AND session = ?2", params![dev, session, keep.to_text()])?;
+            }
+        }
+        Ok(out)
+    }
+
     /// Replace what is known of the frames the laptop holds for a phone's listening session.
     pub fn phone_frames_set(&self, device_id: i64, session: &str, frames: &Ranges) -> Result<()> {
         self.conn.execute(
@@ -81,6 +121,20 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn late_stretches_wait_until_long_enough_and_are_taken_once() {
+        let db = Db::open_in_memory().unwrap();
+        let a = db.add_device("A", "ha", 1).unwrap();
+        for n in 1..=30 {
+            db.phone_late_add(a, "s1", n, n + 1).unwrap();
+        }
+        db.phone_late_add(a, "s1", 100, 105).unwrap();
+        assert_eq!(db.phone_late_take(20).unwrap(), vec![(a, "s1".to_string(), 1, 31)], "the short stretch stays");
+        assert!(db.phone_late_take(20).unwrap().is_empty(), "taken once");
+        db.phone_late_add(a, "s1", 105, 130).unwrap();
+        assert_eq!(db.phone_late_take(20).unwrap(), vec![(a, "s1".to_string(), 100, 130)], "it grew and joined");
+    }
 
     #[test]
     fn the_frames_the_laptop_holds_are_kept_per_phone_and_session() {

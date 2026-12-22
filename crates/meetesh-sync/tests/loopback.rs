@@ -244,6 +244,9 @@ async fn the_service_saves_late_frames_to_disk_before_telling_the_phone_they_are
     assert!(matches!(c.recv().await, Some(ServerMsg::Stored { below_seq: 4, .. })));
     let file = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
     assert_eq!(std::fs::metadata(file).unwrap().len(), 3 * FRAME_SAMPLES as u64 * 2, "three frames are on disk");
+    assert!(svc.take_late_stretches(20).unwrap().is_empty(), "three frames are too short to make a meeting yet");
+    let t = svc.take_late_stretches(3).unwrap();
+    assert_eq!((t.len(), t[0].1.as_str(), t[0].2, t[0].3), (1, "sess1", 1, 4));
     svc.stop();
     let _ = std::fs::remove_dir_all(&dir);
 }

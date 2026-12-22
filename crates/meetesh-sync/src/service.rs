@@ -72,6 +72,16 @@ impl Service {
         *self.late_dir.lock().unwrap() = dir;
     }
 
+    /// The folder late audio is saved in, if set.
+    pub fn late_audio_dir(&self) -> Option<std::path::PathBuf> {
+        self.late_dir.lock().unwrap().clone()
+    }
+
+    /// Take the late stretches that have grown to at least `min_frames` frames and are not yet a meeting.
+    pub fn take_late_stretches(&self, min_frames: u32) -> Result<Vec<(i64, String, u32, u32)>, String> {
+        self.db.lock().unwrap().phone_late_take(min_frames).map_err(|e| e.to_string())
+    }
+
     /// Start listening on all network interfaces. `preferred_port` is tried first (so a phone paired earlier finds the
     /// laptop at the same place); if it is taken, the system chooses one. Starting twice does nothing.
     pub async fn start(&self, preferred_port: u16) -> Result<u16, String> {
@@ -86,12 +96,14 @@ impl Service {
         };
         if let Some(dir) = self.late_dir.lock().unwrap().clone() {
             let store = meetesh_core::sync::session_audio::SessionAudio::new(dir);
-            handle.set_late_sink(Some(Arc::new(move |device, session, seq, samples| match store.put(device, session, seq, samples) {
-                Ok(()) => true,
-                Err(e) => {
+            let db = self.db.clone();
+            handle.set_late_sink(Some(Arc::new(move |device, session, seq, samples| {
+                // Saved on disk first, then noted as waiting for a meeting; only then does the phone hear it is held.
+                let saved = store.put(device, session, seq, samples).and_then(|_| db.lock().unwrap().phone_late_add(device, session, seq, seq + 1));
+                if let Err(e) = &saved {
                     eprintln!("phone: could not save late audio: {e}");
-                    false
                 }
+                saved.is_ok()
             })));
         }
         let port = handle.addr.port();

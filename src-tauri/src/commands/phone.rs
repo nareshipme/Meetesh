@@ -135,8 +135,8 @@ pub fn on_event(e: meetesh_sync::Event) {
             log::info!("phone: confirm {id}={yes} from device {device_id}");
             st.phone.send_to(device_id, ServerMsg::ChatAnswer { id, text, proposal: None });
         }
-        // Late frames are only taken once the app saves them (slice P17); never log their samples.
-        Event::LateAudio { .. } => {}
+        // Late frames were saved before the phone was told so; once they stop coming, they become a meeting.
+        Event::LateAudio { .. } => schedule_late_import(),
         other => log::info!("phone: {other:?}"),
     }
 }
@@ -155,4 +155,57 @@ pub fn resume_at_startup(app: &tauri::AppHandle) {
             log::warn!("phone connections could not start: {e}");
         }
     });
+}
+
+
+/// Late stretches shorter than this (10 seconds) wait until more arrives next to them.
+const MIN_LATE_FRAMES: u32 = 20;
+/// How long after the last late frame the stretch is turned into a meeting.
+const LATE_QUIET: std::time::Duration = std::time::Duration::from_secs(20);
+
+static LATE_TICKET: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Called for every late frame: only the call that is still the newest after a quiet spell does the import.
+fn schedule_late_import() {
+    use std::sync::atomic::Ordering;
+    let ticket = LATE_TICKET.fetch_add(1, Ordering::SeqCst) + 1;
+    let Some(app) = APP.get().cloned() else { return };
+    std::thread::spawn(move || {
+        std::thread::sleep(LATE_QUIET);
+        if LATE_TICKET.load(Ordering::SeqCst) != ticket {
+            return;
+        }
+        import_late_stretches(&app);
+    });
+}
+
+/// Make one meeting from each saved late stretch that is long enough ("Recovered from phone"), transcribed like an
+/// imported recording. The stretch is not placed into the meeting it may have belonged to: that needs the laptop to
+/// remember which frames each meeting covered (not built), so nothing is merged or lost, only kept apart.
+fn import_late_stretches(app: &AppHandle) {
+    let st = app.state::<AppState>();
+    let Some(dir) = st.phone.late_audio_dir() else { return };
+    let stretches = match st.phone.take_late_stretches(MIN_LATE_FRAMES) {
+        Ok(s) => s,
+        Err(e) => {
+            log::warn!("phone: late stretches unreadable: {e}");
+            return;
+        }
+    };
+    let audio = meetesh_core::sync::session_audio::SessionAudio::new(dir.clone());
+    for (device, session, from, to) in stretches {
+        let wav = dir.join(format!("export-{device}-{from}-{to}.wav"));
+        let secs = match audio.export_wav(device, &session, from, to, &wav) {
+            Ok(s) => s,
+            Err(e) => {
+                log::warn!("phone: could not export late audio: {e}");
+                continue;
+            }
+        };
+        let title = format!("Recovered from phone ({} min)", ((secs / 60.0).round() as u32).max(1));
+        match crate::commands::import::import_file(app.clone(), wav, title, true) {
+            Ok(m) => log::info!("phone: late audio from device {device} became meeting {}", m.id),
+            Err(e) => log::warn!("phone: could not make a meeting from late audio: {e}"),
+        }
+    }
 }
