@@ -19,4 +19,4 @@ pub use client::{connect, Client};
 pub use discover::{find_among, find_laptop, neighbours};
 pub use identity::Identity;
 pub use service::{lan_address, AudioSink, OfferInfo, Service, Status};
-pub use server::{Event, Server, ServerHandle};
+pub use server::{Event, LateSink, Server, ServerHandle};

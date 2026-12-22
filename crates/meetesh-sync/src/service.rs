@@ -43,6 +43,7 @@ pub struct Service {
     connected: Arc<Mutex<BTreeSet<i64>>>,
     on_event: OnEvent,
     sink: Arc<Mutex<Option<AudioSink>>>,
+    late_dir: Mutex<Option<std::path::PathBuf>>,
 }
 
 /// The address other devices on this network can reach this computer at. No packet is sent: connecting a UDP socket
@@ -62,7 +63,13 @@ fn now() -> i64 {
 
 impl Service {
     pub fn new(identity: Identity, db: Arc<Mutex<Db>>, on_event: OnEvent) -> Service {
-        Service { identity, db, offer: Arc::new(Mutex::new(None)), handle: Mutex::new(None), connected: Arc::new(Mutex::new(BTreeSet::new())), on_event, sink: Arc::new(Mutex::new(None)) }
+        Service { identity, db, offer: Arc::new(Mutex::new(None)), handle: Mutex::new(None), connected: Arc::new(Mutex::new(BTreeSet::new())), on_event, sink: Arc::new(Mutex::new(None)), late_dir: Mutex::new(None) }
+    }
+
+    /// Where audio a phone sends late (catching up) is saved. Without a folder, phones are not asked for late audio and
+    /// keep their copy. Takes effect the next time listening starts.
+    pub fn set_late_audio_dir(&self, dir: Option<std::path::PathBuf>) {
+        *self.late_dir.lock().unwrap() = dir;
     }
 
     /// Start listening on all network interfaces. `preferred_port` is tried first (so a phone paired earlier finds the
@@ -77,6 +84,16 @@ impl Service {
             Ok(h) => h,
             Err(_) => Server::start(any(0), &self.identity, self.db.clone(), self.offer.clone(), tx).await?,
         };
+        if let Some(dir) = self.late_dir.lock().unwrap().clone() {
+            let store = meetesh_core::sync::session_audio::SessionAudio::new(dir);
+            handle.set_late_sink(Some(Arc::new(move |device, session, seq, samples| match store.put(device, session, seq, samples) {
+                Ok(()) => true,
+                Err(e) => {
+                    eprintln!("phone: could not save late audio: {e}");
+                    false
+                }
+            })));
+        }
         let port = handle.addr.port();
         let (connected, on_event, sink) = (self.connected.clone(), self.on_event.clone(), self.sink.clone());
         tokio::spawn(async move {

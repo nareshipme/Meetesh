@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 use crate::{connect, Client};
 
 /// One frame is half a second of audio.
-const FRAME_SAMPLES: usize = SAMPLE_RATE as usize / 2;
+use meetesh_core::sync::protocol::FRAME_SAMPLES;
 /// At most ten minutes wait for a connection.
 const MAX_PENDING_FRAMES: usize = 20 * 60;
 

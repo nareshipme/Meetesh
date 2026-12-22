@@ -1,5 +1,4 @@
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -33,6 +32,9 @@ pub enum Event {
     Confirm { device_id: i64, id: u32, yes: bool },
 }
 
+/// Saves one late frame `(device, session, seq, samples)`; true when it is safely stored.
+pub type LateSink = Arc<dyn Fn(i64, &str, u32, &[f32]) -> bool + Send + Sync>;
+
 pub struct Server;
 
 /// A running listener. Dropping it, or `stop()`, closes the listener and every connection.
@@ -40,7 +42,7 @@ pub struct ServerHandle {
     pub addr: SocketAddr,
     stop: watch::Sender<bool>,
     out: broadcast::Sender<(Option<i64>, ServerMsg)>,
-    accept_late: Arc<AtomicBool>,
+    late_sink: Arc<Mutex<Option<LateSink>>>,
 }
 
 impl ServerHandle {
@@ -52,10 +54,10 @@ impl ServerHandle {
     pub fn send_to(&self, device_id: i64, m: ServerMsg) {
         let _ = self.out.send((Some(device_id), m));
     }
-    /// Whether late frames (a phone catching up) are asked for and taken. Off by default: only turn it on when the
-    /// app saves every [`Event::LateAudio`] it gets, because the phone deletes what the laptop says it holds.
-    pub fn set_accept_late(&self, on: bool) {
-        self.accept_late.store(on, Ordering::Relaxed);
+    /// Where late frames (a phone catching up) are saved. With no sink (the default) they are neither asked for nor
+    /// taken. A frame counts as held, and so lets the phone delete its copy, only when the sink returned true.
+    pub fn set_late_sink(&self, sink: Option<LateSink>) {
+        *self.late_sink.lock().unwrap() = sink;
     }
     pub fn stop(&self) {
         let _ = self.stop.send(true);
@@ -88,8 +90,8 @@ impl Server {
         let (stop_tx, stop_rx) = watch::channel(false);
         let (out_tx, _) = broadcast::channel(64);
         let out = out_tx.clone();
-        let accept_late = Arc::new(AtomicBool::new(false));
-        let late_flag = accept_late.clone();
+        let late_sink: Arc<Mutex<Option<LateSink>>> = Arc::new(Mutex::new(None));
+        let late_flag = late_sink.clone();
         tokio::spawn(async move {
             let mut stop = stop_rx.clone();
             loop {
@@ -106,7 +108,7 @@ impl Server {
                 }
             }
         });
-        Ok(ServerHandle { addr, stop: stop_tx, out: out_tx, accept_late })
+        Ok(ServerHandle { addr, stop: stop_tx, out: out_tx, late_sink })
     }
 }
 
@@ -122,7 +124,7 @@ async fn serve(
     events: mpsc::UnboundedSender<Event>,
     mut out: broadcast::Receiver<(Option<i64>, ServerMsg)>,
     mut stop: watch::Receiver<bool>,
-    accept_late: Arc<AtomicBool>,
+    late_sink: Arc<Mutex<Option<LateSink>>>,
 ) -> Result<(), String> {
     let tls = acceptor.accept(tcp).await.map_err(|e| e.to_string())?;
     let mut ws = tokio_tungstenite::accept_async(tls).await.map_err(|e| e.to_string())?;
@@ -208,8 +210,9 @@ async fn serve(
                         let Ok((seq, late, samples)) = decode_frame(&b) else { continue };
                         if late {
                             // Catching up: only for a session the phone named, and only what is not held yet.
-                            if let (Some(sess), true) = (&session, accept_late.load(Ordering::Relaxed)) {
-                                if !known.contains(seq) {
+                            let sink = late_sink.lock().unwrap().clone();
+                            if let (Some(sess), Some(sink)) = (&session, sink) {
+                                if !known.contains(seq) && sink(device_id, sess, seq, &samples) {
                                     known.insert(seq, seq + 1);
                                     unsaved += 1;
                                     let _ = events.send(Event::LateAudio { device_id, session: sess.clone(), seq, samples });
@@ -245,7 +248,7 @@ async fn serve(
                             save(&session, &known);
                             known = db.lock().unwrap().phone_frames(device_id, &name).unwrap_or_default();
                             unsaved = 0;
-                            let need = if accept_late.load(Ordering::Relaxed) { known.lacking_from(&Ranges::from_pairs(ranges)) } else { Ranges::new() };
+                            let need = if late_sink.lock().unwrap().is_some() { known.lacking_from(&Ranges::from_pairs(ranges)) } else { Ranges::new() };
                             let below_seq = known.contiguous_from(1);
                             session = Some(name.clone());
                             ws.send(say(ServerMsg::Need { session: name.clone(), ranges: need.pairs().to_vec() })).await.map_err(|e| e.to_string())?;

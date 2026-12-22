@@ -13,6 +13,8 @@ pub const VERSION: u32 = 1;
 /// Audio is sent as 16 kHz, 16-bit, mono.
 pub const SAMPLE_RATE: u32 = 16_000;
 /// The most samples in one audio frame (5 seconds): a bigger frame is refused rather than buffered.
+/// Samples in one regular audio frame (half a second). Frame `n` (counting from 1) covers seconds `(n-1)/2` to `n/2`.
+pub const FRAME_SAMPLES: usize = SAMPLE_RATE as usize / 2;
 pub const MAX_FRAME_SAMPLES: usize = 5 * SAMPLE_RATE as usize;
 /// The longest text the laptop sends in one message.
 pub const MAX_TEXT_CHARS: usize = 600;

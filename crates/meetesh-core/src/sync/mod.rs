@@ -9,3 +9,4 @@
 pub mod pairing;
 pub mod protocol;
 pub mod ranges;
+pub mod session_audio;
