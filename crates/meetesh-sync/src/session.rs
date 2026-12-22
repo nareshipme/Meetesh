@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
-use meetesh_core::sync::protocol::{ClientMsg, ServerMsg, SAMPLE_RATE, VERSION};
+use meetesh_core::sync::protocol::{ClientMsg, ServerMsg, VERSION};
 use meetesh_core::sync::ranges::Ranges;
 use tokio::sync::mpsc;
 

@@ -242,6 +242,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         ranges    TEXT    NOT NULL,
         PRIMARY KEY (device_id, session)
      );",
+    // 27: late frames saved on the laptop that no meeting has been made from yet
+    "CREATE TABLE phone_late (
+        device_id INTEGER NOT NULL REFERENCES paired_devices(id) ON DELETE CASCADE,
+        session   TEXT    NOT NULL,
+        ranges    TEXT    NOT NULL,
+        PRIMARY KEY (device_id, session)
+     );",
 ];
 
 /// Values of `Meeting::title_source`.
