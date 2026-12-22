@@ -171,7 +171,7 @@ impl Drop for PhoneSession {
 }
 
 /// A name for one listening session, unlikely to repeat on one phone.
-fn new_session_id() -> String {
+pub fn new_session_id() -> String {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     format!("{:x}-{:x}", nanos, N.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
