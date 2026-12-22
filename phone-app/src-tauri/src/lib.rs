@@ -92,7 +92,18 @@ fn start_session(handle: &AppHandle, app: &App) {
         model.apply(&e);
         let _ = h.emit(CHANGED, ());
     });
-    let session = Arc::new(PhoneSession::start(laptop.session_config(), on_event));
+    // The phone's own copy of what it hears lives in its private storage, so a restart or a long outage loses nothing.
+    // If the folder cannot be used, the ten-minute copy in memory is used instead.
+    let session = Arc::new(match meetesh_sync::FileStore::open(app.dir.join("heard"), meetesh_sync::file_store::DEFAULT_BUDGET, meetesh_sync::new_session_id) {
+        Ok((store, id)) => {
+            let store: meetesh_sync::Store = Arc::new(Mutex::new(store));
+            PhoneSession::start_with(laptop.session_config(), on_event, store, id)
+        }
+        Err(e) => {
+            log::warn!("no files for the phone's own copy ({e}); keeping ten minutes in memory");
+            PhoneSession::start(laptop.session_config(), on_event)
+        }
+    });
     if let Some(old) = app.session.lock().unwrap().replace(session) {
         old.stop();
     }
