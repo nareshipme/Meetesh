@@ -212,3 +212,38 @@ async fn the_laptop_is_found_among_addresses_by_its_certificate_only() {
     assert_eq!(meetesh_sync::find_among(vec![nothing, r.server.addr], &other).await, None);
     assert_eq!(meetesh_sync::find_among(vec![], &r.fp).await, None);
 }
+
+#[tokio::test]
+async fn the_service_saves_late_frames_to_disk_before_telling_the_phone_they_are_stored() {
+    use meetesh_core::sync::pairing::PairPayload;
+    use meetesh_core::sync::protocol::FRAME_SAMPLES;
+    use meetesh_sync::Service;
+    let dir = std::env::temp_dir().join(format!("meetesh-late-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let db = Arc::new(Mutex::new(Db::open_in_memory().unwrap()));
+    let svc = Service::new(Identity::generate().unwrap(), db, Arc::new(|_| {}));
+    svc.set_late_audio_dir(Some(dir.clone()));
+    let port = svc.start(0).await.unwrap();
+    let Ok(offer) = svc.new_offer() else { return };
+    let p = PairPayload::parse(&offer.uri).unwrap();
+    let mut c = connect(&format!("127.0.0.1:{port}"), &p.fingerprint).await.unwrap();
+    c.send(&ClientMsg::Pair { secret: p.secret, name: "Pixel".into(), version: VERSION }).await.unwrap();
+    assert!(matches!(c.recv().await, Some(ServerMsg::Paired { .. })));
+    assert!(matches!(c.recv().await, Some(ServerMsg::Welcome { .. })));
+    c.send(&ClientMsg::Have { session: "sess1".into(), ranges: vec![(1, 4)] }).await.unwrap();
+    match c.recv().await {
+        Some(ServerMsg::Need { ranges, .. }) => assert_eq!(ranges, vec![(1, 4)]),
+        other => panic!("expected Need, got {other:?}"),
+    }
+    assert!(matches!(c.recv().await, Some(ServerMsg::Stored { below_seq: 1, .. })));
+    for n in 1..4 {
+        c.send_late_audio(n, &vec![0.25; FRAME_SAMPLES]).await.unwrap();
+    }
+    c.send(&ClientMsg::Have { session: "sess1".into(), ranges: vec![(1, 4)] }).await.unwrap();
+    assert!(matches!(c.recv().await, Some(ServerMsg::Need { ranges, .. }) if ranges.is_empty()));
+    assert!(matches!(c.recv().await, Some(ServerMsg::Stored { below_seq: 4, .. })));
+    let file = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
+    assert_eq!(std::fs::metadata(file).unwrap().len(), 3 * FRAME_SAMPLES as u64 * 2, "three frames are on disk");
+    svc.stop();
+    let _ = std::fs::remove_dir_all(&dir);
+}

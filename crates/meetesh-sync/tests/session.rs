@@ -156,7 +156,7 @@ async fn frames_stored_on_the_phone_but_never_streamed_are_uploaded_once_and_the
     let db = Arc::new(Mutex::new(Db::open_in_memory().unwrap()));
     let id = Identity::generate().unwrap();
     let mut l = laptop_on(0, id.clone(), db.clone()).await;
-    l.server.set_accept_late(true);
+    l.server.set_late_sink(Some(Arc::new(|_, _, _, _| true)));
     let (on, log) = collector();
     let cfg = SessionConfig { addr: l.server.addr.to_string(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) };
 
@@ -177,7 +177,7 @@ async fn only_the_frames_the_laptop_lacks_are_sent_and_a_repeat_sends_nothing() 
     let db = Arc::new(Mutex::new(Db::open_in_memory().unwrap()));
     let id = Identity::generate().unwrap();
     let mut l = laptop_on(0, id.clone(), db.clone()).await;
-    l.server.set_accept_late(true);
+    l.server.set_late_sink(Some(Arc::new(|_, _, _, _| true)));
     let (on, log) = collector();
     // First connection pairs the phone (nothing stored).
     let s = PhoneSession::start(SessionConfig { addr: l.server.addr.to_string(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) }, on);
@@ -211,10 +211,26 @@ async fn only_the_frames_the_laptop_lacks_are_sent_and_a_repeat_sends_nothing() 
 async fn nothing_is_asked_for_or_confirmed_late_while_the_app_does_not_save_late_frames() {
     let db = Arc::new(Mutex::new(Db::open_in_memory().unwrap()));
     let id = Identity::generate().unwrap();
-    let mut l = laptop_on(0, id.clone(), db).await; // accept_late stays off
+    let mut l = laptop_on(0, id.clone(), db).await; // no late sink set
     let (on, _log) = collector();
     let store = store_with(1..=4);
     let _s = PhoneSession::start_with(SessionConfig { addr: l.server.addr.to_string(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) }, on, store.clone(), "listen-3".into());
     assert!(late_events(&mut l, Duration::from_millis(800)).await.is_empty());
     assert_eq!(store.lock().unwrap().have().len(), 4, "the phone keeps what the laptop does not hold");
+}
+
+#[tokio::test]
+async fn a_frame_the_sink_could_not_save_is_not_held_and_not_confirmed() {
+    let db = Arc::new(Mutex::new(Db::open_in_memory().unwrap()));
+    let id = Identity::generate().unwrap();
+    let mut l = laptop_on(0, id.clone(), db.clone()).await;
+    l.server.set_late_sink(Some(Arc::new(|_, _, seq, _| seq != 3))); // frame 3 cannot be written
+    let (on, _log) = collector();
+    let store = store_with(1..=4);
+    let _s = PhoneSession::start_with(SessionConfig { addr: l.server.addr.to_string(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) }, on, store.clone(), "listen-4".into());
+    let got = late_events(&mut l, Duration::from_millis(800)).await;
+    assert_eq!(got.iter().map(|g| g.1).collect::<Vec<_>>(), vec![1, 2, 4]);
+    until("released up to the gap", || store.lock().unwrap().have().pairs() == [(3, 5)]).await;
+    let device = db.lock().unwrap().devices().unwrap()[0].id;
+    assert_eq!(db.lock().unwrap().phone_frames(device, "listen-4").unwrap().pairs(), &[(1, 3), (4, 5)]);
 }

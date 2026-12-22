@@ -152,6 +152,8 @@ impl AppState {
             phone_db,
             Arc::new(crate::commands::phone::on_event),
         ));
+        // Audio a phone sends late (after an outage) is kept here until it is attached to a meeting (docs/design/phone-companion.md).
+        phone.set_late_audio_dir(Some(data_dir.join("phone-audio")));
         let state = AppState {
             phone,
             listener: Arc::new(crate::listen::Listener::new()),
