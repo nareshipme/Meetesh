@@ -234,3 +234,20 @@ async fn a_frame_the_sink_could_not_save_is_not_held_and_not_confirmed() {
     let device = db.lock().unwrap().devices().unwrap()[0].id;
     assert_eq!(db.lock().unwrap().phone_frames(device, "listen-4").unwrap().pairs(), &[(1, 3), (4, 5)]);
 }
+
+#[tokio::test]
+async fn a_long_live_connection_keeps_releasing_what_the_laptop_confirmed() {
+    let db = Arc::new(Mutex::new(Db::open_in_memory().unwrap()));
+    let id = Identity::generate().unwrap();
+    let mut l = laptop_on(0, id.clone(), db).await;
+    l.server.set_late_sink(Some(Arc::new(|_, _, _, _| true)));
+    let (on, _log) = collector();
+    let store: Store = Arc::new(Mutex::new(MemoryStore::new(10_000)));
+    let s = PhoneSession::start_with(SessionConfig { addr: l.server.addr.to_string(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) }, on, store.clone(), "live-1".into());
+    for _ in 0..130 {
+        s.push_audio(&vec![0.1; 8_000]);
+    }
+    let _ = audio_events(&mut l, 130).await;
+    until("old frames released", || store.lock().unwrap().have().pairs().first().map(|p| p.0).unwrap_or(0) > 100).await;
+    assert!(s.kept_seconds() < 30, "only the last few frames are kept: {}", s.kept_seconds());
+}
