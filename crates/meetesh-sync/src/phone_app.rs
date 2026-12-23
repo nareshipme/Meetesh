@@ -60,6 +60,8 @@ pub struct PhoneAppState {
     pub mic_open: bool,
     /// Why the microphone is not open when it should be (no permission, in use by another app...).
     pub mic_error: String,
+    /// Seconds of audio this phone still keeps because the laptop has not confirmed them (0 = nothing waits).
+    pub kept_secs: u64,
     pub points: Vec<String>,
     pub hints: Vec<String>,
     pub decisions: Vec<String>,
@@ -95,6 +97,7 @@ impl PhoneModel {
                 paused: false,
                 mic_open: false,
                 mic_error: String::new(),
+                kept_secs: 0,
                 points: vec![],
                 hints: vec![],
                 decisions: vec![],
@@ -102,6 +105,11 @@ impl PhoneModel {
             }),
             next_chat: std::sync::atomic::AtomicU32::new(1),
         }
+    }
+
+    /// Say how much audio the phone still keeps (shown on its screen).
+    pub fn set_kept_secs(&self, secs: u64) {
+        self.state.lock().unwrap().kept_secs = secs;
     }
 
     pub fn state(&self) -> PhoneAppState {

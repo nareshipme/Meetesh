@@ -377,6 +377,8 @@ export interface PhoneAppState {
   mic_open: boolean;
   /** Why it is not open when it should be. */
   mic_error: string;
+  /** Seconds of audio the phone still keeps because the laptop has not confirmed them. */
+  kept_secs: number;
   points: string[];
   hints: string[];
   decisions: string[];
