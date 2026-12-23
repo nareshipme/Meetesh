@@ -60,7 +60,7 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
         setDevice((d) => (d && !list.some((x) => x.name === d) ? "" : d));
       })
       .catch((e) => notify("error", errorText(e)));
-  }, [notify]);
+  }, [notify, consent]); // read again when the confirmation opens: headphones may have been connected since
 
   useEffect(() => {
     api

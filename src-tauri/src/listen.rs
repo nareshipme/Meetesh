@@ -78,7 +78,7 @@ fn open_mic(device: Option<String>, preroll_ms: u64) -> std::result::Result<Side
     let (activity, pre_roll) = (monitor.activity(), monitor.pre_roll());
     let session = RecordingSession::start(vec![Box::new(monitor) as Box<dyn FrameSink>], 256);
     let factory = session.pusher_factory();
-    match capture::start_capture(device, move |rate, ch| factory.make(rate, ch)) {
+    match capture::start_capture(device, move |rate, ch| factory.make(rate, ch), |change| log::info!("listening: microphone changed ({change:?})")) {
         Ok(capture) => Ok(Side { session, capture, activity, pre_roll, seen_ms: 0 }),
         Err(e) => {
             session.stop();

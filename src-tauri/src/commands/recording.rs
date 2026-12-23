@@ -11,7 +11,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::capture;
 use crate::commands::transcription::start_transcription;
-use crate::events::RECORDING_LEVEL;
+use crate::events::{RECORDING_LEVEL, RECORDING_MICROPHONE};
 use crate::live::{finish_live, live_sink};
 use crate::state::{ActiveRecording, AppState, SystemTrack};
 use crate::system_audio;
@@ -159,7 +159,14 @@ fn start_inner(
     let started = if use_phone {
         capture::start_phone(state.phone.clone(), move |rate, ch| factory.make(rate, ch))
     } else {
-        capture::start_capture(device, move |rate, ch| factory.make(rate, ch))
+        let mic_app = app.clone();
+        capture::start_capture(device, move |rate, ch| factory.make(rate, ch), move |change| {
+            let name = match change {
+                capture::MicChange::Now(name) => Some(name),
+                capture::MicChange::Gone => None,
+            };
+            let _ = mic_app.emit(RECORDING_MICROPHONE, name);
+        })
     };
     let capture = match started {
         Ok(capture) => capture,

@@ -14,6 +14,7 @@ Rule: when someone reports a manual result, update this table in the same change
 | App opens | `npm run tauri dev` starts and shows the UI | CI builds on Linux, macOS, Windows | **Verified** on macOS and Windows (maintainer) |
 | Live assist hint quality | Hints are short, relevant, useful | Real Gemma 4 E2B test on scripted dialogue | **Verified** "good enough" on macOS/Windows (maintainer, first version) |
 | Microphone recording, crash recovery, export | TESTING.md: Recording, Stopping, Crash recovery | e2e test with synthetic audio | Not yet (beyond the app opening) |
+| Following the microphone when it changes or disconnects | TESTING.md: Recording (Microphone changes) | Rules and silence filling unit-tested; shell compiles in CI | Not yet |
 | Live transcription | Text appears a few seconds after speech | Fake and real-Whisper tests on synthetic speech | Not yet |
 | Quiet and distant voices ([#4](https://github.com/nareshipme/Meetesh/issues/4)) | "Quiet and distant voices" in TESTING.md | WER bench on synthetic speech | Not yet |
 | Model download, pause, resume, retry | TESTING.md: Model downloads | Local test server | Not yet |
