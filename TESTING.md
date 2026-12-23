@@ -57,6 +57,10 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 - [ ] The OS may ask for microphone permission. Allow it.
 - [ ] The timer counts up and the level meter moves when you talk and falls when you are quiet.
 - [ ] The microphone dropdown lists your devices. Choosing a non-default one records from it.
+- [ ] **Microphone changes, "Default microphone":** start recording, then connect Bluetooth headphones and make them the system's input: within a few seconds a message names them, and what you say appears in the transcript. Disconnect them: a message names the built-in microphone and the transcript carries on, with times that match the timer.
+- [ ] **Microphone changes, picked by name:** pick the headphones in the list, record, and disconnect them: the same, on the default microphone. Changing only the system's input does not move a recording from a microphone you picked.
+- [ ] Stop the recording: the OS microphone indicator goes off (also with a microphone picked by name).
+- [ ] No microphone at all (a desktop with one USB microphone, unplugged while recording): a message says nothing is recorded; plug it in again and the recording carries on.
 - [ ] The sidebar shows a red dot next to the recording meeting. **Delete** is disabled while recording.
 
 **Live transcription** (model installed, while recording)
@@ -235,6 +239,7 @@ Needs the speech model installed. Use a real microphone; a second person (or a v
 - [ ] During an automatic meeting press Stop yourself: it stops. Keep talking: no new meeting starts for 30 minutes.
 - [ ] **Pause > 30 minutes**: the bar says "paused until ...", the OS microphone indicator goes off. **Resume** brings it back. Quit and reopen the app while paused or on: it comes back listening (not paused) if it was on.
 - [ ] Press **Record** yourself while listening: your recording is used (nothing is started twice), and listening carries on afterwards.
+- [ ] With listening on, connect or disconnect headphones (so that the system's input changes), then talk for a minute: a meeting still starts by itself.
 - [ ] Settings > Features > **Listen for meetings by itself** off: the bar goes to "Listening is off" and the microphone indicator goes off.
 - [ ] Block the microphone (system settings) and turn listening on: the bar says why it is off; no crash.
 - [ ] **macOS, the other participants refused:** turn listening on and refuse the permission prompt: listening stays on with the microphone alone, the bar says only the microphone is heard, and macOS does not ask again when you pause and resume or a meeting ends. Switch listening off and on: it asks once more.

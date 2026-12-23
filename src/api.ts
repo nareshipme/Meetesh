@@ -770,5 +770,7 @@ export const api = {
   listOnlineModels: (settings: OnlineSettings) => invoke<string[]>("list_online_models", { settings }),
   onTranslation: (cb: (e: SummaryEvent) => void) => listen<SummaryEvent>("translation-progress", (e) => cb(e.payload)),
   onSummary: (cb: (e: SummaryEvent) => void) => listen<SummaryEvent>("summary-progress", (e) => cb(e.payload)),
+  /** The recording moved to another microphone: its name, or null while none is connected. */
+  onMicrophone: (cb: (name: string | null) => void) => listen<string | null>("recording-microphone", (e) => cb(e.payload)),
   onLevel: (cb: (level: number) => void) => listen<number>("recording-level", (e) => cb(e.payload)),
 };
