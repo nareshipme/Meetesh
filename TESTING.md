@@ -56,6 +56,7 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 - [ ] On a notes-only meeting, **● Record** still works and shows the consent notice.
 - [ ] The OS may ask for microphone permission. Allow it.
 - [ ] The timer counts up and the level meter moves when you talk and falls when you are quiet.
+- [ ] While recording, open another meeting and come back, and close the window and reopen it from the menu bar icon: the timer goes on from when the recording began, not from 0:00. The same for a recording that listening started by itself. **Continue recording** counts on from the earlier length.
 - [ ] The microphone dropdown lists your devices. Choosing a non-default one records from it.
 - [ ] The sidebar shows a red dot next to the recording meeting. **Delete** is disabled while recording.
 

@@ -47,9 +47,8 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
   const resuming = meeting.duration_ms > 0;
   const confirmRef = useRef<HTMLButtonElement>(null);
   const [level, setLevel] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
+  const [elapsed, setElapsed] = useState<number | null>(null); // null until the app has said how long it is
   const [busy, setBusy] = useState(false);
-  const startedAt = useRef(0);
 
   useEffect(() => {
     api
@@ -103,12 +102,29 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
 
   useEffect(() => {
     if (!recording) return;
-    startedAt.current = Date.now();
-    setElapsed(0);
-    const timer = setInterval(() => setElapsed(Date.now() - startedAt.current), 250);
+    // The recording may have begun long before this is shown (another meeting was open, the window was closed, or
+    // listening started it), so the app says how long it has been going; in between it is counted here.
+    let startedAt: number | null = null;
+    let gone = false;
+    const tick = () => startedAt !== null && setElapsed(Date.now() - startedAt);
+    const sync = () =>
+      api
+        .recordingElapsed()
+        .then((ms) => {
+          if (gone || ms === null) return;
+          startedAt = Date.now() - ms;
+          tick();
+        })
+        .catch(() => {});
+    void sync();
+    const timer = setInterval(tick, 250);
+    window.addEventListener("focus", sync); // the computer may have slept, which the recording does not count
     const unlisten = api.onLevel(setLevel);
     return () => {
+      gone = true;
       clearInterval(timer);
+      window.removeEventListener("focus", sync);
+      setElapsed(null);
       unlisten.then((f) => f());
       setLevel(0);
     };
@@ -146,7 +162,7 @@ export default function Recorder({ meeting, recording, notify, autoConsent, onCo
         <span className="rec-dot" aria-hidden />
         <span className="rec-label">Recording</span>
         <span className="timer" aria-label="Elapsed time">
-          {fmtDuration(elapsed)}
+          {elapsed === null ? "–:––" : fmtDuration(elapsed)}
         </span>
         <LevelMeter level={level} />
         {meeting.has_system_audio && <span className="chip chip-busy" title="The sound this computer plays is recorded as “Others”">+ Others</span>}

@@ -651,6 +651,8 @@ export const api = {
   exportMarkdown: (id: number) => invoke<string>("export_markdown", { id }),
   listInputDevices: () => invoke<InputDevice[]>("list_input_devices"),
   activeRecording: () => invoke<number | null>("active_recording"),
+  /** How long the meeting being recorded has been going, in ms (null when nothing is recorded). */
+  recordingElapsed: () => invoke<number | null>("recording_elapsed"),
   systemAudioSupport: () => invoke<SystemAudioSupport>("system_audio_support"),
   resumeRecording: (meetingId: number, device?: string, systemAudio?: boolean) =>
     invoke<StartedRecording>("resume_recording", { meetingId, device, systemAudio }),
