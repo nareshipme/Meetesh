@@ -390,7 +390,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .speaker-hint { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.12)); }
 .mcp { display: flex; flex-direction: column; gap: 10px; }
 .mcp .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.mcp-config { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.12)); font-size: 12px; overflow-x: auto; white-space: pre; user-select: all; }
+.mcp-way { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.mcp-way h4, .mcp-way p { margin: 0; }
+.mcp-config { max-height: 220px; margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.12)); font-size: 12px; overflow-x: auto; white-space: pre; user-select: all; }
 
 .settings-search { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; }
 .settings-group { display: flex; flex-direction: column; gap: 18px; }

@@ -1,33 +1,34 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { api, McpInfo } from "../api";
 import { errorText } from "../lib/format";
 
-/** Settings > Other apps: let an AI app on this computer read meetings (MCP). Read-only, off until agreed. */
+/** Settings > Other apps: let AI apps on this computer read meetings, by MCP, by command or by a local web address. Read-only, off until agreed. */
 export default function McpPanel() {
   const [info, setInfo] = useState<McpInfo | null>(null);
   const [agreeing, setAgreeing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
     api.mcpInfo().then(setInfo).catch((e) => setError(errorText(e)));
   }, []);
 
-  async function set(on: boolean) {
+  async function change(action: () => Promise<McpInfo>) {
     setError(null);
     try {
-      setInfo(await api.setMcpEnabled(on));
+      setInfo(await action());
       setAgreeing(false);
     } catch (e) {
       setError(errorText(e));
     }
   }
 
-  async function copy() {
+  async function copy(what: string, text: string) {
+    setError(null);
     try {
-      await navigator.clipboard.writeText(info!.config);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+      setTimeout(() => setCopied(null), 2000);
     } catch {
       setError("Could not copy; select the text and copy it.");
     }
@@ -35,11 +36,17 @@ export default function McpPanel() {
 
   if (!info) return error ? <p className="warn small" role="alert">{error}</p> : null;
 
+  const copyButton = (what: string, label: string, text: string): ReactNode => (
+    <button className="btn btn-sm" onClick={() => copy(what, text)}>
+      {copied === what ? "Copied" : label}
+    </button>
+  );
+
   return (
     <div className="mcp">
       <p className="muted small">
-        Let an AI app you use (Claude Desktop, Cursor and others that speak MCP) ask Meetesh about your meetings: what is being said right now,
-        the notes, the transcript, search. It can only read; it cannot start or stop a recording or change or delete anything.
+        Let an AI app you use ask Meetesh about your meetings: what is being said right now, the notes, the transcript, search. It can only read;
+        it cannot start or stop a recording or change or delete anything.
       </p>
       {!info.enabled ? (
         agreeing ? (
@@ -50,7 +57,7 @@ export default function McpPanel() {
               what to do with what it reads, and its provider may receive it. Turn this off any time; it stops at once.
             </p>
             <div className="row">
-              <button className="btn btn-sm btn-primary" onClick={() => set(true)}>
+              <button className="btn btn-sm btn-primary" onClick={() => change(() => api.setMcpEnabled(true))}>
                 Turn on
               </button>
               <button className="btn btn-sm" onClick={() => setAgreeing(false)}>
@@ -67,20 +74,62 @@ export default function McpPanel() {
         <>
           <div className="row">
             <span className="small">Other apps can read your meetings.</span>
-            <button className="btn btn-sm" onClick={() => set(false)}>
+            <button className="btn btn-sm" onClick={() => change(() => api.setMcpEnabled(false))}>
               Turn off
             </button>
           </div>
-          <p className="small">Add this to the other app's MCP settings (for Claude Desktop: Settings &gt; Developer &gt; Edit config):</p>
-          <pre className="mcp-config" aria-label="MCP configuration">{info.config}</pre>
-          <div className="row">
-            <button className="btn btn-sm" onClick={copy}>
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
+          <p className="muted small">Pick the way that suits your AI app. All three give the same answers.</p>
+
+          <section className="mcp-way" aria-labelledby="way-command">
+            <h4 id="way-command">Command</h4>
+            <p className="small">For AI agents that can run commands on this computer, such as Claude Code. Copy these instructions and paste them into the agent.</p>
+            <pre className="mcp-config" aria-label="Instructions for the command">{info.command_text}</pre>
+            <div className="row">{copyButton("command", "Copy instructions", info.command_text)}</div>
+          </section>
+
+          <section className="mcp-way" aria-labelledby="way-api">
+            <h4 id="way-api">Local web address</h4>
+            <p className="small">
+              For scripts and agents that can make web requests. It answers only on this computer, only with the access key, and only while Meetesh is
+              open. Agents that run in the cloud cannot reach it.
+            </p>
+            {info.api_enabled ? (
+              <>
+                {!info.api_running && (
+                  <p className="warn small" role="alert">
+                    It is on but not running, probably because another program uses its port. Turn it off and on to try again.
+                  </p>
+                )}
+                <pre className="mcp-config" aria-label="Instructions for the local web address">{info.api_text.replace(/Bearer [0-9a-f]+/g, "Bearer ••••••••")}</pre>
+                <div className="row">
+                  {copyButton("api", "Copy instructions with key", info.api_text)}
+                  <button className="btn btn-sm" onClick={() => change(api.newApiKey)} title="Programs that have the old key stop working">
+                    Make a new key
+                  </button>
+                  <button className="btn btn-sm" onClick={() => change(() => api.setApiEnabled(false))}>
+                    Turn off web address
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="row">
+                <button className="btn btn-sm" onClick={() => change(() => api.setApiEnabled(true))}>
+                  Turn on web address
+                </button>
+              </div>
+            )}
+          </section>
+
+          <section className="mcp-way" aria-labelledby="way-mcp">
+            <h4 id="way-mcp">MCP</h4>
+            <p className="small">For apps that speak MCP. Add this to the app's MCP settings (for Claude Desktop: Settings &gt; Developer &gt; Edit config):</p>
+            <pre className="mcp-config" aria-label="MCP configuration">{info.config}</pre>
+            <div className="row">{copyButton("mcp", "Copy", info.config)}</div>
+          </section>
+
           <p className="muted small">
-            Tools it gets: list_meetings, search_meetings, get_meeting, get_live_meeting (the meeting being recorded, with its latest lines), list_tracks, get_track and open_actions (your tracks of work: where each stands and what is still open). The other app reads Meetesh only when you ask it something. If you
-            move or reinstall Meetesh, copy this again, because it contains the program's location.
+            The other app reads Meetesh only when you ask it something. If you move or reinstall Meetesh, copy the command or MCP text again, because
+            both contain the program's location.
           </p>
         </>
       )}

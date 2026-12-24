@@ -342,6 +342,13 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] **New sidebar.** Ctrl/Cmd+K focuses search; "Recording now" appears while recording and opens that meeting; Meetings and Tracks switch the main area; tracks you mark Now or Next on the Tracks page appear under "Now and next" and open that track; the narrow-window layout still shows one pane at a time.
 - [ ] **MCP tracks.** Turn on Settings > Other apps, add Meetesh to Claude Desktop with the line shown there, and ask "list my Meetesh tracks", "what is the status of <a track>?" and "what is still open?". The answers match the Tracks page. Turn the switch off: the next question says Meetesh is not sharing.
 
+## 6k. The `meetesh` command and the local web address (no MCP)
+- [ ] **Command.** Turn on Settings > Other apps, copy the Command text, and run its first line in a terminal: your meetings are listed and no window opens. `show <id>`, `search <word>`, `live` during a recording, and `help` work. Turn the switch off: it says Meetesh is not sharing meetings.
+- [ ] **Command, Windows.** The same in PowerShell (with `| Out-String`) and typed directly in a terminal: the answer appears.
+- [ ] **Opening the app still works** from the Dock, Start menu or launcher (no arguments: the window opens).
+- [ ] **Web address.** Turn on web address, copy the text, run its curl example: your meetings are listed. Without the header, or after **Make a new key** with the old one: 401. Restart Meetesh: it works again with the same key. Turn it off: the connection is refused.
+- [ ] **From an agent.** Paste each text into an AI agent and ask "what did we decide in my last meeting?".
+
 ## 6j. Meetesh read skill (no MCP)
 - [ ] Settings > Other apps is off. Run `cargo run -q -p meetesh-core --example meetesh_read -- "<meetesh.db>" list_meetings` on a copy of the database: it prints "Meetesh is not sharing meetings". Turn the switch on and run it again: the list appears.
 - [ ] With the switch on, ask an assistant that has `skills/meetesh-read` "what is the status of <a track>?" on a copy of the database: the answer matches the Tracks page.

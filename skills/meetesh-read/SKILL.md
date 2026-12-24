@@ -1,52 +1,49 @@
 ---
 name: meetesh-read
-description: Read the user's Meetesh meetings, notes, transcripts, tracks and open action items from the local Meetesh database, read-only, for organisations that do not allow MCP servers. Use when the user asks about a past or live meeting, a track of work (for example "status of Acme?") or open action items recorded in Meetesh.
+description: Read the user's Meetesh meetings, notes, transcripts, threads and open action items from the local Meetesh database, read-only, for organisations that do not allow MCP servers. Use when the user asks about a past or live meeting, a thread of work (for example "status of Acme?") or open action items recorded in Meetesh.
 ---
 
 # Meetesh: read meetings from this computer
 
 Meetesh keeps its meetings in one local database file. This skill answers questions from that file **without
-changing it**, through a small helper program that only runs read-only tools (the same ones the MCP server
-offers). It never reads audio files, and it cannot start or stop recording.
+changing it**, through the `meetesh` command that is part of the app (the same read-only answers the MCP server
+gives). It never reads audio files, and it cannot start or stop recording.
 
 ## Before you start
 
 1. The user must have turned on **Settings > Other apps > Let other apps read my meetings** in Meetesh. If the
-   helper says "Meetesh is not sharing meetings", tell the user to turn that on and stop. Do not look for the
+   command says "Meetesh is not sharing meetings", tell the user to turn that on and stop. Do not look for the
    database some other way.
-2. If the helper says the database is at another version, tell the user to open Meetesh once (or update it).
+2. If the command says the database is at another version, tell the user to open Meetesh once (or update it).
    Do not guess at the columns.
 
-## Find the database
+## Run the command
 
-- macOS: `~/Library/Application Support/Meetesh/meetesh.db`
-- Windows: `%APPDATA%\Meetesh\meetesh.db`
-- Linux: `~/.local/share/meetesh/meetesh.db`
+The Meetesh app answers commands itself; nothing else has to be installed. Find the program:
 
-Ask the user for the path if it is not there.
+- macOS: `/Applications/Meetesh.app/Contents/MacOS/meetesh`
+- Windows: `meetesh.exe` in the folder Meetesh was installed to (usually `%LOCALAPPDATA%\Meetesh`). In PowerShell run
+  `& "<path>" meetings | Out-String`; without `| Out-String` PowerShell may not wait for the answer.
+- Linux: `meetesh` (installed package), or the path of the AppImage
 
-## Run the helper
+If it is not there, ask the user for the text under **Settings > Other apps > Command** in Meetesh, which contains the
+right path. An older Meetesh opens its window instead of answering; ask the user to update it.
 
-From the Meetesh source folder (the repository containing `crates/meetesh-core`):
+| Command | Use it for |
+| --- | --- |
+| `meetesh meetings [--limit 20]` | the most recent meetings, with their ids |
+| `meetesh search acme pricing [--thread 2]` | finding meetings by words (every word must appear) |
+| `meetesh show 3` | notes (summary, decisions, action items) and the transcript of meeting 3 |
+| `meetesh live [--lines 40]` | the meeting being recorded now |
+| `meetesh threads` | threads of work (a contract, a launch, a hire) |
+| `meetesh thread acme` or `meetesh thread 2` | where a thread stands, its open actions, its excerpts |
+| `meetesh actions [--thread 2]` | open action items across meetings |
 
-```bash
-cargo run -q -p meetesh-core --example meetesh_read -- "<path to meetesh.db>" <tool> '<json arguments>'
-```
+The answer is on standard output. Exit code 1 means refused or not found, 2 means the command was not understood; the
+reason is on standard error.
 
-Tools, with what they return:
-
-| Tool | Arguments | Use it for |
-| --- | --- | --- |
-| `list_meetings` | `{"limit": 20}` | the most recent meetings |
-| `search_meetings` | `{"query": "acme pricing"}`, optional `"track_id"` | finding meetings by words (every word must appear) |
-| `get_meeting` | `{"id": 3}` | notes (summary, decisions, action items) and the transcript |
-| `get_live_meeting` | `{"lines": 40}` | the meeting being recorded now |
-| `list_tracks` | `{}` | tracks of work (a contract, a launch, a hire) |
-| `get_track` | `{"name": "Acme"}` or `{"id": 2}` | where a track stands, its open actions, its excerpts |
-| `open_actions` | `{}` or `{"track_id": 2}` | open action items across meetings |
-
-To answer "status of Acme?": run `list_tracks`, then `get_track` for the matching track, and quote its status
-lines. If there is no track, run `search_meetings` with the word and say what you found.
+To answer "status of Acme?": run `meetesh thread acme` and quote its status lines. If there is no such thread, run
+`meetesh search acme` and say what you found.
 
 ## Rules
 

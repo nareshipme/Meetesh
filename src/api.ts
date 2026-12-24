@@ -396,6 +396,13 @@ export interface McpInfo {
   command: string;
   args: string[];
   config: string;
+  /** Text to paste into an AI agent that can run commands. */
+  command_text: string;
+  api_enabled: boolean;
+  /** On, but not running, means another program has its port. */
+  api_running: boolean;
+  /** Text to paste into an AI agent that can make web requests; holds the access key. Empty while the API is off. */
+  api_text: string;
 }
 
 /** A thread offered as "Suggested Now" because it matches your profile or has actions open for you. Only a suggestion. */
@@ -733,6 +740,8 @@ export const api = {
   phoneRevoke: (id: number) => invoke<PhoneStatus>("phone_revoke", { id }),
   mcpInfo: () => invoke<McpInfo>("mcp_info"),
   setMcpEnabled: (on: boolean) => invoke<McpInfo>("set_mcp_enabled", { on }),
+  setApiEnabled: (on: boolean) => invoke<McpInfo>("set_api_enabled", { on }),
+  newApiKey: () => invoke<McpInfo>("new_api_key"),
   peopleState: () => invoke<PeopleState>("people_state"),
   setPeopleEnabled: (on: boolean) => invoke<PeopleState>("set_people_enabled", { on }),
   renamePerson: (id: number, name: string) => invoke<PeopleState>("rename_person", { id, name }),

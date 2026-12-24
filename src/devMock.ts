@@ -150,7 +150,7 @@ export function installMock(variant: string) {
     { id: "auto_category", name: "Suggest a category for each meeting", description: "After a meeting's notes are written, work out a category from its title and opening words and show it on the meeting for you to accept or dismiss. It never sets a category by itself.", group: "notes", def: false, needs: [] },
     { id: "auto_titles", name: "Name meetings from their notes", description: "Give a meeting a short title from its notes, unless you named it yourself.", group: "notes", def: true, needs: [] },
     { id: "online_notes", name: "Write notes with an online model", description: "Use a bigger online model (OpenRouter, Sarvam, ...) for meeting notes and titles.", group: "privacy", def: false, needs: [], setup: "Set up the provider, key and consent under Settings > Meeting notes written online.", privacy: "Sends the transcript text of a meeting to the provider you choose. Audio is never sent." },
-    { id: "mcp", name: "Let other apps read my meetings", description: "Lets an AI app you set up ask Meetesh for your meetings, live captions, notes and search through an MCP connection. Read-only.", group: "privacy", def: false, needs: [], setup: "Turn it on under Settings > Other apps: it shows what the connected app can see and the line to add to it.", privacy: "Any program that can run Meetesh on this computer can then read your meeting transcripts and notes while this is on." },
+    { id: "mcp", name: "Let other apps read my meetings", description: "Lets an AI app you set up ask Meetesh for your meetings, live captions, notes and search, through MCP, a command or a local web address. Read-only.", group: "privacy", def: false, needs: [], setup: "Turn it on under Settings > Other apps: it shows what the connected app can see and the line to add to it.", privacy: "Any program that can run Meetesh on this computer can then read your meeting transcripts and notes while this is on." },
     { id: "people", name: "Remember voices", description: "Remember how a person's voice sounds, so the next meeting can suggest their name for a speaker. You confirm every name. Needs the voice fingerprint model.", group: "privacy", def: true, needs: ["speaker_labels"], setup: "On by default, but nothing is kept until you install the voice fingerprint model and name a speaker.", privacy: "Keeps a numeric fingerprint of each voice you name. It is biometric data; it stays on this computer and you can delete it any time." },
   ];
   const featOn: Record<string, boolean> = variant === "peopleready" ? { people: true } : {};
@@ -158,7 +158,19 @@ export function installMock(variant: string) {
   const isAct = (id: string): boolean => isOn(id) && FEATS.find((f) => f.id === id)!.needs.every(isAct);
   let people: { id: number; name: string; samples: number }[] = variant === "peopleready" ? [{ id: 1, name: "Priya", samples: 3 }, { id: 2, name: "Sam", samples: 1 }] : [];
   const dismissed = new Set<string>();
-  const mcpInfo = () => ({ enabled: isAct("mcp"), command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"], config: JSON.stringify({ mcpServers: { meetesh: { command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"] } } }, null, 2) });
+  let apiOn = false;
+  let apiKey = "a1b2c3";
+  const mcpInfo = () => {
+    const command = "/Applications/Meetesh.app/Contents/MacOS/meetesh";
+    const on = isAct("mcp") && apiOn;
+    return {
+      enabled: isAct("mcp"), command, args: ["--mcp"], config: JSON.stringify({ mcpServers: { meetesh: { command, args: ["--mcp"] } } }, null, 2),
+      // Shortened; the real texts are `agent_instructions` in meetesh-core (cli.rs and api.rs).
+      command_text: `You can read my Meetesh meetings by running these commands on this computer. They only read.\n\n- "${command}" meetings\n  the most recent meetings, with their ids\n- "${command}" search acme pricing\n  find meetings; every word must appear\n`,
+      api_enabled: apiOn, api_running: on,
+      api_text: on ? `You can read my Meetesh meetings from a web address on this computer.\n\nAddress: http://127.0.0.1:47891\nSend this header with every request: Authorization: Bearer ${apiKey}\n\nGET /v1/meetings?limit=20        the most recent meetings, newest first\n` : "",
+    };
+  };
   const peopleState = () => ({ enabled: isAct("people"), labels_on: isAct("speaker_labels"), model_installed: isInstalled("wespeaker-resnet34"), people: people.map((p) => ({ ...p })) });
   const pa = { paired: false, laptop: "", status: "connected", message: "", paused: false, mic_open: true, mic_error: "", kept_secs: 0, points: [] as string[], hints: [] as string[], decisions: [] as string[], chat: [] as { id: number; question: string; answer: string | null; proposal: string | null }[] };
   const paState = () => ({ ...pa, points: [...pa.points], hints: [...pa.hints], decisions: [...pa.decisions], chat: pa.chat.map((c) => ({ ...c })) });
@@ -1148,6 +1160,8 @@ let chatSeq = 0;
         case "phone_revoke": phones.forEach((p) => p.id === a.id && (p.revoked = true)); return phoneStatus();
         case "mcp_info": return mcpInfo();
         case "set_mcp_enabled": featOn.mcp = !!a.on; return mcpInfo();
+        case "set_api_enabled": apiOn = !!a.on; return mcpInfo();
+        case "new_api_key": apiKey = Math.random().toString(16).slice(2); return mcpInfo();
         case "people_state": return peopleState();
         case "set_people_enabled": featOn.people = !!a.on; return peopleState();
         case "rename_person": { const p = people.find((x) => x.id === a.id); if (p) p.name = String(a.name).trim(); return peopleState(); }
