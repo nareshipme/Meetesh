@@ -17,7 +17,9 @@ check() { # $1 = what this open is
   sleep 25
   adb logcat -d > "logcat-$1.txt"
   echo "=== $1: the app's own lines and any crash ==="
-  grep -E 'Meetesh|AndroidRuntime|FATAL|DEBUG +:|libc +:|RustStdout|tauri' "logcat-$1.txt" | head -n 200
+  grep -E "Meetesh|AndroidRuntime|FATAL|DEBUG +:|$pkg|ForegroundService|tauri|RustStdout" "logcat-$1.txt" | grep -v -E 'glBindAttrib|Access denied finding' | head -n 200
+  echo "=== $1: services ==="
+  adb shell dumpsys activity services "$pkg" | head -n 30
   if adb shell pidof "$pkg" >/dev/null; then
     echo "=== $1: still running after 25 s ==="
   else
