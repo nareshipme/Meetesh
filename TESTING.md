@@ -653,7 +653,7 @@ Checked so far: the mock page (a browser, no laptop) and `cargo test -p meetesh-
 2. A "Meetesh is running" notification appears. Lock the phone, speak for a minute near it with a recording running on the laptop, unlock.
 3. Expected: the laptop transcript has your words from the locked minute. If not, note the phone make and battery-saver setting in docs/VERIFICATION.md.
 
-Not checked yet: needs a real Android phone.
+Not checked yet: needs a real Android phone. (The manual workflow's emulator job only checks that the app opens and stays open, fresh and with the microphone allowed.)
 
 ## 7ab. The phone finds the laptop after an address change
 

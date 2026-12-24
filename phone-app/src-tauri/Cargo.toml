@@ -25,3 +25,11 @@ meetesh-sync = { path = "../../crates/meetesh-sync" }
 # Scanning the pairing QR code with the camera (phones only; the desktop build of this crate does not include it).
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-barcode-scanner = "2"
+
+# Sends the app's log messages (and a crash's panic message) to Android's log, so `adb logcat` shows them.
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15"
+# The microphone library (Oboe, C++) otherwise links the C++ runtime statically without its ABI half, and the app
+# cannot load at all ("cannot locate symbol __cxa_pure_virtual"). With the shared runtime, the Tauri build copies
+# libc++_shared.so from the NDK into the APK.
+cpal = { version = "0.15", features = ["oboe-shared-stdcxx"] }
