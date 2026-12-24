@@ -31,6 +31,16 @@ pub fn run_mcp(args: &[String]) -> i32 {
     mcp::run(args)
 }
 
+/// Was the program started with a command such as `meetesh meetings`?
+pub fn is_command(args: &[String]) -> bool {
+    meetesh_core::cli::is_command(args)
+}
+
+/// `meetesh meetings` and the other commands: print an answer instead of opening a window.
+pub fn run_command(args: &[String]) -> i32 {
+    mcp::run_command(args)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -53,6 +63,10 @@ pub fn run() {
             // Phone connections come back by themselves if they were on.
             phone_commands::init(app.handle());
             phone_commands::resume_at_startup(app.handle());
+            // The local web API too, if it was on.
+            if let Err(e) = mcp_commands::sync_api(&app.state::<AppState>()) {
+                log::warn!("local web API not started: {e}");
+            }
             if let Err(e) = tray::setup(app.handle()) {
                 log::warn!("menu bar icon not created: {e}");
             }
@@ -202,6 +216,8 @@ pub fn run() {
             tracks::tracks_can_undo,
             mcp_commands::mcp_info,
             mcp_commands::set_mcp_enabled,
+            mcp_commands::set_api_enabled,
+            mcp_commands::new_api_key,
             phone_commands::phone_info,
             phone_commands::set_phone_enabled,
             phone_commands::phone_pair_offer,

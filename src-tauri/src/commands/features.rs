@@ -96,6 +96,11 @@ pub fn set_feature(app: AppHandle, state: State<AppState>, id: String, on: bool)
             s.enabled = false;
             state.db.lock().unwrap().set_setting("online.notes", &s.to_json())?;
         }
+        "mcp" => {
+            // Only "off" gets here (turning on is refused above); the local web API stops with it.
+            state.db.lock().unwrap().set_setting("feature.mcp", if on { "on" } else { "off" })?;
+            crate::commands::mcp::sync_api(&state)?;
+        }
         id => state.db.lock().unwrap().set_setting(&format!("feature.{id}"), if on { "on" } else { "off" })?,
     }
     log::info!("feature {id} turned {}", if on { "on" } else { "off" });
