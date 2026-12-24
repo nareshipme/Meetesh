@@ -91,6 +91,7 @@ pub fn run() {
             meetings::export_markdown,
             recording::list_input_devices,
             recording::active_recording,
+            recording::recording_elapsed,
             recording::system_audio_support,
             recording::start_recording,
             recording::resume_recording,
