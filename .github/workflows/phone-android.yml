@@ -21,6 +21,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4 # keeps Gradle's downloads between runs
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: npm ci
+      - name: Fetch Maven Central from Google's mirror first (Maven Central often answers 429 to these runners)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def first = { handler -> def m = handler.maven { url = mirror; name = 'MavenCentralMirror' }; handler.remove(m); handler.addFirst(m) }
+          beforeSettings { s -> first(s.pluginManagement.repositories) }
+          allprojects { first(buildscript.repositories) }
+          GRADLE
       - name: Build the debug APK
         working-directory: phone-app
         run: |
@@ -57,6 +66,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4 # keeps Gradle's downloads between runs
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: npm ci
+      - name: Fetch Maven Central from Google's mirror first (Maven Central often answers 429 to these runners)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def first = { handler -> def m = handler.maven { url = mirror; name = 'MavenCentralMirror' }; handler.remove(m); handler.addFirst(m) }
+          beforeSettings { s -> first(s.pluginManagement.repositories) }
+          allprojects { first(buildscript.repositories) }
+          GRADLE
       - name: Build the x86_64 debug APK
         working-directory: phone-app
         run: |
