@@ -111,8 +111,9 @@ fn start_session(handle: &AppHandle, app: &App) {
         old.stop();
     }
     // Listening starts by itself.
-    if let Err(e) = sync_mic(app, false) {
-        log::warn!("the microphone did not start: {e}");
+    match sync_mic(app, false) {
+        Ok(()) => log::info!("microphone open"),
+        Err(e) => log::warn!("the microphone did not start: {e}"),
     }
     // If it could not start (the permission is still being asked, another app has the microphone), try again until it
     // does: the person should not have to find out that nothing is being heard.
@@ -222,6 +223,7 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             let laptop = std::fs::read_to_string(dir.join("laptop.json")).ok().and_then(|t| PairedLaptop::from_json(&t));
             let paired = laptop.is_some();
+            log::info!("starting; data folder {}, paired before: {paired}", dir.display());
             app.manage(App {
                 dir,
                 model: Mutex::new(Arc::new(PhoneModel::new(laptop.as_ref()))),

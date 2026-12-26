@@ -33,5 +33,13 @@ check() { # $1 = what this open is
 check first-open-no-mic
 adb shell pm grant "$pkg" android.permission.RECORD_AUDIO
 check open-with-mic
+# Paired before (a made-up laptop at the host's address, which does not answer): the app starts a session and opens
+# the microphone by itself at start, as on a phone that was paired once. The file goes where the app keeps it.
+echo '{"addr":"10.0.2.2:47890","fingerprint":"cd34","name":"Phone","key":"","secret":"ab12"}' > /tmp/laptop.json
+adb push /tmp/laptop.json /data/local/tmp/laptop.json
+for d in . files; do
+  adb shell run-as "$pkg" sh -c "mkdir -p $d && cp /data/local/tmp/laptop.json $d/laptop.json" || true
+done
+check paired-mic-opens
 cat logcat-*.txt > logcat.txt
 exit $fail
