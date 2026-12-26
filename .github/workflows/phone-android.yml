@@ -18,6 +18,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: "aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android" }
       - uses: Swatinem/rust-cache@v2
+      - uses: gradle/actions/setup-gradle@v4 # keeps Gradle's downloads between runs
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: npm ci
       - name: Build the debug APK
@@ -27,7 +28,8 @@ jobs:
           echo "NDK at $NDK_HOME, SDK at $ANDROID_HOME"
           npm run tauri -- android init --ci
           ./android-patch.sh
-          npm run tauri -- android build --debug --apk --target aarch64
+          # Maven Central sometimes answers 429 (too many requests) while Gradle fetches its plugins: try again.
+          for i in 1 2 3; do npm run tauri -- android build --debug --apk --target aarch64 && break; [ $i = 3 ] && exit 1; sleep 60; done
       - uses: actions/upload-artifact@v4
         with:
           name: phone-app-android-debug
@@ -48,6 +50,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: "aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android" }
       - uses: Swatinem/rust-cache@v2
+      - uses: gradle/actions/setup-gradle@v4 # keeps Gradle's downloads between runs
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: npm ci
       - name: Build the x86_64 debug APK
@@ -56,7 +59,8 @@ jobs:
           export NDK_HOME="$ANDROID_NDK_HOME"
           npm run tauri -- android init --ci
           ./android-patch.sh
-          npm run tauri -- android build --debug --apk --target x86_64
+          # Maven Central sometimes answers 429 (too many requests) while Gradle fetches its plugins: try again.
+          for i in 1 2 3; do npm run tauri -- android build --debug --apk --target x86_64 && break; [ $i = 3 ] && exit 1; sleep 60; done
       - name: Let the emulator use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

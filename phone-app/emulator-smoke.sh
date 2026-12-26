@@ -37,9 +37,9 @@ check open-with-mic
 # the microphone by itself at start, as on a phone that was paired once. The file goes where the app keeps it.
 echo '{"addr":"10.0.2.2:47890","fingerprint":"cd34","name":"Phone","key":"","secret":"ab12"}' > /tmp/laptop.json
 adb push /tmp/laptop.json /data/local/tmp/laptop.json
-for d in . files; do
-  adb shell run-as "$pkg" sh -c "mkdir -p $d && cp /data/local/tmp/laptop.json $d/laptop.json" || true
-done
+# (adb shell joins its arguments into one command line, so the inner command is quoted as one string.)
+adb shell "cat /data/local/tmp/laptop.json | run-as $pkg sh -c 'cat > laptop.json'"
+echo "planted: $(adb shell "run-as $pkg cat laptop.json")"
 check paired-mic-opens
 cat logcat-*.txt > logcat.txt
 exit $fail
