@@ -27,7 +27,7 @@ jobs:
           cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
           def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
           def first = { handler -> def m = handler.maven { url = mirror; name = 'MavenCentralMirror' }; handler.remove(m); handler.addFirst(m) }
-          beforeSettings { s -> first(s.pluginManagement.repositories) }
+          beforeSettings { s -> s.pluginManagement.repositories.gradlePluginPortal(); first(s.pluginManagement.repositories) } // the portal stays: declaring any repository drops the default one
           allprojects { first(buildscript.repositories) }
           GRADLE
       - name: Build the debug APK
@@ -72,7 +72,7 @@ jobs:
           cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
           def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
           def first = { handler -> def m = handler.maven { url = mirror; name = 'MavenCentralMirror' }; handler.remove(m); handler.addFirst(m) }
-          beforeSettings { s -> first(s.pluginManagement.repositories) }
+          beforeSettings { s -> s.pluginManagement.repositories.gradlePluginPortal(); first(s.pluginManagement.repositories) } // the portal stays: declaring any repository drops the default one
           allprojects { first(buildscript.repositories) }
           GRADLE
       - name: Build the x86_64 debug APK
