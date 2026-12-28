@@ -196,6 +196,9 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 - [ ] Shrink the window to about 360 px wide: only the list or the meeting shows at a time, with a "← Meetings" button.
 - [ ] Keyboard: Tab reaches every button and field with a visible focus ring. Try dark mode too.
 
+**Going back to an older version**
+- [ ] Quit Meetesh and copy the app data folder somewhere safe. Run `sqlite3 meetesh.db "PRAGMA user_version"` in the data folder and note the number, then `sqlite3 meetesh.db "PRAGMA user_version = 999"`. Open Meetesh: a "Meetesh cannot start" message says a newer version was used and nothing was changed, and OK closes the app. Set the noted number back: the app opens with all your meetings.
+
 **Longer run**
 - [ ] Record 30+ minutes with live transcription. Watch memory in the OS monitor: it should stay flat. Afterwards search the log for `dropped` (see below): there should be no "dropped frames" warning.
 
