@@ -160,7 +160,7 @@ export function installMock(variant: string) {
   const dismissed = new Set<string>();
   const mcpInfo = () => ({ enabled: isAct("mcp"), command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"], config: JSON.stringify({ mcpServers: { meetesh: { command: "/Applications/Meetesh.app/Contents/MacOS/meetesh", args: ["--mcp"] } } }, null, 2) });
   const peopleState = () => ({ enabled: isAct("people"), labels_on: isAct("speaker_labels"), model_installed: isInstalled("wespeaker-resnet34"), people: people.map((p) => ({ ...p })) });
-  const pa = { paired: false, laptop: "", status: "connected", message: "", paused: false, mic_open: true, mic_error: "", kept_secs: 0, points: [] as string[], hints: [] as string[], decisions: [] as string[], chat: [] as { id: number; question: string; answer: string | null; proposal: string | null }[] };
+  const pa = { paired: false, pairing: false, laptop: "", status: "connected", message: "", paused: false, mic_open: true, mic_error: "", kept_secs: 0, points: [] as string[], hints: [] as string[], decisions: [] as string[], chat: [] as { id: number; question: string; answer: string | null; proposal: string | null }[] };
   const paState = () => ({ ...pa, points: [...pa.points], hints: [...pa.hints], decisions: [...pa.decisions], chat: pa.chat.map((c) => ({ ...c })) });
   let phoneOn = false;
   let phones: any[] = [];

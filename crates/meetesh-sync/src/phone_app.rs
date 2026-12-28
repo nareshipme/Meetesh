@@ -51,6 +51,8 @@ impl PairedLaptop {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct PhoneAppState {
     pub paired: bool,
+    /// Paired from a code, but the laptop has not accepted this phone yet (its first connection did not get through).
+    pub pairing: bool,
     pub laptop: String,
     /// "connecting", "connected", "offline" or "refused".
     pub status: String,
@@ -91,6 +93,7 @@ impl PhoneModel {
         PhoneModel {
             state: Mutex::new(PhoneAppState {
                 paired: laptop.is_some(),
+                pairing: laptop.is_some_and(|l| l.key.is_empty()),
                 laptop: laptop.map(|l| l.addr.split(':').next().unwrap_or("").to_string()).unwrap_or_default(),
                 status: "connecting".into(),
                 message: String::new(),
@@ -176,12 +179,15 @@ impl PhoneModel {
     pub fn apply(&self, e: &SessionEvent) {
         let mut s = self.state.lock().unwrap();
         match e {
-            SessionEvent::Paired { .. } => {}
+            SessionEvent::Paired { .. } => s.pairing = false,
             SessionEvent::Connected { .. } => {
                 s.status = "connected".into();
                 s.message.clear();
             }
-            SessionEvent::Disconnected { .. } => s.status = "offline".into(),
+            SessionEvent::Disconnected { reason } => {
+                s.status = "offline".into();
+                s.message = reason.clone(); // shown, so a wrong address or a blocked port can be told apart
+            }
             SessionEvent::Stored { .. } => {}
             SessionEvent::Moved { addr } => s.laptop = addr.split(':').next().unwrap_or("").to_string(),
             SessionEvent::Refused { message } => {
@@ -233,7 +239,10 @@ mod tests {
     fn the_screen_follows_the_session() {
         let m = PhoneModel::new(Some(&PairedLaptop::from_code("meetesh://pair?host=10.0.0.5&port=1&secret=ab&fp=cd", "P").unwrap()));
         assert_eq!(m.state().status, "connecting");
+        assert!(m.state().pairing, "not accepted by the laptop yet");
         assert_eq!(m.state().laptop, "10.0.0.5");
+        m.apply(&SessionEvent::Paired { key: "k".into() });
+        assert!(!m.state().pairing, "accepted");
         m.apply(&SessionEvent::Connected { listening: true });
         m.apply(&SessionEvent::Message(ServerMsg::Points { items: vec!["a".into(), "b".into()] }));
         m.apply(&SessionEvent::Message(ServerMsg::Points { items: vec!["c".into()] }));
@@ -247,6 +256,7 @@ mod tests {
         assert_eq!(m.state().decisions, vec!["ship"]);
         m.apply(&SessionEvent::Disconnected { reason: "x".into() });
         assert_eq!(m.state().status, "offline");
+        assert!(!m.state().message.is_empty(), "the reason is shown");
         m.apply(&SessionEvent::Refused { message: "removed".into() });
         assert_eq!((m.state().status.as_str(), m.state().message.as_str()), ("refused", "removed"));
         m.set_mic(Err("no permission".into()));

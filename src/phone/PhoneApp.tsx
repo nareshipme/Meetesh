@@ -83,7 +83,17 @@ export default function PhoneApp() {
     st.status === "refused"
       ? { cls: "bad", title: "Not connected", sub: st.message || "The laptop refused this phone." }
       : st.status !== "connected"
-        ? { cls: "bad", title: "Laptop not reachable", sub: st.paused ? "Paused." : "Still listening: the sound is kept here and sent when the laptop is back." }
+        ? st.pairing
+          ? {
+              cls: "bad",
+              title: st.status === "offline" ? "Pairing not finished: laptop not reachable" : "Pairing…",
+              sub: `Trying ${st.laptop}${st.message ? ` (${st.message})` : ""}. The phone and the laptop must be on the same Wi-Fi, and the code works for 5 minutes: if it ran out, tap Forget this laptop and scan a new one.`,
+            }
+          : {
+              cls: "bad",
+              title: "Laptop not reachable",
+              sub: `${st.paused ? "Paused." : "Still listening: the sound is kept here and sent when the laptop is back."} Trying ${st.laptop}${st.message ? ` (${st.message})` : ""}.`,
+            }
         : st.paused
           ? { cls: "paused", title: "Paused", sub: "Nothing is being heard or sent." }
           : !st.mic_open
