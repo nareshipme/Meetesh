@@ -22,19 +22,23 @@ export interface MeetingGroup {
 
 export const STARTER_CATEGORIES = ["Stand-up", "1:1", "Planning", "Review", "Customer", "Interview", "Other"];
 
-const DAY = 86_400_000;
-
 function startOfDay(t: number): number {
   const d = new Date(t);
   d.setHours(0, 0, 0, 0);
   return d.getTime();
 }
 
+/** 00:00 `n` days before the day that starts at `start`. By the calendar: a day has 23 or 25 hours when the clocks change. */
+function daysBefore(start: number, n: number): number {
+  const d = new Date(start);
+  d.setDate(d.getDate() - n);
+  return d.getTime();
+}
+
 /** Monday 00:00 of the week that contains `t`. */
 function startOfWeek(t: number): number {
-  const d = new Date(startOfDay(t));
-  const back = (d.getDay() + 6) % 7;
-  return d.getTime() - back * DAY;
+  const day = startOfDay(t);
+  return daysBefore(day, (new Date(day).getDay() + 6) % 7);
 }
 
 /** Which date section a meeting belongs to: Today, Yesterday, This week, Last week, then its month. */
@@ -42,10 +46,10 @@ export function dateBucket(createdSecs: number, nowMs: number): { key: string; l
   const t = createdSecs * 1000;
   const today = startOfDay(nowMs);
   if (t >= today) return { key: "today", label: "Today" };
-  if (t >= today - DAY) return { key: "yesterday", label: "Yesterday" };
+  if (t >= daysBefore(today, 1)) return { key: "yesterday", label: "Yesterday" };
   const week = startOfWeek(nowMs);
   if (t >= week) return { key: "week", label: "This week" };
-  if (t >= week - 7 * DAY) return { key: "lastweek", label: "Last week" };
+  if (t >= daysBefore(week, 7)) return { key: "lastweek", label: "Last week" };
   const d = new Date(t);
   return { key: `m${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleDateString(undefined, { month: "long", year: "numeric" }) };
 }
@@ -63,7 +67,7 @@ function keysFor(m: Meeting, by: GroupBy, nowMs: number, facets: Facets): { key:
       return m.labels.length > 0 ? m.labels.map((l) => ({ key: `l:${l}`, label: l })) : [{ key: "l:", label: "No label" }];
     case "track": {
       const t = facets.get(m.id)?.tracks ?? [];
-      return t.length > 0 ? t.map((n) => ({ key: `t:${n}`, label: n })) : [{ key: "t:", label: "No track" }];
+      return t.length > 0 ? t.map((n) => ({ key: `t:${n}`, label: n })) : [{ key: "t:", label: "No thread" }];
     }
     case "speaker": {
       const s = facets.get(m.id)?.speakers ?? [];
