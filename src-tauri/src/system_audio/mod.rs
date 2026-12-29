@@ -8,6 +8,8 @@
 //!
 //! Everything here is platform-specific, so it lives in the shell. The core only sees a `Pusher`.
 
+#[cfg(any(test, target_os = "windows", target_os = "macos"))]
+mod follow;
 #[cfg(any(test, target_os = "macos"))]
 mod interleave;
 #[cfg(target_os = "macos")]
@@ -19,6 +21,8 @@ use meetesh_core::audio::Pusher;
 use serde::Serialize;
 
 use crate::capture::CaptureHandle;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+use follow::Track;
 
 #[derive(Serialize)]
 pub struct SystemAudioSupport {
@@ -61,26 +65,48 @@ pub fn support() -> SystemAudioSupport {
 
 /// Start capturing system audio. `make_pusher` gets the native sample rate and channel count.
 /// Returns once capture is running, or the reason it could not start (permission, no device, ...).
+/// It carries on when the speakers or headphones change.
 #[cfg(target_os = "windows")]
 pub fn start<F>(make_pusher: F) -> Result<CaptureHandle, String>
 where
     F: FnOnce(u32, u16) -> Pusher + Send + 'static,
 {
     use cpal::traits::{DeviceTrait, HostTrait};
-    // Building an *input* stream on the default *output* device is how cpal asks WASAPI for loopback.
-    crate::capture::start_cpal(
-        "system audio",
-        || {
+    follow::start(
+        Track::new(make_pusher),
+        || cpal::default_host().default_output_device().and_then(|d| d.name().ok()),
+        |track| {
+            // Building an *input* stream on the default *output* device is how cpal asks WASAPI for loopback.
             let device = cpal::default_host()
                 .default_output_device()
                 .ok_or_else(|| "No speakers or headphones found to capture".to_string())?;
             let config = device
                 .default_output_config()
                 .map_err(|e| format!("System audio unavailable: {e}"))?;
-            Ok((device, config))
+            let (rate, channels) = (config.sample_rate().0, config.channels());
+            let stream = crate::capture::open_stream("system audio", &device, config, move |samples| track.push(samples, rate, channels))?;
+            Ok(Loopback(Some(stream)))
         },
-        make_pusher,
     )
+}
+
+#[cfg(target_os = "windows")]
+struct Loopback(Option<crate::capture::OpenStream>);
+
+#[cfg(target_os = "windows")]
+impl follow::Source for Loopback {
+    fn failed(&self) -> bool {
+        self.0.as_ref().is_some_and(|s| s.take_state().1)
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl Drop for Loopback {
+    fn drop(&mut self) {
+        if let Some(s) = self.0.take() {
+            s.close();
+        }
+    }
 }
 
 /// Which macOS route is used: a Core Audio tap (macOS 14.4+, permission "System Audio Recording Only") when this
@@ -107,35 +133,35 @@ pub fn start<F>(make_pusher: F) -> Result<CaptureHandle, String>
 where
     F: FnOnce(u32, u16) -> Pusher + Send + 'static,
 {
-    use std::sync::Arc;
-    use parking_lot::Mutex;
-    // The audio format is only known once the first buffer arrives, so the pusher is made then. Either route
-    // may be the one that ends up delivering, so both callbacks share the one maker.
-    let maker = Arc::new(Mutex::new(Some(make_pusher)));
-    let callback = || {
-        let maker = maker.clone();
-        let mut pusher: Option<Pusher> = None;
-        Box::new(move |samples: &[f32], rate: u32, channels: u16| {
-            if pusher.is_none() {
-                if let Some(make) = maker.lock().take() {
-                    pusher = Some(make(rate, channels));
-                }
-            }
-            if let Some(p) = pusher.as_mut() {
-                p.push_interleaved(samples);
-            }
-        }) as Box<dyn FnMut(&[f32], u32, u16) + Send>
-    };
+    // Either route may be the one that ends up delivering, so both feed the one track.
+    let track = Track::new(make_pusher);
+    let callback = |track: Track| Box::new(move |samples: &[f32], rate: u32, channels: u16| track.push(samples, rate, channels)) as macos_tap::OnAudio;
 
     if macos_tap::available() {
-        match macos_tap::start(callback()) {
-            Ok(stop) => return Ok(CaptureHandle::new(stop)),
+        match follow::start(track.clone(), macos_tap::clock, move |track| macos_tap::start(callback(track)).map(|stop| Tap(Some(stop)))) {
+            Ok(capture) => return Ok(capture),
             // Not fatal: ScreenCaptureKit may still work (for example, the person allowed that permission).
             Err(e) => log::warn!("system audio through a Core Audio tap failed, trying ScreenCaptureKit: {e}"),
         }
     }
-    let stop = macos::start(callback())?;
+    // ScreenCaptureKit is not tied to an output device, so there is nothing to follow.
+    let stop = macos::start(callback(track))?;
     Ok(CaptureHandle::new(stop))
+}
+
+#[cfg(target_os = "macos")]
+struct Tap(Option<macos_tap::StopFn>);
+
+#[cfg(target_os = "macos")]
+impl follow::Source for Tap {}
+
+#[cfg(target_os = "macos")]
+impl Drop for Tap {
+    fn drop(&mut self) {
+        if let Some(stop) = self.0.take() {
+            stop();
+        }
+    }
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]

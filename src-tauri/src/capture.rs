@@ -1,4 +1,4 @@
-//! Microphone capture with cpal (also the base for Windows system-audio loopback). Platform-specific, so it lives in the shell, not the core.
+//! Microphone capture with cpal (`open_stream` is also the base for Windows system-audio loopback). Platform-specific, so it lives in the shell, not the core.
 //! The cpal stream is built and owned by one dedicated thread (streams are not Send everywhere).
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -75,7 +75,7 @@ impl CaptureHandle {
 }
 
 /// How often the open microphone is compared with what the system says.
-const CHECK_EVERY: Duration = Duration::from_secs(1);
+pub(crate) const CHECK_EVERY: Duration = Duration::from_secs(1);
 
 /// The microphone changed while capturing (or the picked one was not there at the start).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -193,34 +193,8 @@ fn open_mic(follower: &mut Follower, mut sink: impl FnMut(u32, u16) -> Arc<Mutex
     Ok(opened)
 }
 
-/// Capture through cpal from whatever device `select` returns, and stay on it. The stream is built and owned by
-/// one dedicated thread (streams are not Send everywhere). `what` names the source in errors.
-#[cfg(target_os = "windows")]
-pub fn start_cpal<S, F>(what: &'static str, select: S, make_pusher: F) -> Result<CaptureHandle, String>
-where
-    S: FnOnce() -> Result<(Device, SupportedStreamConfig), String> + Send + 'static,
-    F: FnOnce(u32, u16) -> Pusher + Send + 'static,
-{
-    run_on_thread(what, move |ready, stop| {
-        let built = select().and_then(|(device, config)| {
-            let mut pusher = make_pusher(config.sample_rate().0, config.channels());
-            open_stream(what, &device, config, move |samples| pusher.push_interleaved(samples))
-        });
-        match built {
-            Ok(stream) => {
-                let _ = ready.send(Ok(()));
-                let _ = stop.recv(); // keep the stream alive until stop
-                stream.close();
-            }
-            Err(e) => {
-                let _ = ready.send(Err(e));
-            }
-        }
-    })
-}
-
 /// A running stream, and what its callbacks noticed.
-struct OpenStream {
+pub(crate) struct OpenStream {
     stream: cpal::Stream,
     delivered: Arc<AtomicBool>,
     failed: Arc<AtomicBool>,
@@ -228,20 +202,20 @@ struct OpenStream {
 
 impl OpenStream {
     /// Whether audio arrived since the last call, and whether the system said the device is gone.
-    fn take_state(&self) -> (bool, bool) {
+    pub(crate) fn take_state(&self) -> (bool, bool) {
         (self.delivered.swap(false, Ordering::Relaxed), self.failed.load(Ordering::Relaxed))
     }
 
     /// Dropping is not enough: on macOS cpal keeps a stream on a device picked by name alive (its disconnect
     /// listener holds a copy), so it would go on delivering, with the microphone indicator on.
-    fn close(self) {
+    pub(crate) fn close(self) {
         if let Err(e) = self.stream.pause() {
             log::warn!("could not stop an audio stream: {e}");
         }
     }
 }
 
-fn open_stream(
+pub(crate) fn open_stream(
     what: &'static str,
     device: &Device,
     config: SupportedStreamConfig,
@@ -295,7 +269,7 @@ fn open_stream(
 
 /// Run a capture on its own thread. `body` reports through the first channel whether it started, and returns when
 /// the second one says stop.
-fn run_on_thread<B>(what: &'static str, body: B) -> Result<CaptureHandle, String>
+pub(crate) fn run_on_thread<B>(what: &'static str, body: B) -> Result<CaptureHandle, String>
 where
     B: FnOnce(std::sync::mpsc::Sender<Result<(), String>>, std::sync::mpsc::Receiver<()>) + Send + 'static,
 {
