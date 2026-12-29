@@ -474,6 +474,8 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 2. Pick **Then** a second choice. Expected: each section has sub-headings; both fold by clicking.
 3. With old meetings that have no category: **Filter** > **Suggest categories**. Expected: a list of guesses with a reason (only titles/openings that point to one); untick one, **Apply**. Expected: only the ticked ones get a category; nothing changes before Apply.
 
+The date sections around a clock change are covered by `npm test`; to see it by hand, set the computer's zone to New York and its date to Monday 2 November 2026, with a meeting recorded the day before: it is under Yesterday.
+
 ## 7f. Threads (was Tracks): name, meeting tab, priority
 
 1. Sidebar, page title, buttons, Home and Settings > Features say **Threads**, never "Tracks" (MCP tool names in Settings > Other apps still say track).
