@@ -1,6 +1,6 @@
 # Using Meetesh from Claude and other AI apps
 
-Meetesh can let an AI app on the same computer read your meetings and tracks of work (Settings > Other apps, off until you turn it on). It is **read-only**: it cannot start or stop recording, change a note or delete anything. The other app reads Meetesh **only when you ask it something**; nothing is sent anywhere on its own.
+Meetesh can let an AI app on the same computer read your meetings and tracks of work (Settings > Other apps, off until you turn it on). There are three ways in: MCP, [a command](#without-mcp-the-meetesh-command) and [a local web address](#without-mcp-the-local-web-address). It is **read-only**: it cannot start or stop recording, change a note or delete anything. The other app reads Meetesh **only when you ask it something**; nothing is sent anywhere on its own.
 
 ## What it can read
 
@@ -22,6 +22,46 @@ Meetesh can let an AI app on the same computer read your meetings and tracks of 
 ## Together with Teams, Outlook and Confluence
 
 If the AI app is also connected to Teams, Outlook or Confluence, one question can use all of them: "Combine my Meetesh notes on Acme with the latest Outlook thread with Priya and the Confluence page, and tell me where we are." Meetesh only provides the meeting side. What the other connectors can see is decided by those connectors and your company, not by Meetesh.
+
+## Without MCP: the `meetesh` command
+
+The app's own program answers commands, so any AI agent that can run commands on your computer can use it. Copy the
+text under Settings > Other apps > Command and paste it into the agent; it contains the right path. Meetesh does not
+have to be open.
+
+```
+$ meetesh search pricing
+12 | Acme renewal call
+    we can hold the pricing until March
+
+$ meetesh show 12
+```
+
+`meetesh help` lists the commands: `meetings`, `search`, `show`, `live`, `threads`, `thread`, `actions`. The Linux
+package puts `meetesh` on your path. On a Mac, use the full path
+(`/Applications/Meetesh.app/Contents/MacOS/meetesh meetings`) or make a short one:
+`sudo ln -s /Applications/Meetesh.app/Contents/MacOS/meetesh /usr/local/bin/meetesh`. On Windows, in PowerShell:
+`& "<path>\meetesh.exe" meetings | Out-String`.
+
+## Without MCP: the local web address
+
+For scripts and agents that can make web requests. It has its own switch (Settings > Other apps > Turn on web
+address), and works while Meetesh is open.
+
+```
+curl -H "Authorization: Bearer <key>" "http://127.0.0.1:47891/v1/search?q=pricing"
+```
+
+| Address | Gives |
+|---------|-------|
+| `/v1/meetings?limit=20`, `/v1/meetings/<id>` | meetings, and one with notes and transcript |
+| `/v1/search?q=<words>` (`&thread=<id>`) | search |
+| `/v1/live?lines=40` | the meeting being recorded now |
+| `/v1/threads`, `/v1/threads/<id>`, `/v1/thread?name=<part>` | threads of work, and one of them |
+| `/v1/actions` (`?thread=<id>`) | open action items |
+
+Answers are plain text. 401 means a missing or wrong key, 403 that reading is switched off, 404 not found. It listens
+on this computer only, so an AI agent that runs in the cloud cannot reach it. "Make a new key" stops the old one.
 
 ## Privacy
 

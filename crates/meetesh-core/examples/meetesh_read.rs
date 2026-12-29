@@ -1,5 +1,5 @@
-//! Read Meetesh meetings from the local database, for an assistant that cannot use MCP servers (the
-//! `meetesh-read` skill in `skills/meetesh-read/`). It opens the database read-only and runs the same
+//! Run one MCP tool against a database file, for development (the app's own `meetesh` command is what people and the
+//! `meetesh-read` skill use). It opens the database read-only and runs the same
 //! read-only tools as the MCP server, so the opt-in switch in Settings applies here too.
 //!
 //! Usage: `cargo run -p meetesh-core --example meetesh_read -- <path to meetesh.db> <tool> ['{"json": "args"}']`

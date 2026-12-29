@@ -131,7 +131,7 @@ export default function SettingsDialog({ ms, auto, onClose }: Props) {
     {
       id: "apps",
       label: "Other apps",
-      words: "mcp claude desktop cursor connector other apps read meetings",
+      words: "mcp command terminal api web address key agent claude desktop cursor connector other apps read meetings",
       body: (
         <>
           <section>
