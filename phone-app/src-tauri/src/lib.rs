@@ -42,7 +42,10 @@ impl App {
     }
 
     fn state(&self) -> PhoneAppState {
-        self.model.lock().unwrap().state()
+        let kept = self.session.lock().unwrap().as_ref().map(|s| s.kept_seconds()).unwrap_or(0);
+        let model = self.model.lock().unwrap();
+        model.set_kept_secs(kept);
+        model.state()
     }
 }
 

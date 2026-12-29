@@ -61,6 +61,9 @@ impl FrameStore for MemoryStore {
 }
 
 /// Shared handle to a store (the app may also look at it, to show how much audio waits).
+/// How many live frames pass between two `Have` messages (one minute).
+const HAVE_EVERY_FRAMES: u32 = 120;
+
 pub type Store = Arc<std::sync::Mutex<dyn FrameStore>>;
 
 /// How to reach the laptop and who to be.
@@ -106,6 +109,7 @@ enum Cmd {
 
 pub struct PhoneSession {
     tx: mpsc::UnboundedSender<Cmd>,
+    store: Store,
     leftover: std::sync::Mutex<Vec<f32>>,
     paused: std::sync::atomic::AtomicBool,
 }
@@ -119,8 +123,9 @@ impl PhoneSession {
     /// Like [`PhoneSession::start`], with the store to keep frames in and the name of this listening session.
     pub fn start_with(cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send + Sync>, store: Store, session_id: String) -> PhoneSession {
         let (tx, rx) = mpsc::unbounded_channel();
+        let kept = store.clone();
         tokio::spawn(run(cfg, on_event, rx, store, session_id));
-        PhoneSession { tx, leftover: std::sync::Mutex::new(Vec::new()), paused: std::sync::atomic::AtomicBool::new(false) }
+        PhoneSession { tx, store: kept, leftover: std::sync::Mutex::new(Vec::new()), paused: std::sync::atomic::AtomicBool::new(false) }
     }
 
     /// Hand over what the microphone just heard (16 kHz mono). Ignored while paused.
@@ -144,6 +149,11 @@ impl PhoneSession {
             self.leftover.lock().unwrap().clear();
         }
         let _ = self.tx.send(Cmd::Paused(paused));
+    }
+
+    /// Seconds of audio the phone still keeps (not yet confirmed by the laptop).
+    pub fn kept_seconds(&self) -> u64 {
+        self.store.lock().unwrap().have().len() / 2
     }
 
     pub fn paused(&self) -> bool {
@@ -229,6 +239,7 @@ async fn run(mut cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send +
         fails = 0;
         let mut client: Client = client;
         let mut flushed = true;
+        let mut since_have: u32 = 0;
         // Say which frames are stored, apart from those about to be sent live in a moment; the laptop answers with
         // what it still lacks.
         if !offer_frames(&mut client, &store, &session_id, &pending).await {
@@ -246,6 +257,16 @@ async fn run(mut cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send +
                     break;
                 }
                 pending.pop_front();
+                // Every minute of live frames, say again what is stored: the laptop answers how far it is safe, and the
+                // phone deletes those files (otherwise a long live connection would only ever fill the phone).
+                since_have += 1;
+                if since_have >= HAVE_EVERY_FRAMES {
+                    since_have = 0;
+                    if !offer_frames(&mut client, &store, &session_id, &pending).await {
+                        flushed = false;
+                        break;
+                    }
+                }
             }
             if !flushed {
                 break "connection lost".to_string();

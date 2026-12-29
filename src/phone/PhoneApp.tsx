@@ -97,6 +97,7 @@ export default function PhoneApp() {
         <div>
           <strong>{banner.title}</strong>
           <div className="small">{banner.sub}</div>
+          {st.kept_secs >= 60 && <div className="small">{Math.round(st.kept_secs / 60)} min of sound is kept on this phone until the laptop confirms it.</div>}
         </div>
       </section>
       <button className={`phone-big ${st.paused ? "primary" : ""}`} disabled={busy || st.status === "refused"} onClick={() => run(() => api.phoneAppSetPaused(!st.paused))}>
