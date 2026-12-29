@@ -27,4 +27,6 @@ Other switches: `MEETESH_GPU=off` forces the CPU, and `MEETESH_LLAMA_LOGS=1` als
 
 **A model fails to load ("Could not load").** Press Retry in the model panel. If it keeps failing, there may not be enough free memory (the assist model needs about 4 GB).
 
+**"Meetesh cannot start": your meetings were last opened by a newer version.** You went back to an older version of Meetesh, and it does not know how the newer one stores meetings. Nothing was changed or deleted. Install the newer version again and your meetings are there.
+
 **Where is my data?** The database, recordings and models live in the app data folder (see [TESTING.md](../TESTING.md)). Deleting a meeting deletes its audio.

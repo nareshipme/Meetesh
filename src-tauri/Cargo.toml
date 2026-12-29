@@ -44,6 +44,14 @@ features = ["windows-native"]
 version = "3.6"
 features = ["linux-native-sync-persistent", "crypto-rust"]
 
+# The message shown when the app cannot start (src/startup_error.rs). Not rfd on Linux: called from the main
+# thread before the event loop runs, it waits forever there, so GTK (which Tauri already uses) shows it.
+[target.'cfg(target_os = "linux")'.dependencies.gtk]
+version = "0.18"
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies.rfd]
+version = "0.15"
+default-features = false
+
 # GPU acceleration for the on-device language model: Metal on macOS. Declared here so Cargo turns
 # the feature on for the copy of the core (and llama.cpp) that the app uses.
 [target.'cfg(target_os = "macos")'.dependencies]
