@@ -5,7 +5,8 @@
 mod mic;
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 
 use meetesh_sync::{PairedLaptop, PhoneAppState, PhoneModel, PhoneSession, SessionEvent};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -28,7 +29,7 @@ impl App {
     }
 
     fn save(&self) {
-        match self.laptop.lock().unwrap().as_ref() {
+        match self.laptop.lock().as_ref() {
             Some(l) => {
                 let _ = std::fs::create_dir_all(&self.dir);
                 if let Err(e) = std::fs::write(self.file(), l.to_json()) {
@@ -42,8 +43,8 @@ impl App {
     }
 
     fn state(&self) -> PhoneAppState {
-        let kept = self.session.lock().unwrap().as_ref().map(|s| s.kept_seconds()).unwrap_or(0);
-        let model = self.model.lock().unwrap();
+        let kept = self.session.lock().as_ref().map(|s| s.kept_seconds()).unwrap_or(0);
+        let model = self.model.lock();
         model.set_kept_secs(kept);
         model.state()
     }
@@ -52,12 +53,12 @@ impl App {
 /// Open or close the microphone to match `paused`, and give audio to the session while it is open.
 fn sync_mic(app: &App, paused: bool) -> Result<(), String> {
     let result = open_or_close_mic(app, paused);
-    app.model.lock().unwrap().set_mic(result.clone().map(|_| !paused));
+    app.model.lock().set_mic(result.clone().map(|_| !paused));
     result
 }
 
 fn open_or_close_mic(app: &App, paused: bool) -> Result<(), String> {
-    let mut mic = app.mic.lock().unwrap();
+    let mut mic = app.mic.lock();
     if paused {
         if let Some(m) = mic.take() {
             m.stop();
@@ -65,7 +66,7 @@ fn open_or_close_mic(app: &App, paused: bool) -> Result<(), String> {
         return Ok(());
     }
     if mic.is_none() {
-        let session = app.session.lock().unwrap().clone().ok_or("Not paired")?;
+        let session = app.session.lock().clone().ok_or("Not paired")?;
         *mic = Some(mic::Mic::start(Arc::new(move |s: &[f32]| session.push_audio(s)))?);
     }
     Ok(())
@@ -73,21 +74,21 @@ fn open_or_close_mic(app: &App, paused: bool) -> Result<(), String> {
 
 /// Connect to the paired laptop and start listening. Must run inside the async runtime.
 fn start_session(handle: &AppHandle, app: &App) {
-    let Some(laptop) = app.laptop.lock().unwrap().clone() else { return };
+    let Some(laptop) = app.laptop.lock().clone() else { return };
     let model = Arc::new(PhoneModel::new(Some(&laptop)));
-    *app.model.lock().unwrap() = model.clone();
+    *app.model.lock() = model.clone();
     let h = handle.clone();
     let on_event: Arc<dyn Fn(SessionEvent) + Send + Sync> = Arc::new(move |e| {
         let app = h.state::<App>();
         if let SessionEvent::Paired { key } = &e {
-            if let Some(l) = app.laptop.lock().unwrap().as_mut() {
+            if let Some(l) = app.laptop.lock().as_mut() {
                 l.key = key.clone();
                 l.secret.clear(); // the one-time secret is spent
             }
             app.save();
         }
         if let SessionEvent::Moved { addr } = &e {
-            if let Some(l) = app.laptop.lock().unwrap().as_mut() {
+            if let Some(l) = app.laptop.lock().as_mut() {
                 l.addr = addr.clone(); // the laptop has a new address: keep it for the next start
             }
             app.save();
@@ -107,7 +108,7 @@ fn start_session(handle: &AppHandle, app: &App) {
             PhoneSession::start(laptop.session_config(), on_event)
         }
     });
-    if let Some(old) = app.session.lock().unwrap().replace(session) {
+    if let Some(old) = app.session.lock().replace(session) {
         old.stop();
     }
     // Listening starts by itself.
@@ -118,11 +119,11 @@ fn start_session(handle: &AppHandle, app: &App) {
     // If it could not start (the permission is still being asked, another app has the microphone), try again until it
     // does: the person should not have to find out that nothing is being heard.
     let h = handle.clone();
-    let mine = app.session.lock().unwrap().clone();
+    let mine = app.session.lock().clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(3));
         let app = h.state::<App>();
-        let current = app.session.lock().unwrap().clone();
+        let current = app.session.lock().clone();
         match (&current, &mine) {
             (Some(a), Some(b)) if Arc::ptr_eq(a, b) => {}
             _ => return, // forgotten or replaced by another session
@@ -137,7 +138,7 @@ fn start_session(handle: &AppHandle, app: &App) {
 
 fn stop_all(app: &App) {
     let _ = sync_mic(app, true);
-    if let Some(s) = app.session.lock().unwrap().take() {
+    if let Some(s) = app.session.lock().take() {
         s.stop();
     }
 }
@@ -151,7 +152,7 @@ fn phone_app_state(app: State<App>) -> PhoneAppState {
 async fn phone_app_pair(handle: AppHandle, app: State<'_, App>, uri: String) -> CmdResult<PhoneAppState> {
     let laptop = PairedLaptop::from_code(&uri, &phone_name())?;
     stop_all(&app);
-    *app.laptop.lock().unwrap() = Some(laptop);
+    *app.laptop.lock() = Some(laptop);
     app.save();
     start_session(&handle, &app);
     Ok(app.state())
@@ -159,10 +160,10 @@ async fn phone_app_pair(handle: AppHandle, app: State<'_, App>, uri: String) -> 
 
 #[tauri::command]
 fn phone_app_set_paused(app: State<App>, paused: bool) -> CmdResult<PhoneAppState> {
-    if let Some(s) = app.session.lock().unwrap().as_ref() {
+    if let Some(s) = app.session.lock().as_ref() {
         s.set_paused(paused);
     }
-    app.model.lock().unwrap().set_paused(paused);
+    app.model.lock().set_paused(paused);
     sync_mic(&app, paused)?;
     Ok(app.state())
 }
@@ -170,8 +171,8 @@ fn phone_app_set_paused(app: State<App>, paused: bool) -> CmdResult<PhoneAppStat
 /// Ask the laptop's Chat a question; the answer arrives as a change of state.
 #[tauri::command]
 fn phone_app_ask(app: State<App>, text: String) -> CmdResult<PhoneAppState> {
-    let id = app.model.lock().unwrap().ask(&text)?;
-    match app.session.lock().unwrap().as_ref() {
+    let id = app.model.lock().ask(&text)?;
+    match app.session.lock().as_ref() {
         Some(s) => s.chat(id, text.trim().to_string()),
         None => return Err("Not paired".into()),
     }
@@ -181,8 +182,8 @@ fn phone_app_ask(app: State<App>, text: String) -> CmdResult<PhoneAppState> {
 /// Say yes or no to the change the laptop proposed for a question.
 #[tauri::command]
 fn phone_app_confirm(app: State<App>, id: u32, yes: bool) -> CmdResult<PhoneAppState> {
-    app.model.lock().unwrap().confirm(id)?;
-    match app.session.lock().unwrap().as_ref() {
+    app.model.lock().confirm(id)?;
+    match app.session.lock().as_ref() {
         Some(s) => s.confirm(id, yes),
         None => return Err("Not paired".into()),
     }
@@ -192,9 +193,9 @@ fn phone_app_confirm(app: State<App>, id: u32, yes: bool) -> CmdResult<PhoneAppS
 #[tauri::command]
 fn phone_app_forget(app: State<App>) -> PhoneAppState {
     stop_all(&app);
-    *app.laptop.lock().unwrap() = None;
+    *app.laptop.lock() = None;
     app.save();
-    *app.model.lock().unwrap() = Arc::new(PhoneModel::new(None));
+    *app.model.lock() = Arc::new(PhoneModel::new(None));
     app.state()
 }
 

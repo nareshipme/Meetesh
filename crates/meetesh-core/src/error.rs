@@ -25,3 +25,32 @@ impl Serialize for Error {
         s.serialize_str(&self.to_string())
     }
 }
+
+/// Run a background job so that a panic inside it ends as an ordinary error: whoever waits for the job is told, and
+/// "already running" is cleared, instead of the app waiting for a job that no longer exists until it is restarted.
+/// The panic itself is written to the log by the app's panic hook.
+pub fn no_panic<T>(job: impl FnOnce() -> Result<T>) -> Result<T> {
+    // What the job shared with the rest of the app sits behind locks that stay usable, and an unfinished database
+    // change is undone when its transaction is dropped.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).unwrap_or_else(|_| {
+        Err(Error::Other("Something went wrong inside Meetesh. Please try again; if it happens again, report it with the log file (Settings > About).".into()))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panic_becomes_an_error_that_does_not_quote_it() {
+        let text = "what was said in the meeting".to_string();
+        let err = no_panic::<()>(|| panic!("{text}")).unwrap_err().to_string();
+        assert!(err.contains("try again") && !err.contains("what was said"), "{err}");
+    }
+
+    #[test]
+    fn results_and_errors_pass_through() {
+        assert_eq!(no_panic(|| Ok(1)).unwrap(), 1);
+        assert!(matches!(no_panic::<()>(|| Err(Error::Cancelled)), Err(Error::Cancelled)));
+    }
+}

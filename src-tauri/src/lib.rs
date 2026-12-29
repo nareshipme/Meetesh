@@ -27,6 +27,17 @@ use commands::{about, assist, chat, downloads, features, import, listen as liste
 use state::AppState;
 use tauri::Manager;
 
+/// Write a line to the log when a thread panics: without it, only a program started from a terminal says anything.
+/// The place in the code and the thread, never the message, which can quote the text being worked on (NFR-15).
+fn log_panics() {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let at = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+        log::error!("internal error (panic) at {at} in thread {:?}", std::thread::current().name().unwrap_or("unnamed"));
+        default_hook(info);
+    }));
+}
+
 /// `Meetesh --mcp`: serve other apps over standard input/output instead of opening a window.
 pub fn run_mcp(args: &[String]) -> i32 {
     mcp::run(args)
@@ -44,6 +55,7 @@ pub fn run_command(args: &[String]) -> i32 {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    log_panics();
     let app = tauri::Builder::default()
         // Log file in the app log dir, plus stdout (NFR-15). Never log transcript content.
         .plugin(
@@ -82,7 +94,7 @@ pub fn run() {
             // ending the app and the recording.
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
-                let busy = app.try_state::<AppState>().map(|s| s.active.lock().unwrap().is_some()).unwrap_or(false);
+                let busy = app.try_state::<AppState>().map(|s| s.active.lock().is_some()).unwrap_or(false);
                 if busy && window.label() == "main" {
                     api.prevent_close();
                     let _ = window.hide();

@@ -12,7 +12,8 @@
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 
 use crate::audio::pipeline::FrameSink;
 use crate::audio::TARGET_RATE;
@@ -81,7 +82,7 @@ pub struct PreRoll(Arc<Mutex<VecDeque<f32>>>);
 impl PreRoll {
     /// The sound kept so far, oldest first. (It is copied; the monitor keeps listening.)
     pub fn snapshot(&self) -> Vec<f32> {
-        self.0.lock().unwrap().iter().copied().collect()
+        self.0.lock().iter().copied().collect()
     }
 }
 
@@ -146,7 +147,7 @@ impl FrameSink for Monitor {
             }
         }
         self.pending.drain(..used);
-        let mut ring = self.pre_roll.0.lock().unwrap();
+        let mut ring = self.pre_roll.0.lock();
         ring.extend(samples.iter().copied());
         let over = ring.len().saturating_sub(self.cap);
         ring.drain(..over);

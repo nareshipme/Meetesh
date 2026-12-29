@@ -14,7 +14,7 @@ const SYSTEM_AUDIO_KEY: &str = "perm.system_audio";
 
 /// A switch inside Meetesh is on unless the user turned it off.
 fn switch_on(st: &AppState, key: &str) -> bool {
-    st.db.lock().unwrap().get_setting(key).ok().flatten().as_deref() != Some("off")
+    st.db.lock().get_setting(key).ok().flatten().as_deref() != Some("off")
 }
 
 /// May Meetesh use the network? Off means offline mode.
@@ -75,7 +75,7 @@ pub fn set_permission_switch(state: State<AppState>, id: String, on: bool) -> Re
         "system_audio" => SYSTEM_AUDIO_KEY,
         _ => return Err(Error::Other("That permission has no switch inside Meetesh".into())),
     };
-    state.db.lock().unwrap().set_setting(key, if on { "on" } else { "off" })?;
+    state.db.lock().set_setting(key, if on { "on" } else { "off" })?;
     log::info!("permission switch {id} set to {}", if on { "on" } else { "off" });
     Ok(build(&state))
 }

@@ -8,7 +8,8 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use meetesh_core::assist::gate::{ModelGate, PauseReason};
@@ -64,7 +65,7 @@ fn a_hint_takes_the_processor_from_running_notes_and_the_notes_still_finish() {
         yield_to: Some(Arc::new(std::sync::atomic::AtomicUsize::new(0))),
         gate: Some(gate.clone()),
         cpu_bound: true,
-        on_pause: Some(Arc::new(move |r| ev.lock().unwrap().push((Instant::now(), r)))),
+        on_pause: Some(Arc::new(move |r| ev.lock().push((Instant::now(), r)))),
     };
     let (a2, started) = (a.clone(), Instant::now());
     let notes = std::thread::spawn(move || summarize(a2.as_ref(), &segments(), "", &run, |_, _| {}));
@@ -79,7 +80,7 @@ fn a_hint_takes_the_processor_from_running_notes_and_the_notes_still_finish() {
 
     let summary = notes.join().unwrap().expect("the notes must finish after the hint");
     eprintln!("notes finished {:.1}s after they started; {} decisions", started.elapsed().as_secs_f32(), summary.decisions.len());
-    let ev = events.lock().unwrap();
+    let ev = events.lock();
     eprintln!("pause events: {:?}", ev.iter().map(|(t, r)| (t.duration_since(asked).as_secs_f32(), *r)).collect::<Vec<_>>());
     assert!(ev.iter().any(|(_, r)| *r == Some(PauseReason::Hint)), "the notes paused for the hint");
     assert!(ev.iter().any(|(_, r)| r.is_none()), "and carried on afterwards");

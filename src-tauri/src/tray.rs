@@ -3,7 +3,7 @@
 //! opens the window on the consent notice, because the consent step is never skipped.
 
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::Mutex;
+use parking_lot::Mutex;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -84,7 +84,7 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
         builder = builder.icon(icon.clone());
     }
     let tray = builder.build(app)?;
-    *ITEMS.lock().unwrap() = Some(Items { tray, status, new, live, cont, stop, pause, resume, listen_off });
+    *ITEMS.lock() = Some(Items { tray, status, new, live, cont, stop, pause, resume, listen_off });
     refresh(app);
     Ok(())
 }
@@ -97,7 +97,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             let _ = app.emit(TRAY_NEW_RECORDING, ());
         }
         "live" => {
-            let id = st.active.lock().unwrap().as_ref().map(|r| r.meeting_id);
+            let id = st.active.lock().as_ref().map(|r| r.meeting_id);
             show_window(app);
             if let Some(id) = id {
                 let _ = app.emit(TRAY_OPEN_MEETING, id);
@@ -139,7 +139,7 @@ fn on_menu(app: &AppHandle, id: &str) {
 /// (use `refresh_with`), or the app freezes on its own lock.
 pub fn refresh(app: &AppHandle) {
     let Some(st) = app.try_state::<AppState>() else { return };
-    let recording = st.active.lock().unwrap().is_some();
+    let recording = st.active.lock().is_some();
     refresh_with(app, recording);
 }
 
@@ -147,7 +147,7 @@ pub fn refresh(app: &AppHandle) {
 pub fn refresh_with(app: &AppHandle, recording: bool) {
     let Some(st) = app.try_state::<AppState>() else { return };
     let mode = st.listener.view().mode;
-    let guard = ITEMS.lock().unwrap();
+    let guard = ITEMS.lock();
     let Some(it) = guard.as_ref() else { return };
     let status = if recording {
         "● Recording"

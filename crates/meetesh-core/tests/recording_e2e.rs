@@ -3,7 +3,8 @@
 use meetesh_core::audio::sinks::{LevelSink, WavSink};
 use meetesh_core::audio::{wav, FrameSink, RecordingSession, TARGET_RATE};
 use meetesh_core::Db;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 
 #[test]
 fn ten_seconds_of_stereo_48k_is_recorded_and_recoverable() {
@@ -16,7 +17,7 @@ fn ten_seconds_of_stereo_48k_is_recorded_and_recoverable() {
     let l = levels.clone();
     let sinks: Vec<Box<dyn FrameSink>> = vec![
         Box::new(WavSink::new(&meeting.audio_dir).unwrap()),
-        Box::new(LevelSink::new(move |v| l.lock().unwrap().push(v))),
+        Box::new(LevelSink::new(move |v| l.lock().push(v))),
     ];
     // The queue holds every chunk of the run (1000 below), so how fast the machine writes cannot make this test
     // drop audio: a real sound card delivers one chunk every 10 ms, this loop does not wait that long. Dropping
@@ -51,7 +52,7 @@ fn ten_seconds_of_stereo_48k_is_recorded_and_recoverable() {
     assert_eq!(m.status, "stopped");
     assert_eq!(wav::list_segments(std::path::Path::new(&m.audio_dir)).unwrap().len(), 2); // 5 s segments
 
-    let levels = levels.lock().unwrap();
+    let levels = levels.lock();
     assert!(levels.len() >= 99, "level updates: {}", levels.len());
     assert!(levels.iter().all(|v| (v - 0.354).abs() < 0.03), "RMS of a 0.5 sine is ~0.354");
 

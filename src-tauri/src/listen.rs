@@ -10,7 +10,7 @@
 //! The rules (what counts as the start and the end) are `meetesh_core::listen`, tested without a microphone.
 
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
-use std::sync::Mutex;
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use meetesh_core::audio::{FrameSink, RecordingSession};
@@ -114,12 +114,12 @@ impl Listener {
     }
 
     pub fn view(&self) -> ListenState {
-        self.view.lock().unwrap().clone()
+        self.view.lock().clone()
     }
 
     fn publish(&self, app: &AppHandle, f: impl FnOnce(&mut ListenState)) {
         let v = {
-            let mut v = self.view.lock().unwrap();
+            let mut v = self.view.lock();
             f(&mut v);
             v.clone()
         };
@@ -129,7 +129,7 @@ impl Listener {
 
     /// Start listening (a no-op if it already is).
     pub fn start(self: &Arc<Self>, app: &AppHandle, device: Option<String>) {
-        let mut slot = self.tx.lock().unwrap();
+        let mut slot = self.tx.lock();
         if slot.is_some() {
             return;
         }
@@ -142,13 +142,13 @@ impl Listener {
             .name("meetesh-listen".into())
             .spawn(move || {
                 run(&this, &app, device, rx);
-                *this.tx.lock().unwrap() = None;
+                *this.tx.lock() = None;
             })
             .expect("spawn listening thread");
     }
 
     fn send(&self, c: Cmd) {
-        if let Some(tx) = self.tx.lock().unwrap().as_ref() {
+        if let Some(tx) = self.tx.lock().as_ref() {
             let _ = tx.send(c);
         }
     }
@@ -207,7 +207,7 @@ fn run(me: &Arc<Listener>, app: &AppHandle, device: Option<String>, rx: std::syn
     if let Err(e) = open(&mut mic, &mut sys, me, discarded) {
         log::warn!("listening could not start: {e}");
         me.publish(app, |v| *v = ListenState { mode: "off", error: Some(e), ..Default::default() });
-        let _ = app.state::<AppState>().db.lock().unwrap().set_setting(ENABLED_KEY, "off");
+        let _ = app.state::<AppState>().db.lock().set_setting(ENABLED_KEY, "off");
         return;
     }
     log::info!("listening started");
@@ -258,7 +258,7 @@ fn run(me: &Arc<Listener>, app: &AppHandle, device: Option<String>, rx: std::syn
         let (Some(m), sys_side) = (mic.as_mut(), sys.as_mut()) else { continue };
 
         // What is being recorded right now, and by whom.
-        let recording = app.state::<AppState>().active.lock().unwrap().as_ref().map(|a| (a.meeting_id, a.by_listener));
+        let recording = app.state::<AppState>().active.lock().as_ref().map(|a| (a.meeting_id, a.by_listener));
         let heard = m.new_speech_ms().max(sys_side.map(|s| s.new_speech_ms()).unwrap_or(0));
         match recording {
             // The person is recording a meeting themselves: listening stays out of it.
@@ -287,11 +287,11 @@ fn run(me: &Arc<Listener>, app: &AppHandle, device: Option<String>, rx: std::syn
                 let with_system = sys.is_some();
                 // Create the meeting in its own short lock: start_recording_with locks the db again,
                 // and a std Mutex is not re-entrant (holding it across the call deadlocked on Windows).
-                let created = st.db.lock().unwrap().create_meeting(None);
+                let created = st.db.lock().create_meeting(None);
                 let started = created.and_then(|meeting| match recording::start_recording_with(app, meeting.id, device.clone(), with_system, Some(sound), true) {
                     Ok(_) => Ok(meeting.id),
                     Err(e) => {
-                        let _ = st.db.lock().unwrap().delete_meeting(meeting.id);
+                        let _ = st.db.lock().delete_meeting(meeting.id);
                         Err(e)
                     }
                 });
@@ -337,14 +337,14 @@ fn end_meeting(app: &AppHandle, tracker: &mut Tracker, discarded: &mut u32) {
 /// Stop the recording that listening started and, if it held next to no speech, delete it.
 fn finish(app: &AppHandle, reason: EndReason, speech_ms: u64, keep: bool, discarded: &mut u32) {
     let st = app.state::<AppState>();
-    let ours = st.active.lock().unwrap().as_ref().map(|a| a.by_listener).unwrap_or(false);
+    let ours = st.active.lock().as_ref().map(|a| a.by_listener).unwrap_or(false);
     if !ours {
         return; // already stopped by the person
     }
     match recording::stop_recording_with(app) {
         Ok(meeting) if !keep => {
             log::info!("a meeting that held {speech_ms} ms of speech was thrown away ({reason:?})");
-            if let Err(e) = st.db.lock().unwrap().delete_meeting(meeting.id) {
+            if let Err(e) = st.db.lock().delete_meeting(meeting.id) {
                 log::warn!("could not remove the empty meeting: {e}");
             }
             *discarded += 1;
@@ -358,11 +358,11 @@ fn finish(app: &AppHandle, reason: EndReason, speech_ms: u64, keep: bool, discar
 
 /// Where the saved choices live, and the commands the window uses.
 pub fn saved_enabled(st: &AppState) -> bool {
-    st.db.lock().unwrap().get_setting(ENABLED_KEY).ok().flatten().as_deref() == Some("on")
+    st.db.lock().get_setting(ENABLED_KEY).ok().flatten().as_deref() == Some("on")
 }
 
 pub fn saved_device(st: &AppState) -> Option<String> {
-    st.db.lock().unwrap().get_setting(DEVICE_KEY).ok().flatten().filter(|d| !d.is_empty())
+    st.db.lock().get_setting(DEVICE_KEY).ok().flatten().filter(|d| !d.is_empty())
 }
 
 /// Called when the app starts: resume listening if it was on when the app was last closed.
@@ -375,7 +375,7 @@ pub fn resume_at_startup(app: &AppHandle) {
 
 pub fn turn_on(app: &AppHandle, device: Option<String>) -> Result<()> {
     let st = app.state::<AppState>();
-    let db = st.db.lock().unwrap();
+    let db = st.db.lock();
     db.set_setting(ENABLED_KEY, "on")?;
     db.set_setting(DEVICE_KEY, device.as_deref().unwrap_or(""))?;
     drop(db);
@@ -385,7 +385,7 @@ pub fn turn_on(app: &AppHandle, device: Option<String>) -> Result<()> {
 
 pub fn turn_off(app: &AppHandle) -> Result<()> {
     let st = app.state::<AppState>();
-    st.db.lock().unwrap().set_setting(ENABLED_KEY, "off")?;
+    st.db.lock().set_setting(ENABLED_KEY, "off")?;
     st.listener.stop();
     Ok(())
 }

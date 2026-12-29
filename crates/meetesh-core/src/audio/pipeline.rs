@@ -225,12 +225,12 @@ impl RecordingSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
+    use parking_lot::Mutex;
 
     struct Collect(Arc<Mutex<Vec<f32>>>);
     impl FrameSink for Collect {
         fn on_samples(&mut self, s: &[f32], _pos: u64) -> crate::Result<()> {
-            self.0.lock().unwrap().extend_from_slice(s);
+            self.0.lock().extend_from_slice(s);
             Ok(())
         }
     }
@@ -262,7 +262,7 @@ mod tests {
         let report = session.stop();
         assert_eq!(report.samples, 1600);
         assert_eq!(report.dropped_frames, 0);
-        assert_eq!(*got.lock().unwrap(), input);
+        assert_eq!(*got.lock(), input);
     }
 
     #[test]
@@ -275,7 +275,7 @@ mod tests {
         }
         let report = session.stop();
         assert_eq!(report.errors.len(), 1);
-        assert_eq!(got.lock().unwrap().len(), 800);
+        assert_eq!(got.lock().len(), 800);
     }
 
     #[test]
@@ -325,7 +325,7 @@ mod tests {
         let report = session.stop();
         let n = report.samples as i64;
         assert!((n - 24_000).abs() < 2_000, "about 1.5 s in total, got {n}");
-        assert!(got.lock().unwrap()[..16_000].iter().all(|s| *s == 0.0), "the quiet start is silence");
+        assert!(got.lock()[..16_000].iter().all(|s| *s == 0.0), "the quiet start is silence");
     }
 
     #[test]
@@ -345,7 +345,7 @@ mod tests {
         // 100 ms + 1 s + (1 s, of which the last 100 ms is the new audio) + 100 ms
         let n = report.samples as i64;
         assert!((n - 35_200).abs() < 1_000, "about 2.2 s in total, got {n}");
-        let got = got.lock().unwrap();
+        let got = got.lock();
         assert!(got[1_700..30_000].iter().all(|s| *s == 0.0), "the time without a microphone is silence");
         assert!(got[got.len() - 1_000..].iter().all(|s| *s > 0.4), "the new microphone is heard");
     }

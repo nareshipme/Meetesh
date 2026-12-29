@@ -1,5 +1,6 @@
 //! A real TLS + WebSocket server and client on the loopback interface.
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::time::Duration;
 
 use meetesh_core::db::Db;
@@ -28,7 +29,7 @@ async fn rig() -> Rig {
 fn new_offer(r: &Rig) -> String {
     let o = PairingOffer::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64).unwrap();
     let s = o.secret().to_string();
-    *r.offer.lock().unwrap() = Some(o);
+    *r.offer.lock() = Some(o);
     s
 }
 
@@ -64,7 +65,7 @@ async fn a_phone_pairs_then_comes_back_with_its_key_and_the_secret_works_once() 
     let mut c = connect(&r.server.addr.to_string(), &r.fp).await.unwrap();
     c.send(&ClientMsg::Hello { key, version: VERSION }).await.unwrap();
     assert!(matches!(next(&mut c).await, ServerMsg::Welcome { listening: true, .. }));
-    assert_eq!(r.db.lock().unwrap().devices().unwrap().len(), 1);
+    assert_eq!(r.db.lock().devices().unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -77,7 +78,7 @@ async fn a_wrong_fingerprint_a_wrong_secret_and_an_unknown_key_get_nowhere() {
     let mut c = connect(&r.server.addr.to_string(), &r.fp).await.unwrap();
     c.send(&ClientMsg::Pair { secret: "guess".into(), name: "X".into(), version: VERSION }).await.unwrap();
     assert!(matches!(next(&mut c).await, ServerMsg::Error { .. }));
-    assert!(r.db.lock().unwrap().devices().unwrap().is_empty());
+    assert!(r.db.lock().devices().unwrap().is_empty());
     // unknown key
     let mut c = connect(&r.server.addr.to_string(), &r.fp).await.unwrap();
     c.send(&ClientMsg::Hello { key: "nope".into(), version: VERSION }).await.unwrap();
@@ -118,8 +119,8 @@ async fn audio_arrives_in_order_with_losses_counted_and_texts_go_back_and_a_revo
     r.server.send(ServerMsg::Hint { text: "Ask about the second year".into() });
     assert_eq!(next(&mut c).await, ServerMsg::Hint { text: "Ask about the second year".into() });
 
-    let id = r.db.lock().unwrap().devices().unwrap()[0].id;
-    r.db.lock().unwrap().revoke_device(id).unwrap();
+    let id = r.db.lock().devices().unwrap()[0].id;
+    r.db.lock().revoke_device(id).unwrap();
     c.send_audio(5, &[0.1; 160]).await.unwrap();
     assert!(matches!(next(&mut c).await, ServerMsg::Error { .. }));
     assert!(matches!(event(&mut r).await, Event::Disconnected { .. }));
@@ -151,17 +152,17 @@ async fn the_service_starts_makes_a_pairing_code_that_works_lists_the_phone_and_
     assert!(svc.any_connected());
     let heard = Arc::new(Mutex::new(Vec::<f32>::new()));
     let h = heard.clone();
-    svc.set_audio_sink(Some(Arc::new(move |s: &[f32]| h.lock().unwrap().extend_from_slice(s))));
+    svc.set_audio_sink(Some(Arc::new(move |s: &[f32]| h.lock().extend_from_slice(s))));
     c.send_audio(1, &[0.5; 100]).await.unwrap();
     c.send_audio(3, &[0.5; 100]).await.unwrap(); // frame 2 was lost: 100 samples of silence stand in for it
     for _ in 0..40 {
-        if heard.lock().unwrap().len() >= 300 {
+        if heard.lock().len() >= 300 {
             break;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     {
-        let h = heard.lock().unwrap();
+        let h = heard.lock();
         assert_eq!(h.len(), 300);
         assert!(h[0] > 0.49 && h[100] == 0.0 && h[199] == 0.0 && h[200] > 0.49);
     }

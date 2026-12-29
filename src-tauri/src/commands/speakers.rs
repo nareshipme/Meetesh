@@ -14,6 +14,7 @@ use std::sync::atomic::AtomicBool;
 use meetesh_core::audio::system_dir;
 use meetesh_core::diarize::{diarize_with_model, label_tracks, tracks_to_label};
 use meetesh_core::{Error, Result, Source};
+use meetesh_core::error::no_panic;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::commands::features;
@@ -53,11 +54,11 @@ pub fn label_speakers(app: AppHandle, id: i64) -> Result<()> {
     if let Some(why) = blocker(&st) {
         return Err(Error::Other(why));
     }
-    let m = st.db.lock().unwrap().get_meeting(id)?;
+    let m = st.db.lock().get_meeting(id)?;
     if m.audio_dir.is_empty() {
         return Err(Error::Other("This meeting's audio is not kept, so its speakers cannot be told apart now (see Settings > Audio)".into()));
     }
-    if st.labelling.lock().unwrap().is_some() {
+    if st.labelling.lock().is_some() {
         return Err(Error::Other("Speakers are already being worked out for a meeting".into()));
     }
     std::thread::spawn(move || {
@@ -72,20 +73,20 @@ pub fn label_speakers(app: AppHandle, id: i64) -> Result<()> {
 /// The name belongs to this meeting only.
 #[tauri::command]
 pub fn rename_speaker(state: tauri::State<AppState>, id: i64, speaker: u8, name: String) -> Result<()> {
-    state.db.lock().unwrap().set_speaker_name(id, speaker, &name)
+    state.db.lock().set_speaker_name(id, speaker, &name)
 }
 
 /// Speakers that were named after the notes were written and that the notes still call "Speaker N".
 #[tauri::command]
 pub fn notes_old_names(state: tauri::State<AppState>, id: i64) -> Result<Vec<String>> {
-    state.db.lock().unwrap().notes_with_old_speaker_names(id)
+    state.db.lock().notes_with_old_speaker_names(id)
 }
 
 /// Work out and store the speakers of one meeting. Emits `speakers-progress`.
 fn label(app: &AppHandle, meeting_id: i64) -> Result<()> {
     let st = app.state::<AppState>();
     {
-        let mut busy = st.labelling.lock().unwrap();
+        let mut busy = st.labelling.lock();
         if busy.is_some() {
             return Err(Error::Other("Speakers are already being worked out for a meeting".into()));
         }
@@ -94,8 +95,8 @@ fn label(app: &AppHandle, meeting_id: i64) -> Result<()> {
     let emit = |progress: f32, done: bool, found: u8, error: Option<String>| {
         let _ = app.emit(SPEAKERS_PROGRESS, SpeakersEvent { meeting_id, progress, done, found, error });
     };
-    let outcome = work(app, meeting_id, &|p| emit(p, false, 0, None));
-    *st.labelling.lock().unwrap() = None;
+    let outcome = no_panic(|| work(app, meeting_id, &|p| emit(p, false, 0, None)));
+    *st.labelling.lock() = None;
     match &outcome {
         Ok(found) => {
             log::info!("speakers of meeting {meeting_id}: {found} found"); // never log text
@@ -111,11 +112,11 @@ fn label(app: &AppHandle, meeting_id: i64) -> Result<()> {
 
 fn work(app: &AppHandle, meeting_id: i64, progress: &dyn Fn(f32)) -> Result<u8> {
     let st = app.state::<AppState>();
-    let m = st.db.lock().unwrap().get_meeting(meeting_id)?;
+    let m = st.db.lock().get_meeting(meeting_id)?;
     if m.audio_dir.is_empty() {
         return Ok(0); // the audio is gone: nothing to work from
     }
-    let segments = st.db.lock().unwrap().get_transcript(meeting_id)?;
+    let segments = st.db.lock().get_transcript(meeting_id)?;
     // The other participants (if recorded) and the microphone are both worked on: two people can share one
     // microphone. Voices are numbered across both so "Speaker 1" is never two people.
     let tracks: Vec<Source> = tracks_to_label(m.has_system_audio).into_iter().filter(|t| segments.iter().any(|s| s.source == *t)).collect();
@@ -135,7 +136,7 @@ fn work(app: &AppHandle, meeting_id: i64, progress: &dyn Fn(f32)) -> Result<u8> 
     }
     let labelled = label_tracks(&segments, &work_tracks.iter().map(|(t, _, turns)| (*t, turns.clone())).collect::<Vec<_>>());
     let labels = labelled.labels;
-    st.db.lock().unwrap().set_speakers(meeting_id, &labels)?;
+    st.db.lock().set_speakers(meeting_id, &labels)?;
     // Remember what each voice sounds like (People). Never allowed to fail the labelling.
     if crate::commands::people::ready(&st) {
         let mut all = vec![];
@@ -154,7 +155,7 @@ fn work(app: &AppHandle, meeting_id: i64, progress: &dyn Fn(f32)) -> Result<u8> 
             log::warn!("voice fingerprints skipped: {e}");
         }
         if !all.is_empty() {
-            if let Err(e) = st.db.lock().unwrap().store_meeting_voices(meeting_id, &all) {
+            if let Err(e) = st.db.lock().store_meeting_voices(meeting_id, &all) {
                 log::warn!("voice fingerprints not stored: {e}");
             }
         }
@@ -168,17 +169,17 @@ fn work(app: &AppHandle, meeting_id: i64, progress: &dyn Fn(f32)) -> Result<u8> 
 /// The speakers of one meeting (named or not), the most talkative first.
 #[tauri::command]
 pub fn meeting_speakers(state: tauri::State<AppState>, id: i64) -> Result<Vec<meetesh_core::db::MeetingSpeaker>> {
-    state.db.lock().unwrap().meeting_speakers(id)
+    state.db.lock().meeting_speakers(id)
 }
 
 /// Every name given to a speaker, with the meetings it is used in.
 #[tauri::command]
 pub fn named_speakers(state: tauri::State<AppState>) -> Result<Vec<meetesh_core::db::NamedSpeaker>> {
-    state.db.lock().unwrap().named_speakers()
+    state.db.lock().named_speakers()
 }
 
 /// Change a name in every meeting that uses it (empty removes it). Returns how many names changed.
 #[tauri::command]
 pub fn rename_speaker_everywhere(state: tauri::State<AppState>, old: String, new: String) -> Result<usize> {
-    state.db.lock().unwrap().rename_speaker_everywhere(&old, &new)
+    state.db.lock().rename_speaker_everywhere(&old, &new)
 }

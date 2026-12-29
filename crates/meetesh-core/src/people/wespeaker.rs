@@ -2,7 +2,7 @@
 //! runtime as Parakeet and the speaker labels. Input: 80 mel bands per 10 ms frame; output: 256 numbers.
 
 use std::path::Path;
-use std::sync::Mutex;
+use parking_lot::Mutex;
 
 use parakeet_rs::ExecutionConfig;
 
@@ -45,7 +45,7 @@ impl Embedder for SpeakerEmbedder {
             return Err(Error::Other("That is too little speech to make a voice fingerprint".into()));
         }
         let input = parakeet_rs::ort::value::Tensor::from_array(([1usize, frames, MELS], feats)).map_err(|e| err("could not prepare the audio", e))?;
-        let mut session = self.session.lock().map_err(|_| err("failed", "the model is busy"))?;
+        let mut session = self.session.lock();
         let outputs = session.run(parakeet_rs::ort::inputs!["feats" => input]).map_err(|e| err("failed", e))?;
         let (_, data) = outputs[0].try_extract_tensor::<f32>().map_err(|e| err("gave no result", e))?;
         if data.len() != EMBED_DIM {

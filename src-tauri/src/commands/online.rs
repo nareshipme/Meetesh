@@ -29,7 +29,7 @@ pub fn load_key() -> Result<Option<String>> {
 }
 
 pub fn load_settings(st: &AppState) -> Settings {
-    st.db.lock().unwrap().get_setting(SETTING_KEY).ok().flatten().map(|j| Settings::parse(&j)).unwrap_or_default()
+    st.db.lock().get_setting(SETTING_KEY).ok().flatten().map(|j| Settings::parse(&j)).unwrap_or_default()
 }
 
 /// The online model to write notes with, when the user turned it on and it is complete; otherwise
@@ -84,7 +84,7 @@ pub fn save_online(state: State<AppState>, settings: Settings, consent: bool) ->
             return Err(Error::Other("Add the API key first".into()));
         }
     }
-    state.db.lock().unwrap().set_setting(SETTING_KEY, &settings.to_json())?;
+    state.db.lock().set_setting(SETTING_KEY, &settings.to_json())?;
     log::info!("online notes settings saved: enabled={} provider={}", settings.enabled, settings.preset);
     Ok(status(&state))
 }
@@ -109,7 +109,7 @@ pub fn clear_online_key(state: State<AppState>) -> Result<OnlineStatus> {
     }
     let mut s = load_settings(&state);
     s.enabled = false;
-    state.db.lock().unwrap().set_setting(SETTING_KEY, &s.to_json())?;
+    state.db.lock().set_setting(SETTING_KEY, &s.to_json())?;
     log::info!("online notes API key removed");
     Ok(status(&state))
 }

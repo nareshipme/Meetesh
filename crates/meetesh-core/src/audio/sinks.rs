@@ -67,15 +67,16 @@ impl FrameSink for LevelSink {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
+    use parking_lot::Mutex;
 
     #[test]
     fn level_reports_ten_times_a_second() {
         let levels = Arc::new(Mutex::new(vec![]));
         let l = levels.clone();
-        let mut sink = LevelSink::new(move |v| l.lock().unwrap().push(v));
+        let mut sink = LevelSink::new(move |v| l.lock().push(v));
         sink.on_samples(&vec![0.5; 16_000], 0).unwrap();
-        let v = levels.lock().unwrap();
+        let v = levels.lock();
         assert_eq!(v.len(), 10);
         assert!(v.iter().all(|x| (x - 0.5).abs() < 1e-4));
     }
@@ -84,8 +85,8 @@ mod tests {
     fn silence_is_zero() {
         let levels = Arc::new(Mutex::new(vec![]));
         let l = levels.clone();
-        let mut sink = LevelSink::new(move |v| l.lock().unwrap().push(v));
+        let mut sink = LevelSink::new(move |v| l.lock().push(v));
         sink.on_samples(&vec![0.0; 3200], 0).unwrap();
-        assert!(levels.lock().unwrap().iter().all(|x| *x == 0.0));
+        assert!(levels.lock().iter().all(|x| *x == 0.0));
     }
 }
