@@ -26,6 +26,7 @@ Rule: when someone reports a manual result, update this table in the same change
 | **System audio, Windows** | TESTING.md: System audio | Compiles in CI; synthetic two-track tests | Not yet |
 | **System audio, macOS** (permission prompt, ScreenCaptureKit) | TESTING.md: System audio | Compiles in CI | Not yet |
 | **System audio, macOS, Core Audio tap** (macOS 14.4+, "System Audio Recording Only", for Macs where the screen recording permission is locked by a profile or needs an administrator) | TESTING.md: System audio (macOS tap) | Compiles in CI; the buffer conversion is unit-tested; written from Apple's API without a Mac to run it on | **Verified** on an Apple silicon Mac (maintainer, 2026-12-03): the microphone and a playing video are both recorded after enabling "System Audio Recording Only". Not yet checked: a standard (non-admin) account without a profile, macOS 14.4 to 15 versus later |
+| Following the speakers or headphones when they change (Others) | TESTING.md: System audio (The output changes during a call) | Restarting tested with a made-up source; macOS and Windows code compiles | Not yet |
 | Silence gap keeps real time (loopback) | Play nothing for 30 s, then speech: timestamp near 0:30 | `GapFiller` unit tests | Not yet |
 | You / Others labels | Transcript shows both sides | Unit and UI mock tests | Not yet |
 | **Meeting notes** | TESTING.md: Meeting notes | Real Gemma on scripted dialogue (29 s short call, 222 s for 26 min on 4-core CPU) | Not yet |

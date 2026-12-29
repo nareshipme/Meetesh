@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::audio::{Resampler, TARGET_RATE};
 
@@ -122,10 +122,27 @@ impl Pusher {
         self.pad(Instant::now(), 0);
     }
 
+    /// For a track with gap filling, whose source says nothing while nothing plays: call it about once a second.
+    /// Without it a long quiet stretch would only be filled when sound returns, all at once, which is more than
+    /// the queue holds after about four minutes. It stays a second behind, so audio still on its way is not overtaken.
+    pub fn keep_real_time(&mut self) {
+        let Some((origin, _)) = self.gaps.as_ref() else { return };
+        if let Some(until) = Instant::now().checked_sub(Duration::from_secs(1)).filter(|t| t > origin) {
+            self.pad(until, 0);
+        }
+    }
+
     /// Silence from the end of the last audio up to `incoming` samples before `now`.
     fn pad(&mut self, now: Instant, incoming: usize) {
-        let elapsed = now.saturating_duration_since(self.last_end).as_millis() as u64 * TARGET_RATE as u64 / 1000;
-        self.send_silence(elapsed.saturating_sub(incoming as u64) as usize);
+        let gap = match self.gaps.as_mut() {
+            // This track has its own clock: only what is missing on that clock.
+            Some((origin, filler)) => filler.gap_before(now.saturating_duration_since(*origin).as_millis() as u64, incoming),
+            None => {
+                let elapsed = now.saturating_duration_since(self.last_end).as_millis() as u64 * TARGET_RATE as u64 / 1000;
+                elapsed.saturating_sub(incoming as u64) as usize
+            }
+        };
+        self.send_silence(gap);
         self.last_end = now;
     }
 
@@ -153,12 +170,8 @@ impl Pusher {
         if self.scratch.is_empty() {
             return;
         }
-        if let Some((origin, filler)) = self.gaps.as_mut() {
-            let gap = filler.gap_before(origin.elapsed().as_millis() as u64, self.scratch.len());
-            self.send_silence(gap);
-        }
         let now = Instant::now();
-        if std::mem::take(&mut self.resuming) {
+        if std::mem::take(&mut self.resuming) || self.gaps.is_some() {
             self.pad(now, self.scratch.len());
         }
         self.last_end = now;
@@ -348,5 +361,30 @@ mod tests {
         let got = got.lock().unwrap();
         assert!(got[1_700..30_000].iter().all(|s| *s == 0.0), "the time without a microphone is silence");
         assert!(got[got.len() - 1_000..].iter().all(|s| *s > 0.4), "the new microphone is heard");
+    }
+
+    #[test]
+    fn a_track_with_gap_filling_can_change_source_without_counting_the_gap_twice() {
+        let got = Arc::new(Mutex::new(vec![]));
+        let session = RecordingSession::start(vec![Box::new(Collect(got.clone()))], 256);
+        let origin = Instant::now() - std::time::Duration::from_secs(5);
+        let mut p = session.pusher(16_000, 1).fill_gaps_from(origin);
+        p.keep_real_time(); // four seconds of nothing playing, up to a second ago
+        p.keep_real_time(); // and nothing more is missing
+        p.switch_source(48_000, 2);
+        p.push_interleaved(&[0.5; 9_600]); // 100 ms, at 5 s
+        let n = session.stop().samples as i64;
+        assert!((n - 80_000).abs() < 2_000, "about 5 s in total, got {n}");
+        let got = got.lock().unwrap();
+        assert!(got[..got.len() - 1_700].iter().all(|s| *s == 0.0), "the quiet part is silence");
+    }
+
+    #[test]
+    fn keeping_real_time_never_overtakes_audio_that_arrives_steadily() {
+        let session = RecordingSession::start(vec![], 256);
+        let mut p = session.pusher(16_000, 1).fill_gaps_from(Instant::now() - std::time::Duration::from_secs(3));
+        p.push_interleaved(&[0.5; 48_000]); // three seconds, up to now
+        p.keep_real_time();
+        assert_eq!(session.stop().samples, 48_000);
     }
 }

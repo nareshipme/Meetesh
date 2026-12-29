@@ -10,6 +10,8 @@
 //! macOS asks for permission the first time the device is started; a refused permission is NOT an error:
 //! the buffers simply hold silence (nothing in the API says otherwise).
 //!
+//! A capture belongs to the output device it was started with; `follow` starts a new one when `clock` changes.
+//!
 //! The tap functions and the `CATapDescription` class only exist from macOS 14.2. They are looked up when
 //! needed (`dlsym`), never linked, so the app still starts on older systems; `available()` says whether to
 //! use this at all.
@@ -29,7 +31,7 @@ use objc2::{AllocAnyThread, Message};
 use objc2_core_audio::{
     kAudioAggregateDeviceIsPrivateKey, kAudioAggregateDeviceMainSubDeviceKey, kAudioAggregateDeviceNameKey,
     kAudioAggregateDeviceSubDeviceListKey, kAudioAggregateDeviceTapAutoStartKey, kAudioAggregateDeviceTapListKey,
-    kAudioAggregateDeviceUIDKey, kAudioDevicePropertyDeviceUID, kAudioHardwarePropertyDefaultSystemOutputDevice,
+    kAudioAggregateDeviceUIDKey, kAudioDevicePropertyDeviceUID, kAudioDevicePropertyNominalSampleRate, kAudioHardwarePropertyDefaultSystemOutputDevice,
     kAudioObjectPropertyElementMain, kAudioObjectPropertyScopeGlobal, kAudioObjectSystemObject, kAudioSubDeviceUIDKey,
     kAudioSubTapDriftCompensationKey, kAudioSubTapUIDKey, kAudioTapPropertyFormat, AudioDeviceCreateIOProcIDWithBlock,
     AudioDeviceDestroyIOProcID, AudioDeviceIOProcID, AudioDeviceStart, AudioDeviceStop, AudioHardwareCreateAggregateDevice,
@@ -136,15 +138,33 @@ unsafe fn property<T>(object: u32, selector: u32, out: &mut T) -> Result<(), i32
     }
 }
 
-/// The unique id of the default output device (what the aggregate device takes its clock from).
-unsafe fn default_output_uid() -> Result<String, String> {
+/// The default output device (what the aggregate device takes its clock from).
+unsafe fn default_output() -> Result<u32, String> {
     let mut device: u32 = 0;
     property(kAudioObjectSystemObject as u32, kAudioHardwarePropertyDefaultSystemOutputDevice, &mut device)
         .map_err(|s| fail("finding the speakers", s))?;
+    Ok(device)
+}
+
+/// The unique id of an output device.
+unsafe fn output_uid(device: u32) -> Result<String, String> {
     let mut uid: *const CFString = null();
     property(device, kAudioDevicePropertyDeviceUID, &mut uid).map_err(|s| fail("reading the speakers' name", s))?;
     let uid = NonNull::new(uid as *mut CFString).ok_or_else(|| "Could not capture system audio: the speakers have no id".to_string())?;
     Ok(CFRetained::from_raw(uid).to_string()) // the property is returned retained; released when this drops
+}
+
+/// What a capture started now would hang on: the default output device and its sample rate. A capture stays on the
+/// device it was started with, and stops hearing anything when that one is disconnected; and Bluetooth headphones
+/// change their rate when their microphone is opened. So when this changes, the capture must be started again.
+pub fn clock() -> Option<String> {
+    unsafe {
+        let device = default_output().ok()?;
+        let uid = output_uid(device).ok()?;
+        let mut rate: f64 = 0.0;
+        property(device, kAudioDevicePropertyNominalSampleRate, &mut rate).ok()?;
+        Some(format!("{uid} at {rate} Hz"))
+    }
 }
 
 fn object<T: Message>(value: Retained<T>) -> Retained<NSObject> {
@@ -191,7 +211,7 @@ pub fn start(on_audio: OnAudio) -> Result<StopFn, String> {
         log::info!("system audio tap: format {rate} Hz, {channels} channel(s), non-interleaved flag {planar_flag}");
 
         // 3. A private aggregate device holding the tap and the default speakers.
-        let output_uid = default_output_uid()?;
+        let output_uid = output_uid(default_output()?)?;
         let yes = || object(NSNumber::new_bool(true));
         let sub_device = dictionary(vec![(kAudioSubDeviceUIDKey, object(NSString::from_str(&output_uid)))]);
         let sub_tap = dictionary(vec![

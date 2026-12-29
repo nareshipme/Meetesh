@@ -173,6 +173,8 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 - [ ] Wear headphones. Start a recording, play a YouTube video or join a call. A "+ Others" chip appears next to the timer.
 - [ ] Within a few seconds the video's speech appears in the transcript labelled **Others**; you speaking appears as **You**. Timestamps of the two sides interleave sensibly.
 - [ ] Stay silent and play nothing for 30 s, then play speech: the Others text appears with a timestamp near 0:30, not near 0:00 (the track keeps real time while nothing plays; Windows delivers no audio during silence, which is the case this checks).
+- [ ] **The output changes during a call:** wear headphones, start a recording and play a video. Disconnect the headphones: within a few seconds the speech from the speakers appears as **Others** again. Connect them again: the same. The times still match the timer. The log has a line "starting the system audio capture again" each time.
+- [ ] Play nothing for six minutes, then play speech: its timestamp still matches the timer.
 - [ ] Untick the box, record again: no "+ Others" chip, no Others lines. Quit and reopen: the choice was remembered.
 - [ ] macOS, permission denied (remove Meetesh in System Settings > Privacy & Security > Screen & System Audio Recording): you see "Could not capture system audio … Recording your microphone only." and the microphone recording works.
 - [ ] Stop, then **Re-transcribe**: both sides come back, still labelled.
