@@ -215,6 +215,7 @@ export function installMock(variant: string) {
 
   const find = (id: number) => meetings.find((m) => m.id === id)!;
 
+  let recordingSince = 0;
   let resumeBase = 0; // when a finished meeting is continued: how long it already was
   function startRecordingSim(id: number, withSystem: boolean, resume = false) {
     recordingId = id;
@@ -223,6 +224,7 @@ export function installMock(variant: string) {
     find(id).has_system_audio = withSystem;
     find(id).status = "recording";
     const t0 = Date.now();
+    recordingSince = t0;
     let line = 0;
     if (!resume) transcripts.set(id, []);
     timers.push(
@@ -515,6 +517,8 @@ let chatSeq = 0;
           ];
         case "active_recording":
           return recordingId;
+        case "recording_elapsed":
+          return recordingId === null ? null : resumeBase + Date.now() - recordingSince;
         case "start_recording":
           if (perm.mic === "restricted") throw "The microphone is restricted by a profile on this computer (your organization or parental controls), so nothing would be recorded. Ask whoever manages this computer to allow Meetesh to use the microphone.";
           if (perm.mic === "denied") throw "The microphone is blocked, so nothing would be recorded. Allow Meetesh under System Settings > Privacy & Security > Microphone, then try again (Settings > Permissions opens it).";

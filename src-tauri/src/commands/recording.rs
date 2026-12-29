@@ -32,6 +32,13 @@ pub fn active_recording(state: State<AppState>) -> Option<i64> {
     state.active.lock().unwrap().as_ref().map(|a| a.meeting_id)
 }
 
+/// How long the meeting being recorded has been going, in ms. The window asks because it may be opened, or show
+/// the meeting, long after the recording began.
+#[tauri::command]
+pub fn recording_elapsed(state: State<AppState>) -> Option<i64> {
+    state.active.lock().unwrap().as_ref().map(|a| a.elapsed_ms())
+}
+
 /// Result of starting a recording. The microphone is the recording; the other participants'
 /// audio is best effort, and `system_audio_error` says why it is missing when it was asked for.
 #[derive(Serialize)]
@@ -180,6 +187,7 @@ fn start_inner(
     // The meeting clock starts now. The other participants' track is padded with silence up to its
     // first sound, so both tracks share this clock.
     let clock_start = Instant::now();
+    let preroll_ms = preroll.as_ref().map_or(0, |p| p.mic.len() as i64 * 1000 / TARGET_RATE as i64);
 
     let mut system_audio_error = None;
     let mut system = None;
@@ -206,7 +214,17 @@ fn start_inner(
     state.auto_hints.begin(&app, meeting.id, system.is_some());
     state.live_points.begin(&app, meeting.id);
     log::info!("recording started for meeting {} (system audio: {})", meeting.id, system.is_some());
-    *active = Some(ActiveRecording { meeting_id: meeting.id, session, capture, system, live, by_listener, base_ms });
+    *active = Some(ActiveRecording {
+        meeting_id: meeting.id,
+        session,
+        capture,
+        system,
+        live,
+        by_listener,
+        base_ms,
+        clock_start,
+        clock_base_ms: base_ms + preroll_ms,
+    });
     // `active` is still locked here: tell the menu without asking for that lock again (that froze the app).
     crate::tray::refresh_with(&app, true);
     Ok(StartedRecording { meeting, system_audio_error })

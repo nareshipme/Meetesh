@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use meetesh_core::asr::live::LiveSettle;
 use meetesh_core::asr::whisper::WhisperTranscriber;
@@ -39,6 +40,17 @@ pub struct ActiveRecording {
     pub by_listener: bool,
     /// When this recording continues a finished meeting: how long that meeting already was.
     pub base_ms: i64,
+    /// When the capture started, and where on the meeting's clock that was: the length of what came before
+    /// (an earlier part, and the sound from just before the listener noticed the meeting).
+    pub clock_start: Instant,
+    pub clock_base_ms: i64,
+}
+
+impl ActiveRecording {
+    /// How far the meeting is now, on the same clock as the transcript times.
+    pub fn elapsed_ms(&self) -> i64 {
+        self.clock_base_ms + self.clock_start.elapsed().as_millis() as i64
+    }
 }
 
 pub struct TranscriptionJob {
