@@ -165,3 +165,28 @@ Today the phone streams 0.5-second frames, each with a sequence number. When the
 | **P18** | Laptop: write late chunks into the session WAV, attach the range to a meeting (or a recovered one), transcribe the stretch with the finished-recording pipeline | core test with a scripted session; shell code compiled in CI |
 
 Not built yet. Nothing in this phase has run on a real phone; PC-17 for outages longer than ten minutes can only be claimed after a real kill-the-Wi-Fi test (Wi-Fi off for 30 minutes while someone talks, then on).
+
+## Phase 3b: putting late audio back into its meeting (design, 2026-12-29; not built)
+
+Today (slices P17 to P18b) late audio is saved on the laptop and becomes its own "Recovered from phone" meeting. That loses nothing but splits one conversation in two. This is how to put the stretch back where it belongs.
+
+### What makes it possible
+When a meeting is recorded with the phone as its microphone, live frames are written to the meeting's audio at their position, and a frame that never arrived is filled with silence (`Event::Audio.lost`), so **the meeting's clock and the phone's frame numbers move together**: frame `n` of the phone session sits at `clock_base_ms + (n - first_seq) * 500` ms on the meeting's clock. So one small record per phone-microphone meeting is enough: `(meeting_id, device_id, session, first_seq, clock_base_ms)`, plus `last_seq` when the recording stops. Nothing else about the pipeline has to change, and no per-frame bookkeeping is needed because the gaps are already known from the `phone_frames` ledger (what the laptop held live) against the late ranges.
+
+### Decisions
+1. **Record the mapping when the first live frame of a phone-microphone recording arrives** (the app shell already knows the open meeting and `ActiveRecording::clock_base_ms`; the receiver knows device, session and sequence number). Store it in a new table `meeting_phone_source`; set `last_seq` when the recording ends. A meeting without a row (laptop microphone, or recorded before this existed) keeps today's behaviour: the late stretch becomes its own meeting.
+2. **Only finished meetings are patched.** When late frames arrive for a range inside `[first_seq, last_seq]` of a finished meeting, the stretch waits (as now) until the quiet period ends. If the meeting is still being recorded the stretch waits until it is finished; the live pipeline is never touched.
+3. **Patching, not appending.** The stretch's PCM is written into the meeting's audio file at its time position (the audio store is a sequence of fixed-size WAV segments or one WAV; the patch must keep the file valid at every moment: write the new samples to a temporary copy of the affected segment and swap it in with a rename). The old audio at that position is silence by construction, so nothing real is overwritten; the patch refuses if the stretch is not (nearly) silent there (peak below a small threshold), as a guard against a wrong mapping.
+4. **Transcribing the stretch** uses the finished-recording pipeline on just that time range of the meeting (start and end in ms), with its lines stored with their right timestamps in the meeting's own transcript, "You"/"Others" attribution as for the rest of the microphone track. Lines already in the meeting that overlap the range are kept (live captions sometimes caught the start of an outage); the new lines are added and the list is sorted by time. Notes are not regenerated automatically; the meeting shows "N minutes were added from the phone" with a button to refresh the notes.
+5. **If the mapping looks wrong** (a stretch lies partly outside the meeting's range, the meeting was continued and the clock base changed, the meeting's audio is deleted by retention), the stretch falls back to a recovered meeting. Nothing is ever dropped.
+6. **Retention:** the late PCM file on the laptop is deleted only after the patch and the transcript lines were written, or after the fallback meeting was made.
+
+### Slices
+| Slice | Content | Tests |
+|---|---|---|
+| **M1** | (core half done: table, `PhoneSource`, tests; the shell does not write it yet) Table `meeting_phone_source`, written from the shell when a phone-microphone recording starts and finished when it stops; pure function `time_of_frame(source, seq) -> Option<ms>` and its inverse | unit tests on the arithmetic, including a continued meeting |
+| **M2** | Core: patch a time range of a meeting's audio from PCM with the silence guard and atomic swap | core tests on a temporary meeting folder: patch, refuse non-silent, crash between write and swap leaves the old file |
+| **M3** | Core: transcribe a time range with a scripted transcriber and merge the lines in time order | core test with a fake transcriber |
+| **M4** | Shell: decide per stretch (patch, wait, or fall back to a recovered meeting) and the "added from the phone" line with the notes button | shell compiled in CI; mock-backend check of the line |
+
+M1 to M3 are testable here; M4 and the whole flow need a real phone-microphone recording with the Wi-Fi switched off, which has not been done.

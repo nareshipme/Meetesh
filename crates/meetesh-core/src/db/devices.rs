@@ -18,7 +18,75 @@ pub struct Device {
     pub revoked: bool,
 }
 
+/// Which phone frames a meeting recorded with the phone as its microphone covers, and where they sit on the meeting's
+/// clock (phase 3b of docs/design/phone-companion.md). Frames are numbered from 1 and last half a second.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct PhoneSource {
+    pub device_id: i64,
+    pub session: String,
+    /// The first frame that went into the meeting.
+    pub first_seq: u32,
+    /// Where on the meeting's clock (ms) that first frame starts.
+    pub clock_base_ms: i64,
+    /// The last frame that went into the meeting; `None` while it is still being recorded.
+    pub last_seq: Option<u32>,
+}
+
+const FRAME_MS: i64 = 500;
+
+impl PhoneSource {
+    /// Where on the meeting's clock (ms) frame `seq` starts; `None` for a frame before the first one.
+    pub fn time_of_frame(&self, seq: u32) -> Option<i64> {
+        seq.checked_sub(self.first_seq).map(|n| self.clock_base_ms + n as i64 * FRAME_MS)
+    }
+
+    /// The frame that starts at `ms` on the meeting's clock, rounded down; `None` before the first frame.
+    pub fn frame_at(&self, ms: i64) -> Option<u32> {
+        let n = (ms - self.clock_base_ms).div_euclid(FRAME_MS);
+        if ms < self.clock_base_ms {
+            return None;
+        }
+        u32::try_from(n).ok().and_then(|n| self.first_seq.checked_add(n))
+    }
+
+    /// Whether the frames `[from, to)` lie entirely inside what the meeting covers. A meeting that is still being
+    /// recorded covers nothing yet that can be patched.
+    pub fn covers(&self, from: u32, to: u32) -> bool {
+        match self.last_seq {
+            Some(last) => from >= self.first_seq && to > from && to - 1 <= last,
+            None => false,
+        }
+    }
+}
+
 impl Db {
+    /// Note that a meeting is recording with a phone's frames, starting at `first_seq` at `clock_base_ms`. A meeting
+    /// that is continued keeps its first note.
+    pub fn phone_source_start(&self, meeting_id: i64, device_id: i64, session: &str, first_seq: u32, clock_base_ms: i64) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR IGNORE INTO meeting_phone_source (meeting_id, device_id, session, first_seq, clock_base_ms) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![meeting_id, device_id, session, first_seq, clock_base_ms],
+        )?;
+        Ok(())
+    }
+
+    /// The recording ended after frame `last_seq`.
+    pub fn phone_source_finish(&self, meeting_id: i64, last_seq: u32) -> Result<()> {
+        self.conn.execute("UPDATE meeting_phone_source SET last_seq = ?2 WHERE meeting_id = ?1", params![meeting_id, last_seq])?;
+        Ok(())
+    }
+
+    pub fn phone_source(&self, meeting_id: i64) -> Result<Option<PhoneSource>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT device_id, session, first_seq, clock_base_ms, last_seq FROM meeting_phone_source WHERE meeting_id = ?1",
+                params![meeting_id],
+                |r| Ok(PhoneSource { device_id: r.get(0)?, session: r.get(1)?, first_seq: r.get(2)?, clock_base_ms: r.get(3)?, last_seq: r.get(4)? }),
+            )
+            .ok())
+    }
+
     /// The frames of a phone's listening session that the laptop holds (empty when none are known).
     pub fn phone_frames(&self, device_id: i64, session: &str) -> Result<Ranges> {
         let text: Option<String> = self
@@ -134,6 +202,28 @@ mod tests {
         assert!(db.phone_late_take(20).unwrap().is_empty(), "taken once");
         db.phone_late_add(a, "s1", 105, 130).unwrap();
         assert_eq!(db.phone_late_take(20).unwrap(), vec![(a, "s1".to_string(), 100, 130)], "it grew and joined");
+    }
+
+    #[test]
+    fn a_meetings_phone_frames_map_to_its_clock_and_back() {
+        let db = Db::open_in_memory().unwrap();
+        let a = db.add_device("A", "ha", 1).unwrap();
+        let m = db.create_meeting(Some("Standup")).unwrap().id;
+        assert!(db.phone_source(m).unwrap().is_none());
+        db.phone_source_start(m, a, "s1", 41, 60_000).unwrap();
+        db.phone_source_start(m, a, "s1", 99, 1).unwrap(); // continuing keeps the first note
+        let src = db.phone_source(m).unwrap().unwrap();
+        assert_eq!((src.first_seq, src.clock_base_ms, src.last_seq), (41, 60_000, None));
+        assert_eq!(src.time_of_frame(41), Some(60_000));
+        assert_eq!(src.time_of_frame(43), Some(61_000));
+        assert_eq!(src.time_of_frame(40), None);
+        assert_eq!(src.frame_at(61_249), Some(43));
+        assert_eq!(src.frame_at(59_999), None);
+        assert!(!src.covers(41, 50), "still recording: nothing to patch yet");
+        db.phone_source_finish(m, 100).unwrap();
+        let src = db.phone_source(m).unwrap().unwrap();
+        assert!(src.covers(41, 101) && src.covers(60, 70));
+        assert!(!src.covers(40, 50) && !src.covers(90, 102) && !src.covers(70, 70));
     }
 
     #[test]
