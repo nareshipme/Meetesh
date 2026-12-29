@@ -46,15 +46,56 @@ pub struct Service {
     late_dir: Mutex<Option<std::path::PathBuf>>,
 }
 
-/// The address other devices on this network can reach this computer at. No packet is sent: connecting a UDP socket
-/// only makes the system pick the interface it would use.
+/// The address other devices on this network can reach this computer at: the Wi-Fi or Ethernet address, not a VPN's.
+/// (Asking the system which interface it would use for the internet gives the VPN's address while one is on, such as
+/// Tailscale's 100.x, which a phone on the Wi-Fi cannot reach.)
 pub fn lan_address() -> Option<Ipv4Addr> {
+    let ifaces: Vec<(String, Ipv4Addr)> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|i| match i.ip() {
+            IpAddr::V4(ip) => Some((i.name.clone(), ip)),
+            _ => None,
+        })
+        .collect();
+    pick_lan_address(default_route_address(), &ifaces)
+}
+
+/// The address of the interface the system would use for the internet. No packet is sent: connecting a UDP socket
+/// only makes the system pick the interface.
+fn default_route_address() -> Option<Ipv4Addr> {
     let s = UdpSocket::bind("0.0.0.0:0").ok()?;
     s.connect("192.0.2.1:9").ok()?; // a documentation address: nothing is there, nothing is sent
     match s.local_addr().ok()?.ip() {
-        IpAddr::V4(ip) if !ip.is_unspecified() && !ip.is_loopback() => Some(ip),
+        IpAddr::V4(ip) => Some(ip),
         _ => None,
     }
+}
+
+/// VPN and tunnel interfaces by name (macOS utun, Linux tun/wg/tailscale, ZeroTier, PPP, IPsec).
+fn is_tunnel(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    ["utun", "tun", "tap", "wg", "tailscale", "zt", "ppp", "ipsec", "gif", "stf", "nordlynx", "proton"].iter().any(|p| n.starts_with(p))
+}
+
+/// Private home/office ranges (192.168/16, 10/8, 172.16/12). 100.64/10 (carrier NAT, used by Tailscale) is not one.
+fn is_private_lan(ip: Ipv4Addr) -> bool {
+    let o = ip.octets();
+    o[0] == 10 || (o[0] == 172 && (16..=31).contains(&o[1])) || (o[0] == 192 && o[1] == 168)
+}
+
+/// Choose the address for the pairing code. The default route's address when it is a private address on a real
+/// interface; otherwise the first private address on a real interface; otherwise any usable address on a real
+/// interface; the default route's address as a last resort (better than nothing on unusual networks).
+fn pick_lan_address(default: Option<Ipv4Addr>, ifaces: &[(String, Ipv4Addr)]) -> Option<Ipv4Addr> {
+    let usable = |ip: &Ipv4Addr| !ip.is_unspecified() && !ip.is_loopback() && !ip.is_link_local();
+    let real: Vec<Ipv4Addr> = ifaces.iter().filter(|(n, ip)| !is_tunnel(n) && usable(ip)).map(|(_, ip)| *ip).collect();
+    if let Some(d) = default.filter(|d| real.contains(d) && is_private_lan(*d)) {
+        return Some(d);
+    }
+    real.iter().copied().find(|ip| is_private_lan(*ip))
+        .or_else(|| real.first().copied())
+        .or(default.filter(usable))
 }
 
 fn now() -> i64 {
@@ -201,5 +242,40 @@ impl Service {
         if let Some(h) = self.handle.lock().unwrap().as_ref() {
             h.send_to(device_id, m);
         }
+    }
+}
+
+#[cfg(test)]
+mod lan_address_tests {
+    use super::pick_lan_address;
+    use std::net::Ipv4Addr;
+
+    fn ip(s: &str) -> Ipv4Addr {
+        s.parse().unwrap()
+    }
+
+    #[test]
+    fn a_vpn_address_is_not_put_in_the_pairing_code() {
+        // Tailscale on a Mac: the default route goes through utun with a 100.x address.
+        let ifaces = vec![("lo0".into(), ip("127.0.0.1")), ("en0".into(), ip("192.168.1.23")), ("utun4".into(), ip("100.101.102.103"))];
+        assert_eq!(pick_lan_address(Some(ip("100.101.102.103")), &ifaces), Some(ip("192.168.1.23")));
+    }
+
+    #[test]
+    fn a_company_vpn_with_a_10_address_is_skipped_by_its_interface() {
+        let ifaces = vec![("en0".into(), ip("192.168.0.9")), ("utun2".into(), ip("10.8.0.4"))];
+        assert_eq!(pick_lan_address(Some(ip("10.8.0.4")), &ifaces), Some(ip("192.168.0.9")));
+    }
+
+    #[test]
+    fn without_a_vpn_the_default_route_wins() {
+        let ifaces = vec![("en0".into(), ip("10.0.0.5")), ("bridge100".into(), ip("192.168.64.1"))];
+        assert_eq!(pick_lan_address(Some(ip("10.0.0.5")), &ifaces), Some(ip("10.0.0.5")));
+    }
+
+    #[test]
+    fn link_local_and_loopback_are_never_chosen() {
+        let ifaces = vec![("lo".into(), ip("127.0.0.1")), ("en5".into(), ip("169.254.3.4"))];
+        assert_eq!(pick_lan_address(None, &ifaces), None);
     }
 }

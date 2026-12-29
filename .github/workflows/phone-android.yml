@@ -18,8 +18,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: "aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android" }
       - uses: Swatinem/rust-cache@v2
+      - uses: gradle/actions/setup-gradle@v4 # keeps Gradle's downloads between runs
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - run: npm ci
+      - name: Fetch Maven Central from Google's mirror first (Maven Central often answers 429 to these runners)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def first = { handler -> def m = handler.maven { url = mirror; name = 'MavenCentralMirror' }; handler.remove(m); handler.addFirst(m) }
+          beforeSettings { s -> s.pluginManagement.repositories.gradlePluginPortal(); first(s.pluginManagement.repositories) } // the portal stays: declaring any repository drops the default one
+          allprojects { first(buildscript.repositories) }
+          GRADLE
       - name: Build the debug APK
         working-directory: phone-app
         run: |
@@ -27,9 +37,70 @@ jobs:
           echo "NDK at $NDK_HOME, SDK at $ANDROID_HOME"
           npm run tauri -- android init --ci
           ./android-patch.sh
-          npm run tauri -- android build --debug --apk --target aarch64
+          # Maven Central sometimes answers 429 (too many requests) while Gradle fetches its plugins: try again.
+          for i in 1 2 3; do npm run tauri -- android build --debug --apk --target aarch64 && break; [ $i = 3 ] && exit 1; sleep 60; done
       - uses: actions/upload-artifact@v4
         with:
           name: phone-app-android-debug
           path: phone-app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+
+  # The same app built for an x86_64 emulator, opened twice (fresh, then with the microphone allowed). Fails if the app
+  # does not stay open; the crash and the app's log lines are printed in the job log.
+  phone-android-emulator:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [34, 35] # Android 14 and 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android" }
+      - uses: Swatinem/rust-cache@v2
+      - uses: gradle/actions/setup-gradle@v4 # keeps Gradle's downloads between runs
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - name: Fetch Maven Central from Google's mirror first (Maven Central often answers 429 to these runners)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def first = { handler -> def m = handler.maven { url = mirror; name = 'MavenCentralMirror' }; handler.remove(m); handler.addFirst(m) }
+          beforeSettings { s -> s.pluginManagement.repositories.gradlePluginPortal(); first(s.pluginManagement.repositories) } // the portal stays: declaring any repository drops the default one
+          allprojects { first(buildscript.repositories) }
+          GRADLE
+      - name: Build the x86_64 debug APK
+        working-directory: phone-app
+        run: |
+          export NDK_HOME="$ANDROID_NDK_HOME"
+          npm run tauri -- android init --ci
+          ./android-patch.sh
+          # Maven Central sometimes answers 429 (too many requests) while Gradle fetches its plugins: try again.
+          for i in 1 2 3; do npm run tauri -- android build --debug --apk --target x86_64 && break; [ $i = 3 ] && exit 1; sleep 60; done
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open the app on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: ./phone-app/emulator-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-app-emulator-log-${{ matrix.api-level }}
+          path: |
+            logcat*.txt
+            screen-*.png
           if-no-files-found: warn

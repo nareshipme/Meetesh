@@ -368,9 +368,11 @@ export interface PhoneStatus {
 /** What the phone app shows (the Meetesh phone app, not the laptop). */
 export interface PhoneAppState {
   paired: boolean;
+  /** Paired from a code, but the laptop has not accepted this phone yet. */
+  pairing: boolean;
   laptop: string;
   status: "connecting" | "connected" | "offline" | "refused";
-  /** Why the laptop refused this phone (when status is "refused"). */
+  /** Why the laptop refused this phone (status "refused"), or why it could not be reached (status "offline"). */
   message: string;
   paused: boolean;
   /** Whether the microphone is open right now. */

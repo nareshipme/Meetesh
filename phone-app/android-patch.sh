@@ -101,4 +101,7 @@ KT
   fi
 fi
 grep -q 'ListeningService.start' "$activity" || { echo "could not start the listening service from $activity"; exit 1; }
+# The generated activity draws the app under Android's status bar (edge to edge), and the page does not leave room for it:
+# the top of the screen was hidden behind the clock and icons. Keep the app below the status bar.
+sed -i '/enableEdgeToEdge()/d; /import androidx.activity.enableEdgeToEdge/d' "$activity"
 echo "patched $manifest and $activity"
