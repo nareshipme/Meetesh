@@ -62,7 +62,7 @@ All on your own machine, with no account and no cloud.</p>
 
 <p align="center"><img src="docs/gifs/chat.gif" alt="Chat: asking what is open with Acme and getting a table with sources, then asking to star a meeting, confirming, and undoing it" width="760"></p>
 
-**Group your meetings your way.** The list can be grouped by date, category, label, thread, speaker or starred.
+**Group your meetings your way.** Press **Filter** above the list to group it by date, category, label, thread, speaker or starred, or to show only some meetings.
 
 <p align="center"><img src="docs/gifs/grouping.gif" alt="The meeting list grouped by thread, then by category, then by date" width="760"></p>
 <p align="center"><sub>The interface running against the built-in sample-data backend (sample text, not real meetings).</sub></p>

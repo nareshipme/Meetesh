@@ -132,7 +132,14 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
   const allCategories = Array.from(new Set([...STARTER_CATEGORIES, ...meetings.map((m) => m.category).filter(Boolean)]));
   const shown = meetings.filter((m) => (!onlyStarred || m.starred) && (!onlyCategory || m.category === onlyCategory) && (!onlyLabel || m.labels.includes(onlyLabel)));
   const groups = groupMeetings(shown, groupBy, Date.now(), facets, thenBy);
-  const filtering = onlyStarred || onlyCategory !== "" || onlyLabel !== "";
+  // What the list is narrowed to, in words; shown while the controls are folded away, so a short list is never a mystery.
+  const filters = [onlyStarred ? "Starred" : "", onlyCategory, onlyLabel].filter(Boolean);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const showAll = () => {
+    setOnlyStarred(false);
+    setOnlyCategory("");
+    setOnlyLabel("");
+  };
   const [bulkLabel, setBulkLabel] = useState("");
   async function tagMany(f: () => Promise<unknown>) {
     try {
@@ -223,12 +230,14 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
             ● New recording
           </button>
         )}
-        <button className="link-btn" onClick={onNewNotes}>
-          or a meeting for notes only
-        </button>
-        <button className="link-btn" onClick={onImport}>
-          or import an audio file
-        </button>
+        <div className="new-other">
+          <button className="link-btn" onClick={onNewNotes} title="A meeting for notes only, without recording">
+            Notes only
+          </button>
+          <button className="link-btn" onClick={onImport}>
+            Import an audio file
+          </button>
+        </div>
         {listenMode !== "off" && (
           <div className="listen-status" role="status">
             <span className={listenMode === "paused" ? "dot dot-off" : "dot dot-ok"} aria-hidden />
@@ -266,67 +275,38 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
         <div className="side-heading row">
           <span>{query.trim() ? "Search results" : "Recent meetings"}</span>
           {query.trim() === "" && meetings.length > 0 && (
-            <button
-              className="btn btn-sm"
-              aria-pressed={picking}
-              onClick={() => {
-                setPicking(!picking);
-                setPicked([]);
-                setConfirming(false);
-              }}
-            >
-              {picking ? "Done selecting" : "Select"}
-            </button>
+            <span className="list-buttons">
+              <button
+                className="btn btn-sm"
+                aria-expanded={controlsOpen}
+                aria-controls="list-controls"
+                title="Group the list, or show only some meetings"
+                onClick={() => setControlsOpen(!controlsOpen)}
+              >
+                Filter{filters.length > 0 && ` · ${filters.length}`}
+              </button>
+              <button
+                className="btn btn-sm"
+                aria-pressed={picking}
+                onClick={() => {
+                  setPicking(!picking);
+                  setPicked([]);
+                  setConfirming(false);
+                }}
+              >
+                {picking ? "Done" : "Select"}
+              </button>
+            </span>
           )}
         </div>
-        {query.trim() === "" && meetings.length > 0 && (
-          <div className="list-controls row" role="group" aria-label="Show meetings">
-            <select aria-label="Group meetings by" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
-              {GROUP_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.value === "none" ? "No groups" : `Group: ${o.label}`}
-                </option>
-              ))}
-            </select>
-            {groupBy !== "none" && (
-              <select aria-label="Then group by" value={thenBy} onChange={(e) => setThenBy(e.target.value as GroupBy)}>
-                <option value="none">Then: nothing</option>
-                {GROUP_OPTIONS.filter((o) => o.value !== "none" && o.value !== groupBy).map((o) => (
-                  <option key={o.value} value={o.value}>
-                    Then: {o.label}
-                  </option>
-                ))}
-              </select>
-            )}
-            <button className="btn btn-sm" aria-pressed={onlyStarred} title="Only starred meetings" onClick={() => setOnlyStarred(!onlyStarred)}>
-              {onlyStarred ? "★" : "☆"} Starred
+        {query.trim() === "" && meetings.length > 0 && !controlsOpen && filters.length > 0 && (
+          <div className="filter-summary">
+            <span>Only {filters.join(", ")}</span>
+            <button className="btn btn-sm" onClick={showAll}>
+              Show all
             </button>
-            <select aria-label="Only this category" value={onlyCategory} onChange={(e) => setOnlyCategory(e.target.value)}>
-              <option value="">Any category</option>
-              {allCategories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            {meetings.some((m) => !m.category) && (
-              <button className="btn btn-sm" onClick={() => setSuggesting((v) => !v)} aria-pressed={suggesting} title="Guess a category for meetings that have none, from the title and the first minutes. You choose which to keep.">
-                Suggest categories
-              </button>
-            )}
-            {allLabels.length > 0 && (
-              <select aria-label="Only this label" value={onlyLabel} onChange={(e) => setOnlyLabel(e.target.value)}>
-                <option value="">Any label</option>
-                {allLabels.map((l) => (
-                  <option key={l} value={l}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            )}
           </div>
         )}
-        {suggesting && query.trim() === "" && <CategorySuggestions notify={notify} onClose={() => setSuggesting(false)} onApplied={onChanged} />}
         {picking && (
           <div className="bulk-bar" role="group" aria-label="Changes for the selected meetings">
             <strong>{picked.length} selected</strong>
@@ -410,6 +390,54 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
       </div>
 
       <nav className="meeting-list" aria-label={query.trim() ? "Search results" : "Meetings"}>
+        {query.trim() === "" && meetings.length > 0 && controlsOpen && (
+          <div id="list-controls" className="list-controls row" role="group" aria-label="Show meetings">
+            <select aria-label="Group meetings by" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
+              {GROUP_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.value === "none" ? "No groups" : `Group: ${o.label}`}
+                </option>
+              ))}
+            </select>
+            {groupBy !== "none" && (
+              <select aria-label="Then group by" value={thenBy} onChange={(e) => setThenBy(e.target.value as GroupBy)}>
+                <option value="none">Then: nothing</option>
+                {GROUP_OPTIONS.filter((o) => o.value !== "none" && o.value !== groupBy).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    Then: {o.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button className="btn btn-sm" aria-pressed={onlyStarred} title="Only starred meetings" onClick={() => setOnlyStarred(!onlyStarred)}>
+              {onlyStarred ? "★" : "☆"} Starred
+            </button>
+            <select aria-label="Only this category" value={onlyCategory} onChange={(e) => setOnlyCategory(e.target.value)}>
+              <option value="">Any category</option>
+              {allCategories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            {meetings.some((m) => !m.category) && (
+              <button className="btn btn-sm" onClick={() => setSuggesting((v) => !v)} aria-pressed={suggesting} title="Guess a category for meetings that have none, from the title and the first minutes. You choose which to keep.">
+                Suggest categories
+              </button>
+            )}
+            {allLabels.length > 0 && (
+              <select aria-label="Only this label" value={onlyLabel} onChange={(e) => setOnlyLabel(e.target.value)}>
+                <option value="">Any label</option>
+                {allLabels.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+        {suggesting && query.trim() === "" && <CategorySuggestions notify={notify} onClose={() => setSuggesting(false)} onApplied={onChanged} />}
         {query.trim() !== "" && (
           <SearchResults query={query} results={search.results} error={search.error} selectedId={selectedId} onSelect={onSelect} />
         )}
@@ -417,9 +445,11 @@ export default function Sidebar({ meetings, selectedId, recordingId, transcribin
         {query.trim() === "" && meetings.length > 0 && shown.length === 0 && (
           <p className="muted pad">
             No meeting matches.{" "}
-            <button className="btn btn-sm" onClick={() => (setOnlyStarred(false), setOnlyCategory(""), setOnlyLabel(""))}>
-              Show all
-            </button>
+            {(controlsOpen || filters.length === 0) && (
+              <button className="btn btn-sm" onClick={showAll}>
+                Show all
+              </button>
+            )}
           </p>
         )}
         {query.trim() === "" &&
