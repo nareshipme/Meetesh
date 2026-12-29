@@ -249,6 +249,15 @@ pub(crate) const MIGRATIONS: &[&str] = &[
         ranges    TEXT    NOT NULL,
         PRIMARY KEY (device_id, session)
      );",
+    // 28: which phone frames a meeting recorded with the phone as its microphone covers (phase 3b of the phone design)
+    "CREATE TABLE meeting_phone_source (
+        meeting_id    INTEGER PRIMARY KEY REFERENCES meetings(id) ON DELETE CASCADE,
+        device_id     INTEGER NOT NULL,
+        session       TEXT    NOT NULL,
+        first_seq     INTEGER NOT NULL,
+        clock_base_ms INTEGER NOT NULL,
+        last_seq      INTEGER
+     );",
 ];
 
 /// Values of `Meeting::title_source`.
