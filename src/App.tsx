@@ -24,6 +24,19 @@ import { useTrackSummaries } from "./hooks/useTrackSummaries";
 
 export default function App() {
   const { toasts, notify, dismiss } = useToasts();
+
+  // Said here and not in the recorder: the person may be looking at another meeting.
+  useEffect(() => {
+    const un = api.onMicrophone((name) =>
+      name === null
+        ? notify("error", "No microphone is connected, so nothing you say is recorded. Connect one and the recording carries on by itself.")
+        : notify("info", `The microphone changed. Now recording from ${name}.`),
+    );
+    return () => {
+      un.then((f) => f());
+    };
+  }, [notify]);
+
   const tracksOn = useFeatures().isActive("tracks");
   const { meetings, recordingId, transcribingId, refresh } = useMeetings(notify);
   const models = useModels(notify);
