@@ -3,7 +3,8 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -52,8 +53,8 @@ where
     if !phone.any_connected() {
         return Err("No phone is connected. Open the Meetesh phone app on the same Wi-Fi (Settings > Phone shows how to pair it).".into());
     }
-    let pusher = std::sync::Mutex::new(make_pusher(16_000, 1));
-    phone.set_audio_sink(Some(std::sync::Arc::new(move |samples: &[f32]| pusher.lock().unwrap().push_interleaved(samples))));
+    let pusher = parking_lot::Mutex::new(make_pusher(16_000, 1));
+    phone.set_audio_sink(Some(std::sync::Arc::new(move |samples: &[f32]| pusher.lock().push_interleaved(samples))));
     Ok(CaptureHandle::new(move || phone.set_audio_sink(None)))
 }
 
@@ -104,7 +105,7 @@ where
         let mut open = |follower: &mut Follower| {
             open_mic(follower, |rate, ch| match (&pusher, make.take()) {
                 (Some(p), _) => {
-                    p.lock().unwrap().switch_source(rate, ch);
+                    p.lock().switch_source(rate, ch);
                     p.clone()
                 }
                 (None, Some(make)) => pusher.insert(Arc::new(Mutex::new(make(rate, ch)))).clone(),
@@ -138,7 +139,7 @@ where
                 log::info!("opening the microphone again ({step:?})");
                 old.close(); // before the pusher is touched: the old callback must be over
             }
-            sink.lock().unwrap().pad_to_now(); // the recording's clock goes on without a microphone
+            sink.lock().pad_to_now(); // the recording's clock goes on without a microphone
             match open(&mut follower) {
                 Ok((m, name, _)) => {
                     mic = Some(m);
@@ -177,7 +178,7 @@ fn open_mic(follower: &mut Follower, mut sink: impl FnMut(u32, u16) -> Arc<Mutex
         let name = device.name().unwrap_or_else(|_| "Default microphone".into());
         let sink = sink(config.sample_rate().0, config.channels());
         let to = sink.clone();
-        let stream = open_stream("microphone", &device, config, move |samples| to.lock().unwrap().push_interleaved(samples))?;
+        let stream = open_stream("microphone", &device, config, move |samples| to.lock().push_interleaved(samples))?;
         Ok((stream, name, sink))
     };
     let opened = match open(follower.wanted()) {

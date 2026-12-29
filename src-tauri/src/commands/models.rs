@@ -4,6 +4,7 @@ use meetesh_core::models::store::DownloadProgress;
 use meetesh_core::models::selection;
 use meetesh_core::models::Role;
 use meetesh_core::{Error, Result};
+use meetesh_core::error::no_panic;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -49,7 +50,7 @@ fn current_selection(state: &AppState) -> ModelSelection {
         asr: id(Role::Asr),
         assist: id(Role::Assist),
         summary: id(Role::Summary),
-        summary_follows_hints: !state.selection.lock().unwrap().contains_key(&Role::Summary),
+        summary_follows_hints: !state.selection.lock().contains_key(&Role::Summary),
     }
 }
 
@@ -91,7 +92,7 @@ pub fn list_models(state: State<AppState>) -> Vec<ModelInfo> {
 /// The language speech is expected in ("auto", "en", "hi", "te", "zh", "fr"). Only the multilingual Whisper models use it.
 #[tauri::command]
 pub fn speech_language(state: State<AppState>) -> String {
-    let stored = state.db.lock().unwrap().get_setting(meetesh_core::asr::languages::SETTING).ok().flatten().unwrap_or_default();
+    let stored = state.db.lock().get_setting(meetesh_core::asr::languages::SETTING).ok().flatten().unwrap_or_default();
     meetesh_core::asr::languages::normalize(&stored).to_string()
 }
 
@@ -99,8 +100,8 @@ pub fn speech_language(state: State<AppState>) -> String {
 #[tauri::command]
 pub fn set_speech_language(state: State<AppState>, code: String) -> Result<String> {
     let code = meetesh_core::asr::languages::normalize(&code);
-    state.db.lock().unwrap().set_setting(meetesh_core::asr::languages::SETTING, code)?;
-    *state.transcriber.lock().unwrap() = None;
+    state.db.lock().set_setting(meetesh_core::asr::languages::SETTING, code)?;
+    *state.transcriber.lock() = None;
     Ok(code.to_string())
 }
 
@@ -131,7 +132,7 @@ pub fn download_model(app: AppHandle, state: State<AppState>, id: String) -> Res
     let entry = state.manifest.get(&id).cloned().ok_or_else(|| Error::Other(format!("Unknown model {id}")))?;
     crate::commands::permissions::require_network(&state, "download models")?;
     {
-        let mut busy = state.downloading.lock().unwrap();
+        let mut busy = state.downloading.lock();
         if *busy {
             return Err(Error::Other("A download is already in progress".into()));
         }
@@ -141,7 +142,7 @@ pub fn download_model(app: AppHandle, state: State<AppState>, id: String) -> Res
     std::thread::spawn(move || {
         let st = app.state::<AppState>();
         let ev = |phase, downloaded, error| DownloadEvent { id: entry.id.clone(), phase, downloaded, total: entry.total_bytes(), error };
-        let result = st.models.download(
+        let result = no_panic(|| st.models.download(
             &entry,
             |p| {
                 let e = match p {
@@ -151,8 +152,8 @@ pub fn download_model(app: AppHandle, state: State<AppState>, id: String) -> Res
                 let _ = app.emit(MODEL_DOWNLOAD, e);
             },
             &st.download_cancel,
-        );
-        *st.downloading.lock().unwrap() = false;
+        ));
+        *st.downloading.lock() = false;
         let partial = st.models.partial_bytes(&entry);
         let last = match result {
             Ok(_) => ev(DownloadPhase::Done, entry.total_bytes(), None),
@@ -181,8 +182,8 @@ pub fn cancel_download(state: State<AppState>) {
 pub fn delete_model(app: AppHandle, state: State<AppState>, id: String) -> Result<()> {
     let entry = state.manifest.get(&id).ok_or_else(|| Error::Other(format!("Unknown model {id}")))?;
     // Release the loaded models so their files are not held open.
-    *state.transcriber.lock().unwrap() = None;
-    state.assistants.lock().unwrap().remove(&entry.id);
+    *state.transcriber.lock() = None;
+    state.assistants.lock().remove(&entry.id);
     runtime::forget(&app, entry);
     state.models.delete(entry)
 }
@@ -190,7 +191,7 @@ pub fn delete_model(app: AppHandle, state: State<AppState>, id: String) -> Resul
 /// Throw away a paused or failed download's partial file.
 #[tauri::command]
 pub fn discard_download(state: State<AppState>, id: String) -> Result<()> {
-    if *state.downloading.lock().unwrap() {
+    if *state.downloading.lock() {
         return Err(Error::Other("A download is in progress; pause it first".into()));
     }
     let entry = state.manifest.get(&id).ok_or_else(|| Error::Other(format!("Unknown model {id}")))?;
@@ -200,7 +201,7 @@ pub fn discard_download(state: State<AppState>, id: String) -> Result<()> {
 /// Where every installed model is on its way into memory (the UI syncs from this after a reload).
 #[tauri::command]
 pub fn model_runtime(state: State<AppState>) -> Vec<ModelLoadEvent> {
-    state.runtime.lock().unwrap().values().cloned().collect()
+    state.runtime.lock().values().cloned().collect()
 }
 
 /// Try loading a model again after a failure.

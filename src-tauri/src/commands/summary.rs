@@ -3,7 +3,8 @@
 //! cancelled just because something more urgent came along (see `ModelGate`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 
 use meetesh_core::assist::gate::PauseReason;
 use meetesh_core::assist::summary::{summarize_for, SummaryRun};
@@ -11,6 +12,7 @@ use meetesh_core::assist::title::generate_title;
 use meetesh_core::assist::Assistant;
 use meetesh_core::db::title_source;
 use meetesh_core::{Error, Result};
+use meetesh_core::error::no_panic;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -31,7 +33,7 @@ pub fn summarize_meeting(app: AppHandle, id: i64) -> Result<()> {
 #[tauri::command]
 pub fn cancel_summary(app: AppHandle, id: i64) {
     let st = app.state::<AppState>();
-    let mut q = st.notes.lock().unwrap();
+    let mut q = st.notes.lock();
     if let Some(job) = q.running.as_ref().filter(|j| j.meeting_id == id) {
         job.cancel.store(true, Ordering::Relaxed);
     } else if let Some(i) = q.waiting.iter().position(|m| *m == id) {
@@ -52,7 +54,7 @@ pub struct SummaryStatus {
 /// Where a meeting's notes are right now (lets the UI sync after a reload).
 #[tauri::command]
 pub fn summary_status(state: State<AppState>, id: i64) -> SummaryStatus {
-    let q = state.notes.lock().unwrap();
+    let q = state.notes.lock();
     if q.running.as_ref().is_some_and(|j| j.meeting_id == id) {
         let paused_for = state.gate.pause_reason(true).map(reason_name);
         return SummaryStatus { state: if paused_for.is_some() { "paused" } else { "running" }, position: 0, paused_for };
@@ -66,12 +68,12 @@ pub fn summary_status(state: State<AppState>, id: i64) -> SummaryStatus {
 /// Forget a meeting's notes.
 #[tauri::command]
 pub fn clear_summary(state: State<AppState>, id: i64) -> Result<meetesh_core::Meeting> {
-    let q = state.notes.lock().unwrap();
+    let q = state.notes.lock();
     if q.running.as_ref().is_some_and(|j| j.meeting_id == id) || q.waiting.contains(&id) {
         return Err(Error::Other("The notes are being written; cancel that first".into()));
     }
     drop(q);
-    state.db.lock().unwrap().set_summary(id, "", "")
+    state.db.lock().set_summary(id, "", "")
 }
 
 fn reason_name(r: PauseReason) -> &'static str {
@@ -93,10 +95,10 @@ fn emit(app: &AppHandle, meeting_id: i64, state: &'static str, position: usize, 
 /// installed and the meeting has enough in it. Quietly does nothing otherwise.
 /// Meetings that were continued after being stopped: their notes are out of date and are made again
 /// (once) even though notes already exist.
-static STALE_NOTES: std::sync::Mutex<Vec<i64>> = std::sync::Mutex::new(Vec::new());
+static STALE_NOTES: parking_lot::Mutex<Vec<i64>> = parking_lot::Mutex::new(Vec::new());
 
 pub fn mark_notes_stale(meeting_id: i64) {
-    let mut v = STALE_NOTES.lock().unwrap();
+    let mut v = STALE_NOTES.lock();
     if !v.contains(&meeting_id) {
         v.push(meeting_id);
     }
@@ -117,16 +119,16 @@ pub fn maybe_auto_summarize(app: &AppHandle, meeting_id: i64) {
     } else if !st.summary_model().map(|m| st.models.is_installed(m)).unwrap_or(false) {
         return;
     }
-    let words = match st.db.lock().unwrap().get_transcript(meeting_id) {
+    let words = match st.db.lock().get_transcript(meeting_id) {
         Ok(t) => t.iter().map(|s| s.text.split_whitespace().count()).sum::<usize>(),
         Err(_) => return,
     };
-    let stale = STALE_NOTES.lock().unwrap().contains(&meeting_id);
-    let has_notes = st.db.lock().unwrap().get_meeting(meeting_id).map(|m| !m.summary.is_empty()).unwrap_or(true);
+    let stale = STALE_NOTES.lock().contains(&meeting_id);
+    let has_notes = st.db.lock().get_meeting(meeting_id).map(|m| !m.summary.is_empty()).unwrap_or(true);
     if words < MIN_WORDS_FOR_AUTO || (has_notes && !stale) {
         return;
     }
-    STALE_NOTES.lock().unwrap().retain(|i| *i != meeting_id);
+    STALE_NOTES.lock().retain(|i| *i != meeting_id);
     if let Err(e) = enqueue(app, meeting_id) {
         log::info!("not summarizing meeting {meeting_id} automatically: {e}");
     }
@@ -141,16 +143,16 @@ fn enqueue(app: &AppHandle, meeting_id: i64) -> Result<()> {
             return Err(Error::Other(format!("Download {} first (it writes the meeting notes; you can pick another model in Settings)", entry.name)));
         }
     }
-    let meeting = st.db.lock().unwrap().get_meeting(meeting_id)?;
+    let meeting = st.db.lock().get_meeting(meeting_id)?;
     if meeting.status == "recording" {
         return Err(Error::Other("Stop the recording first".into()));
     }
-    if st.db.lock().unwrap().get_transcript(meeting_id)?.is_empty() {
+    if st.db.lock().get_transcript(meeting_id)?.is_empty() {
         return Err(Error::Other("There is no transcript to summarize yet".into()));
     }
 
     let (position, spawn) = {
-        let mut q = st.notes.lock().unwrap();
+        let mut q = st.notes.lock();
         if q.running.as_ref().is_some_and(|j| j.meeting_id == meeting_id) || q.waiting.contains(&meeting_id) {
             return Err(Error::Other("Notes for this meeting are already being written or waiting their turn".into()));
         }
@@ -173,7 +175,7 @@ fn worker(app: AppHandle) {
     loop {
         let (meeting_id, cancel) = {
             let st = app.state::<AppState>();
-            let mut q = st.notes.lock().unwrap();
+            let mut q = st.notes.lock();
             match q.waiting.pop_front() {
                 Some(id) => {
                     let cancel = Arc::new(AtomicBool::new(false));
@@ -187,7 +189,7 @@ fn worker(app: AppHandle) {
             }
         };
         run_one(&app, meeting_id, &cancel);
-        app.state::<AppState>().notes.lock().unwrap().running = None;
+        app.state::<AppState>().notes.lock().running = None;
         release_unused_assistants(&app); // a notes model that differs from the hints model is not kept in memory
     }
 }
@@ -198,7 +200,7 @@ fn run_one(app: &AppHandle, meeting_id: i64, cancel: &Arc<AtomicBool>) {
     let send = {
         let (app, progress) = (app.clone(), progress.clone());
         move |state: &'static str, paused_for: Option<&'static str>| {
-            let (d, t) = *progress.lock().unwrap();
+            let (d, t) = *progress.lock();
             emit(&app, meeting_id, state, 0, paused_for, d, t, false, None);
         }
     };
@@ -208,7 +210,7 @@ fn run_one(app: &AppHandle, meeting_id: i64, cancel: &Arc<AtomicBool>) {
     let on_pause: Arc<dyn Fn(Option<PauseReason>) + Send + Sync> = {
         let (app, progress) = (app.clone(), progress.clone());
         Arc::new(move |r| {
-            let (d, t) = *progress.lock().unwrap();
+            let (d, t) = *progress.lock();
             match r {
                 Some(r) => emit(&app, meeting_id, "paused", 0, Some(reason_name(r)), d, t, false, None),
                 None => emit(&app, meeting_id, "running", 0, None, d, t, false, None),
@@ -216,9 +218,9 @@ fn run_one(app: &AppHandle, meeting_id: i64, cancel: &Arc<AtomicBool>) {
         })
     };
 
-    let outcome = (|| -> Result<String> {
-        let meeting = st.db.lock().unwrap().get_meeting(meeting_id)?; // gone if it was deleted while waiting
-        let segments = st.db.lock().unwrap().get_transcript(meeting_id)?;
+    let outcome = no_panic(|| {
+        let meeting = st.db.lock().get_meeting(meeting_id)?; // gone if it was deleted while waiting
+        let segments = st.db.lock().get_transcript(meeting_id)?;
         // The online model (if the user chose it) runs on someone else's computer, so it neither waits for
         // hints or a recording nor slows them down. The on-device one does not even get loaded while a
         // hint is being written or a recording runs.
@@ -243,30 +245,30 @@ fn run_one(app: &AppHandle, meeting_id: i64, cancel: &Arc<AtomicBool>) {
         };
         // Who "You" is in the transcript, so what you took on is written with your name (4 of 4 in docs/bench/profile,
         // against 0 of 4 without). Name only, never the role or work. Not sent to an online model.
-        let who = if remote.is_some() { String::new() } else { st.db.lock().unwrap().profile().map(|p| p.notes_line(false)).unwrap_or_default() };
+        let who = if remote.is_some() { String::new() } else { st.db.lock().profile().map(|p| p.notes_line(false)).unwrap_or_default() };
         let summary = summarize_for(assistant, &segments, &meeting.agenda, &who, &run, |d, t| {
-            *progress.lock().unwrap() = (d, t);
+            *progress.lock() = (d, t);
             send("running", None);
         })?;
         let md = summary.to_markdown();
-        st.db.lock().unwrap().set_summary(meeting_id, &md, assistant.model_id())?;
+        st.db.lock().set_summary(meeting_id, &md, assistant.model_id())?;
         // A connected phone shows the decisions of the meeting that just got its notes (nothing happens with no phone).
         for m in meetesh_core::sync::protocol::ServerMsg::decisions(&summary.decisions) {
             st.phone.send(m);
         }
         // Optional (off unless switched on): keep a category suggestion on the meeting. It is only shown, never applied.
         if crate::commands::features::active(&st, "auto_category") {
-            let stored = st.db.lock().unwrap().store_category_suggestion(meeting_id);
+            let stored = st.db.lock().store_category_suggestion(meeting_id);
             if let Err(e) = stored {
                 log::warn!("could not keep a category suggestion: {e}");
             }
         }
         // A short title from the notes, unless the user has named the meeting themselves.
         // Best effort: the notes are already saved, so a failure here changes nothing else.
-        let user_named = st.db.lock().unwrap().get_meeting(meeting_id)?.title_source == title_source::USER;
+        let user_named = st.db.lock().get_meeting(meeting_id)?.title_source == title_source::USER;
         if !user_named && crate::commands::features::active(&st, "auto_titles") {
             match generate_title(assistant, &md, &run) {
-                Ok(Some(t)) => match st.db.lock().unwrap().set_model_title(meeting_id, &t) {
+                Ok(Some(t)) => match st.db.lock().set_model_title(meeting_id, &t) {
                     Ok(Some(_)) => log::info!("title for meeting {meeting_id} written by the model ({} chars)", t.chars().count()),
                     Ok(None) => {} // the user renamed it in the meantime
                     Err(e) => log::warn!("could not save the title: {e}"),
@@ -276,7 +278,7 @@ fn run_one(app: &AppHandle, meeting_id: i64, cancel: &Arc<AtomicBool>) {
             }
         }
         Ok(md)
-    })();
+    });
 
     match outcome {
         Ok(md) => {

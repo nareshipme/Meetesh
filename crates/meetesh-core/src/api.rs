@@ -13,7 +13,8 @@ use std::io::{Read, Write};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -107,7 +108,7 @@ impl Server {
 
     /// Use another key from the next request on.
     pub fn set_key(&self, key: String) {
-        *self.shared.key.lock().unwrap_or_else(PoisonError::into_inner) = key;
+        *self.shared.key.lock() = key;
     }
 }
 
@@ -153,7 +154,7 @@ fn serve(mut stream: TcpStream, shared: &Shared) {
     let _ = stream.set_write_timeout(Some(TIMEOUT));
     let (code, body) = match read_head(&mut stream) {
         Some(head) => {
-            let key = shared.key.lock().unwrap_or_else(PoisonError::into_inner).clone();
+            let key = shared.key.lock().clone();
             answer(&shared.db_path, &key, &head)
         }
         None => (400, "Not a request Meetesh understands.".into()),

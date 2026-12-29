@@ -1,7 +1,7 @@
 //! whisper.cpp backend (via `whisper-rs`). Enabled with the `whisper` cargo feature.
 
 use std::path::Path;
-use std::sync::Mutex;
+use parking_lot::Mutex;
 
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperState};
 
@@ -72,7 +72,7 @@ impl Transcriber for WhisperTranscriber {
         params.set_print_realtime(false);
         params.set_print_timestamps(false);
 
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.lock();
         state.full(params, input).map_err(|e| werr("inference failed", e))?;
 
         let mut out = vec![];

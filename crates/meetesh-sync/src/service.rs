@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 
 use meetesh_core::db::{Db, Device};
 use meetesh_core::sync::pairing::{PairPayload, PairingOffer};
@@ -110,23 +111,23 @@ impl Service {
     /// Where audio a phone sends late (catching up) is saved. Without a folder, phones are not asked for late audio and
     /// keep their copy. Takes effect the next time listening starts.
     pub fn set_late_audio_dir(&self, dir: Option<std::path::PathBuf>) {
-        *self.late_dir.lock().unwrap() = dir;
+        *self.late_dir.lock() = dir;
     }
 
     /// The folder late audio is saved in, if set.
     pub fn late_audio_dir(&self) -> Option<std::path::PathBuf> {
-        self.late_dir.lock().unwrap().clone()
+        self.late_dir.lock().clone()
     }
 
     /// Take the late stretches that have grown to at least `min_frames` frames and are not yet a meeting.
     pub fn take_late_stretches(&self, min_frames: u32) -> Result<Vec<(i64, String, u32, u32)>, String> {
-        self.db.lock().unwrap().phone_late_take(min_frames).map_err(|e| e.to_string())
+        self.db.lock().phone_late_take(min_frames).map_err(|e| e.to_string())
     }
 
     /// Start listening on all network interfaces. `preferred_port` is tried first (so a phone paired earlier finds the
     /// laptop at the same place); if it is taken, the system chooses one. Starting twice does nothing.
     pub async fn start(&self, preferred_port: u16) -> Result<u16, String> {
-        if let Some(h) = self.handle.lock().unwrap().as_ref() {
+        if let Some(h) = self.handle.lock().as_ref() {
             return Ok(h.addr.port());
         }
         let (tx, mut rx) = mpsc::unbounded_channel();
@@ -135,12 +136,12 @@ impl Service {
             Ok(h) => h,
             Err(_) => Server::start(any(0), &self.identity, self.db.clone(), self.offer.clone(), tx).await?,
         };
-        if let Some(dir) = self.late_dir.lock().unwrap().clone() {
+        if let Some(dir) = self.late_dir.lock().clone() {
             let store = meetesh_core::sync::session_audio::SessionAudio::new(dir);
             let db = self.db.clone();
             handle.set_late_sink(Some(Arc::new(move |device, session, seq, samples| {
                 // Saved on disk first, then noted as waiting for a meeting; only then does the phone hear it is held.
-                let saved = store.put(device, session, seq, samples).and_then(|_| db.lock().unwrap().phone_late_add(device, session, seq, seq + 1));
+                let saved = store.put(device, session, seq, samples).and_then(|_| db.lock().phone_late_add(device, session, seq, seq + 1));
                 if let Err(e) = &saved {
                     eprintln!("phone: could not save late audio: {e}");
                 }
@@ -153,13 +154,13 @@ impl Service {
             while let Some(e) = rx.recv().await {
                 match &e {
                     Event::Connected { device_id, .. } => {
-                        connected.lock().unwrap().insert(*device_id);
+                        connected.lock().insert(*device_id);
                     }
                     Event::Disconnected { device_id } => {
-                        connected.lock().unwrap().remove(device_id);
+                        connected.lock().remove(device_id);
                     }
                     Event::Audio { samples, lost, .. } => {
-                        let f = sink.lock().unwrap().clone();
+                        let f = sink.lock().clone();
                         if let Some(f) = f {
                             if *lost > 0 {
                                 // what was lost becomes silence, at most a minute of it
@@ -174,72 +175,72 @@ impl Service {
                 on_event(e);
             }
         });
-        *self.handle.lock().unwrap() = Some(handle);
+        *self.handle.lock() = Some(handle);
         Ok(port)
     }
 
     /// Stop listening and drop every connection. A pairing code that was showing stops working.
     pub fn stop(&self) {
-        *self.handle.lock().unwrap() = None; // dropping the handle stops the server
-        *self.offer.lock().unwrap() = None;
-        self.connected.lock().unwrap().clear();
+        *self.handle.lock() = None; // dropping the handle stops the server
+        *self.offer.lock() = None;
+        self.connected.lock().clear();
     }
 
     /// Where phone audio goes (the recording that uses the phone as its microphone), or None to drop it.
     pub fn set_audio_sink(&self, sink: Option<AudioSink>) {
-        *self.sink.lock().unwrap() = sink;
+        *self.sink.lock() = sink;
     }
 
     /// Whether at least one phone is connected now.
     pub fn any_connected(&self) -> bool {
-        !self.connected.lock().unwrap().is_empty()
+        !self.connected.lock().is_empty()
     }
 
     pub fn running(&self) -> bool {
-        self.handle.lock().unwrap().is_some()
+        self.handle.lock().is_some()
     }
 
     /// A new one-time pairing code (the old one stops working). Needs the listener to be running and a network address.
     pub fn new_offer(&self) -> Result<OfferInfo, String> {
-        let port = self.handle.lock().unwrap().as_ref().map(|h| h.addr.port()).ok_or("Phone connections are off.")?;
+        let port = self.handle.lock().as_ref().map(|h| h.addr.port()).ok_or("Phone connections are off.")?;
         let host = lan_address().ok_or("This computer has no address on a local network. Join the same Wi-Fi as the phone, or start a hotspot.")?;
         let offer = PairingOffer::new(now()).map_err(|e| e.to_string())?;
         let info = OfferInfo {
             uri: PairPayload { host: host.to_string(), port, secret: offer.secret().to_string(), fingerprint: self.identity.fingerprint() }.to_uri(),
             expires_at: offer.expires_at(),
         };
-        *self.offer.lock().unwrap() = Some(offer);
+        *self.offer.lock() = Some(offer);
         Ok(info)
     }
 
     pub fn status(&self) -> Result<Status, String> {
-        let devices = self.db.lock().unwrap().devices().map_err(|e| e.to_string())?;
-        let port = self.handle.lock().unwrap().as_ref().map(|h| h.addr.port());
+        let devices = self.db.lock().devices().map_err(|e| e.to_string())?;
+        let port = self.handle.lock().as_ref().map(|h| h.addr.port());
         Ok(Status {
             running: port.is_some(),
             port,
             address: lan_address().map(|a| a.to_string()),
             fingerprint: self.identity.fingerprint(),
             devices,
-            connected: self.connected.lock().unwrap().iter().copied().collect(),
+            connected: self.connected.lock().iter().copied().collect(),
         })
     }
 
     /// Remove a phone: it cannot connect again and is dropped if it is connected now.
     pub fn revoke(&self, id: i64) -> Result<(), String> {
-        self.db.lock().unwrap().revoke_device(id).map_err(|e| e.to_string())
+        self.db.lock().revoke_device(id).map_err(|e| e.to_string())
     }
 
     /// Send a short text to every connected phone.
     pub fn send(&self, m: meetesh_core::sync::protocol::ServerMsg) {
-        if let Some(h) = self.handle.lock().unwrap().as_ref() {
+        if let Some(h) = self.handle.lock().as_ref() {
             h.send(m);
         }
     }
 
     /// Send to one phone only.
     pub fn send_to(&self, device_id: i64, m: meetesh_core::sync::protocol::ServerMsg) {
-        if let Some(h) = self.handle.lock().unwrap().as_ref() {
+        if let Some(h) = self.handle.lock().as_ref() {
             h.send_to(device_id, m);
         }
     }

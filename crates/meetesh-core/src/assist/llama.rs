@@ -6,7 +6,8 @@ use std::num::NonZeroU32;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
+use parking_lot::Mutex;
 use std::time::Instant;
 
 use llama_cpp_2::context::params::LlamaContextParams;
@@ -133,7 +134,7 @@ impl LlamaAssistant {
 
     /// Whether requests currently run on the GPU.
     pub fn uses_gpu(&self) -> bool {
-        self.state.lock().unwrap().gpu
+        self.state.lock().gpu
     }
 
     /// Run a tiny request so the first real hint is fast: it compiles GPU kernels, touches the
@@ -147,7 +148,7 @@ impl LlamaAssistant {
     /// Test hook (hidden): make the next decode fail as if the GPU had failed.
     #[doc(hidden)]
     pub fn simulate_gpu_failure_once(&self) {
-        self.state.lock().unwrap().gpu = true;
+        self.state.lock().gpu = true;
         self.inject_gpu_failure.store(true, Ordering::Relaxed);
     }
 
@@ -347,7 +348,7 @@ impl Assistant for LlamaAssistant {
     }
 
     fn complete(&self, messages: &[ChatMessage], opts: &GenOptions, on_piece: &mut dyn FnMut(&str) -> bool) -> Result<Completion> {
-        let mut st = self.state.lock().unwrap();
+        let mut st = self.state.lock();
         let emitted = Cell::new(false);
         let mut tracked = |p: &str| {
             emitted.set(true);

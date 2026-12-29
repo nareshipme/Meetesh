@@ -39,8 +39,8 @@ fn info(st: &AppState) -> Result<McpInfo> {
     let args = vec!["--mcp".to_string()];
     let config = serde_json::to_string_pretty(&serde_json::json!({"mcpServers": {"meetesh": {"command": command, "args": args}}})).unwrap_or_default();
     let command_text = cli::agent_instructions(&command, cfg!(windows));
-    let api_running = st.api.lock().unwrap().is_some();
-    let db = st.db.lock().unwrap();
+    let api_running = st.api.lock().is_some();
+    let db = st.db.lock();
     let on = |key: &str| Ok::<_, meetesh_core::Error>(db.get_setting(key)?.as_deref() == Some("on"));
     let (enabled, api_enabled) = (on("feature.mcp")?, on(api::SETTING)?);
     let api_text = if enabled && api_enabled { api::agent_instructions(api::PORT, &api::key(&db)?) } else { String::new() };
@@ -49,9 +49,9 @@ fn info(st: &AppState) -> Result<McpInfo> {
 
 /// Start or stop the local web API to match the switches: it runs only while both it and reading are on.
 pub fn sync_api(st: &AppState) -> Result<()> {
-    let mut server = st.api.lock().unwrap();
+    let mut server = st.api.lock();
     let key = {
-        let db = st.db.lock().unwrap();
+        let db = st.db.lock();
         let on = db.get_setting("feature.mcp")?.as_deref() == Some("on") && db.get_setting(api::SETTING)?.as_deref() == Some("on");
         if on { Some(api::key(&db)?) } else { None }
     };
@@ -74,7 +74,7 @@ pub fn mcp_info(state: State<AppState>) -> Result<McpInfo> {
 /// Turning on is the consent: the screen says what the other app can read before this is called.
 #[tauri::command]
 pub fn set_mcp_enabled(state: State<AppState>, on: bool) -> Result<McpInfo> {
-    state.db.lock().unwrap().set_setting("feature.mcp", if on { "on" } else { "off" })?;
+    state.db.lock().set_setting("feature.mcp", if on { "on" } else { "off" })?;
     log::info!("feature mcp turned {}", if on { "on" } else { "off" });
     if let Err(e) = sync_api(&state) {
         log::warn!("local web API: {e}"); // the switch itself worked; the screen shows that the API is not running
@@ -84,7 +84,7 @@ pub fn set_mcp_enabled(state: State<AppState>, on: bool) -> Result<McpInfo> {
 
 #[tauri::command]
 pub fn set_api_enabled(state: State<AppState>, on: bool) -> Result<McpInfo> {
-    let set = |on: bool| state.db.lock().unwrap().set_setting(api::SETTING, if on { "on" } else { "off" });
+    let set = |on: bool| state.db.lock().set_setting(api::SETTING, if on { "on" } else { "off" });
     set(on)?;
     if let Err(e) = sync_api(&state) {
         set(false)?;
@@ -97,7 +97,7 @@ pub fn set_api_enabled(state: State<AppState>, on: bool) -> Result<McpInfo> {
 /// Make a new access key; programs that have the old one stop working at once.
 #[tauri::command]
 pub fn new_api_key(state: State<AppState>) -> Result<McpInfo> {
-    api::new_key(&state.db.lock().unwrap())?;
+    api::new_key(&state.db.lock())?;
     sync_api(&state)?;
     info(&state)
 }

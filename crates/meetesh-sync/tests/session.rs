@@ -1,5 +1,6 @@
 //! The phone's session against a real receiver on the loopback interface.
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::time::Duration;
 
 use meetesh_core::db::Db;
@@ -21,7 +22,7 @@ async fn laptop_on(port: u16, id: Identity, db: Arc<Mutex<Db>>) -> Laptop {
     let offer = Arc::new(Mutex::new(None));
     let o = PairingOffer::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64).unwrap();
     let secret = o.secret().to_string();
-    *offer.lock().unwrap() = Some(o);
+    *offer.lock() = Some(o);
     let (tx, events) = mpsc::unbounded_channel();
     let server = Server::start(format!("127.0.0.1:{port}").parse().unwrap(), &id, db.clone(), offer.clone(), tx).await.unwrap();
     Laptop { server, id, db, offer, events, secret }
@@ -30,7 +31,7 @@ async fn laptop_on(port: u16, id: Identity, db: Arc<Mutex<Db>>) -> Laptop {
 fn collector() -> (Arc<dyn Fn(SessionEvent) + Send + Sync>, Arc<Mutex<Vec<SessionEvent>>>) {
     let log = Arc::new(Mutex::new(Vec::new()));
     let l = log.clone();
-    (Arc::new(move |e| l.lock().unwrap().push(e)), log)
+    (Arc::new(move |e| l.lock().push(e)), log)
 }
 
 async fn until<F: Fn() -> bool>(what: &str, f: F) {
@@ -60,8 +61,8 @@ async fn pairs_streams_in_half_second_frames_pauses_and_gets_texts() {
     let mut l = laptop_on(0, Identity::generate().unwrap(), db).await;
     let (on, log) = collector();
     let s = PhoneSession::start(SessionConfig { addr: l.server.addr.to_string(), fingerprint: l.id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) }, on);
-    until("connected", || log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Connected { .. }))).await;
-    assert!(log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Paired { .. })), "got a key");
+    until("connected", || log.lock().iter().any(|e| matches!(e, SessionEvent::Connected { .. }))).await;
+    assert!(log.lock().iter().any(|e| matches!(e, SessionEvent::Paired { .. })), "got a key");
 
     s.push_audio(&vec![0.1; 12_000]); // 1.5 frames: one goes now, the rest waits for more
     s.push_audio(&vec![0.1; 4_000]);
@@ -88,7 +89,7 @@ async fn pairs_streams_in_half_second_frames_pauses_and_gets_texts() {
     assert_eq!(got[0].0, 3, "numbering continues after a pause");
 
     l.server.send(ServerMsg::Decision { text: "Ship on Friday".into() });
-    until("decision", || log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Message(ServerMsg::Decision { text }) if text == "Ship on Friday"))).await;
+    until("decision", || log.lock().iter().any(|e| matches!(e, SessionEvent::Message(ServerMsg::Decision { text }) if text == "Ship on Friday"))).await;
     let _ = (&l.db, &l.offer);
 }
 
@@ -100,13 +101,13 @@ async fn audio_is_kept_while_the_laptop_is_away_and_sent_in_order_when_it_is_bac
     let port = l.server.addr.port();
     let (on, log) = collector();
     let s = PhoneSession::start(SessionConfig { addr: format!("127.0.0.1:{port}"), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) }, on);
-    until("paired", || log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Connected { .. }))).await;
-    let key = log.lock().unwrap().iter().find_map(|e| if let SessionEvent::Paired { key } = e { Some(key.clone()) } else { None }).unwrap();
+    until("paired", || log.lock().iter().any(|e| matches!(e, SessionEvent::Connected { .. }))).await;
+    let key = log.lock().iter().find_map(|e| if let SessionEvent::Paired { key } = e { Some(key.clone()) } else { None }).unwrap();
     assert!(!key.is_empty());
 
     // the laptop goes away
     drop(l);
-    until("disconnected", || log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Disconnected { .. }))).await;
+    until("disconnected", || log.lock().iter().any(|e| matches!(e, SessionEvent::Disconnected { .. }))).await;
     for _ in 0..3 {
         s.push_audio(&vec![0.2; 8_000]);
     }
@@ -116,7 +117,7 @@ async fn audio_is_kept_while_the_laptop_is_away_and_sent_in_order_when_it_is_bac
     let mut back = laptop_on(port, id, db).await;
     let got = audio_events(&mut back, 3).await;
     assert_eq!(got.iter().map(|g| g.0).collect::<Vec<_>>(), vec![1, 2, 3]);
-    assert!(log.lock().unwrap().iter().filter(|e| matches!(e, SessionEvent::Connected { .. })).count() >= 2);
+    assert!(log.lock().iter().filter(|e| matches!(e, SessionEvent::Connected { .. })).count() >= 2);
 }
 
 #[tokio::test]
@@ -125,11 +126,11 @@ async fn a_phone_that_is_not_paired_or_trusts_another_laptop_is_refused_without_
     let l = laptop_on(0, Identity::generate().unwrap(), db).await;
     let (on, log) = collector();
     let _s = PhoneSession::start(SessionConfig { addr: l.server.addr.to_string(), fingerprint: "0".repeat(64), name: "X".into(), key: None, secret: Some("whatever".into()) }, on);
-    until("refused", || log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Refused { .. }))).await;
+    until("refused", || log.lock().iter().any(|e| matches!(e, SessionEvent::Refused { .. }))).await;
 
     let (on, log) = collector();
     let _s = PhoneSession::start(SessionConfig { addr: l.server.addr.to_string(), fingerprint: l.id.fingerprint(), name: "X".into(), key: Some("not a key".into()), secret: None }, on);
-    until("refused", || log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Refused { .. }))).await;
+    until("refused", || log.lock().iter().any(|e| matches!(e, SessionEvent::Refused { .. }))).await;
 }
 
 fn store_with(frames: std::ops::RangeInclusive<u32>) -> Store {
@@ -166,10 +167,10 @@ async fn frames_stored_on_the_phone_but_never_streamed_are_uploaded_once_and_the
     let got = late_events(&mut l, Duration::from_millis(800)).await;
     assert_eq!(got.iter().map(|g| (g.0.as_str(), g.1)).collect::<Vec<_>>(), (1..=6).map(|n| ("listen-1", n)).collect::<Vec<_>>(), "each frame once, in order");
     assert!((got[2].2 - 0.03).abs() < 0.001, "the samples are the stored ones");
-    until("released", || store.lock().unwrap().have().is_empty()).await;
-    assert!(log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Stored { below_seq: 7 })));
-    let device = db.lock().unwrap().devices().unwrap()[0].id;
-    assert_eq!(db.lock().unwrap().phone_frames(device, "listen-1").unwrap().pairs(), &[(1, 7)], "the laptop remembers what it holds");
+    until("released", || store.lock().have().is_empty()).await;
+    assert!(log.lock().iter().any(|e| matches!(e, SessionEvent::Stored { below_seq: 7 })));
+    let device = db.lock().devices().unwrap()[0].id;
+    assert_eq!(db.lock().phone_frames(device, "listen-1").unwrap().pairs(), &[(1, 7)], "the laptop remembers what it holds");
 }
 
 #[tokio::test]
@@ -181,13 +182,13 @@ async fn only_the_frames_the_laptop_lacks_are_sent_and_a_repeat_sends_nothing() 
     let (on, log) = collector();
     // First connection pairs the phone (nothing stored).
     let s = PhoneSession::start(SessionConfig { addr: l.server.addr.to_string(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) }, on);
-    until("paired", || log.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Connected { .. }))).await;
-    let key = log.lock().unwrap().iter().find_map(|e| if let SessionEvent::Paired { key } = e { Some(key.clone()) } else { None }).unwrap();
+    until("paired", || log.lock().iter().any(|e| matches!(e, SessionEvent::Connected { .. }))).await;
+    let key = log.lock().iter().find_map(|e| if let SessionEvent::Paired { key } = e { Some(key.clone()) } else { None }).unwrap();
     s.stop();
     drop(s);
-    let device = db.lock().unwrap().devices().unwrap()[0].id;
+    let device = db.lock().devices().unwrap()[0].id;
     // The laptop already holds frames 1..=3 of this listening session.
-    db.lock().unwrap().phone_frames_set(device, "listen-2", &meetesh_core::sync::ranges::Ranges::from_pairs([(1, 4)])).unwrap();
+    db.lock().phone_frames_set(device, "listen-2", &meetesh_core::sync::ranges::Ranges::from_pairs([(1, 4)])).unwrap();
     while l.events.try_recv().is_ok() {}
 
     let addr = l.server.addr.to_string();
@@ -203,8 +204,8 @@ async fn only_the_frames_the_laptop_lacks_are_sent_and_a_repeat_sends_nothing() 
     let _s3 = PhoneSession::start_with(cfg(&key), on3, store3.clone(), "listen-2".into());
     let again = late_events(&mut l, Duration::from_millis(800)).await;
     assert!(again.is_empty(), "no frame is uploaded twice: {again:?}");
-    until("released again", || store3.lock().unwrap().have().is_empty()).await;
-    assert!(log3.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Stored { below_seq: 7 })));
+    until("released again", || store3.lock().have().is_empty()).await;
+    assert!(log3.lock().iter().any(|e| matches!(e, SessionEvent::Stored { below_seq: 7 })));
 }
 
 #[tokio::test]
@@ -216,7 +217,7 @@ async fn nothing_is_asked_for_or_confirmed_late_while_the_app_does_not_save_late
     let store = store_with(1..=4);
     let _s = PhoneSession::start_with(SessionConfig { addr: l.server.addr.to_string(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) }, on, store.clone(), "listen-3".into());
     assert!(late_events(&mut l, Duration::from_millis(800)).await.is_empty());
-    assert_eq!(store.lock().unwrap().have().len(), 4, "the phone keeps what the laptop does not hold");
+    assert_eq!(store.lock().have().len(), 4, "the phone keeps what the laptop does not hold");
 }
 
 #[tokio::test]
@@ -230,9 +231,9 @@ async fn a_frame_the_sink_could_not_save_is_not_held_and_not_confirmed() {
     let _s = PhoneSession::start_with(SessionConfig { addr: l.server.addr.to_string(), fingerprint: id.fingerprint(), name: "Pixel".into(), key: None, secret: Some(l.secret.clone()) }, on, store.clone(), "listen-4".into());
     let got = late_events(&mut l, Duration::from_millis(800)).await;
     assert_eq!(got.iter().map(|g| g.1).collect::<Vec<_>>(), vec![1, 2, 4]);
-    until("released up to the gap", || store.lock().unwrap().have().pairs() == [(3, 5)]).await;
-    let device = db.lock().unwrap().devices().unwrap()[0].id;
-    assert_eq!(db.lock().unwrap().phone_frames(device, "listen-4").unwrap().pairs(), &[(1, 3), (4, 5)]);
+    until("released up to the gap", || store.lock().have().pairs() == [(3, 5)]).await;
+    let device = db.lock().devices().unwrap()[0].id;
+    assert_eq!(db.lock().phone_frames(device, "listen-4").unwrap().pairs(), &[(1, 3), (4, 5)]);
 }
 
 #[tokio::test]
@@ -248,6 +249,6 @@ async fn a_long_live_connection_keeps_releasing_what_the_laptop_confirmed() {
         s.push_audio(&vec![0.1; 8_000]);
     }
     let _ = audio_events(&mut l, 130).await;
-    until("old frames released", || store.lock().unwrap().have().pairs().first().map(|p| p.0).unwrap_or(0) > 100).await;
+    until("old frames released", || store.lock().have().pairs().first().map(|p| p.0).unwrap_or(0) > 100).await;
     assert!(s.kept_seconds() < 30, "only the last few frames are kept: {}", s.kept_seconds());
 }

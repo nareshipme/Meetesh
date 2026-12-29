@@ -6,7 +6,8 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use meetesh_core::asr::live::{live_chunker_config, LiveTranscriber};
@@ -33,7 +34,7 @@ fn live_text_arrives_within_ten_seconds_of_speech() {
         Box::new(move || Ok(Arc::new(WhisperTranscriber::load("test", &model, Some("en"))?) as Arc<dyn Transcriber>)),
         move |segs| {
             let t = start.elapsed().as_secs_f64();
-            a.lock().unwrap().extend(segs.into_iter().map(|s| (t, s)));
+            a.lock().extend(segs.into_iter().map(|s| (t, s)));
         },
         move |r| {
             let _ = done_tx.send(r);
@@ -58,7 +59,7 @@ fn live_text_arrives_within_ten_seconds_of_speech() {
     let report = session.stop();
     let live = done_rx.recv_timeout(Duration::from_secs(30)).expect("live worker finished");
 
-    let arrivals = arrivals.lock().unwrap();
+    let arrivals = arrivals.lock();
     let text = arrivals.iter().map(|(_, s)| s.text.as_str()).collect::<Vec<_>>().join(" ").to_lowercase();
     eprintln!("live transcript: {text:?}");
     let mut worst = 0f64;

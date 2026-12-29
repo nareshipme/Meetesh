@@ -22,7 +22,7 @@ pub struct NetworkSettings {
 }
 
 fn read(st: &AppState) -> NetworkSettings {
-    let get = |k: &str| st.db.lock().unwrap().get_setting(k).ok().flatten().unwrap_or_default();
+    let get = |k: &str| st.db.lock().get_setting(k).ok().flatten().unwrap_or_default();
     NetworkSettings { proxy: get(PROXY_KEY), mirror: get(MIRROR_KEY) }
 }
 
@@ -43,7 +43,7 @@ pub fn network_settings(state: State<AppState>) -> NetworkSettings {
 #[tauri::command]
 pub fn set_network_settings(state: State<AppState>, settings: NetworkSettings) -> Result<NetworkSettings> {
     state.models.set_network(&settings.proxy, &settings.mirror)?;
-    let db = state.db.lock().unwrap();
+    let db = state.db.lock();
     db.set_setting(PROXY_KEY, settings.proxy.trim())?;
     db.set_setting(MIRROR_KEY, settings.mirror.trim().trim_end_matches('/'))?;
     log::info!("download settings saved: proxy={} mirror={}", !settings.proxy.trim().is_empty(), !settings.mirror.trim().is_empty());

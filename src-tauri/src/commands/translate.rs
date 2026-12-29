@@ -4,11 +4,13 @@
 
 use std::collections::HashSet;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 
 use meetesh_core::assist::summary::SummaryRun;
 use meetesh_core::assist::translate::{batches, looks_english, translate_batch};
 use meetesh_core::{Error, Result};
+use meetesh_core::error::no_panic;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::events::{SummaryEvent, TRANSLATION_PROGRESS};
@@ -25,7 +27,7 @@ fn emit(app: &AppHandle, meeting_id: i64, state: &'static str, done: usize, tota
 #[tauri::command]
 pub fn translate_meeting(app: AppHandle, id: i64) -> Result<()> {
     {
-        let mut r = RUNNING.lock().unwrap();
+        let mut r = RUNNING.lock();
         if !r.get_or_insert_with(HashSet::new).insert(id) {
             return Err(Error::Other("This meeting is already being translated".into()));
         }
@@ -34,8 +36,8 @@ pub fn translate_meeting(app: AppHandle, id: i64) -> Result<()> {
     std::thread::Builder::new()
         .name("meetesh-translate".into())
         .spawn(move || {
-            let result = run(&app, id);
-            RUNNING.lock().unwrap().get_or_insert_with(HashSet::new).remove(&id);
+            let result = no_panic(|| run(&app, id));
+            RUNNING.lock().get_or_insert_with(HashSet::new).remove(&id);
             match result {
                 Ok(()) => emit(&app, id, "finished", 1, 1, None),
                 Err(e) => {
@@ -52,16 +54,16 @@ pub fn translate_meeting(app: AppHandle, id: i64) -> Result<()> {
 /// Forget a meeting's translations (to translate it again, for instance with a different model).
 #[tauri::command]
 pub fn clear_translation(app: AppHandle, id: i64) -> Result<()> {
-    app.state::<AppState>().db.lock().unwrap().clear_translations(id)
+    app.state::<AppState>().db.lock().clear_translations(id)
 }
 
 fn run(app: &AppHandle, id: i64) -> Result<()> {
     let st = app.state::<AppState>();
-    let lines = st.db.lock().unwrap().untranslated_lines(id)?;
+    let lines = st.db.lock().untranslated_lines(id)?;
     // Lines that are plainly English need no model: they are their own translation.
     let (english, other): (Vec<_>, Vec<_>) = lines.into_iter().partition(|(_, t)| looks_english(t));
     {
-        let db = st.db.lock().unwrap();
+        let db = st.db.lock();
         for (line, text) in &english {
             db.set_line_translation(*line, text)?;
         }
@@ -81,7 +83,7 @@ fn run(app: &AppHandle, id: i64) -> Result<()> {
     for (i, group) in groups.iter().enumerate() {
         let done = translate_batch(assistant.as_ref(), &run, group)?;
         {
-            let db = st.db.lock().unwrap();
+            let db = st.db.lock();
             // The meeting may have been deleted or transcribed again meanwhile: an update then changes nothing.
             for (line, text) in done {
                 db.set_line_translation(line, &text)?;

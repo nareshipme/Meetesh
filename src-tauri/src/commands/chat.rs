@@ -1,7 +1,8 @@
 //! Chat with Meetesh: ask a question and get an answer written from your meetings (see `assist::chat`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 
 use meetesh_core::assist::chat_actions::{self, ChatAction, Parsed};
 use meetesh_core::assist::chat::{answer, chat_messages_for, gather_sources, mark_cited, ChatFormat, ChatSource, LiveContext};
@@ -10,6 +11,7 @@ use meetesh_core::assist::summary::SummaryRun;
 use meetesh_core::assist::Assistant;
 use meetesh_core::db::ChatEntry;
 use meetesh_core::{Error, Result};
+use meetesh_core::error::no_panic;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -44,25 +46,25 @@ pub struct ChatDone {
 /// The saved conversation, oldest first.
 #[tauri::command]
 pub fn chat_history(state: State<AppState>) -> Result<Vec<ChatEntry>> {
-    state.db.lock().unwrap().chat_history(200)
+    state.db.lock().chat_history(200)
 }
 
 /// Forget the whole conversation.
 #[tauri::command]
 pub fn chat_clear(state: State<AppState>) -> Result<()> {
-    state.db.lock().unwrap().clear_chat()
+    state.db.lock().clear_chat()
 }
 
 /// Remove one message.
 #[tauri::command]
 pub fn chat_delete(state: State<AppState>, id: i64) -> Result<()> {
-    state.db.lock().unwrap().delete_chat_message(id)
+    state.db.lock().delete_chat_message(id)
 }
 
 /// Stop the answer being written.
 #[tauri::command]
 pub fn chat_cancel() {
-    if let Some(c) = CURRENT.lock().unwrap().as_ref() {
+    if let Some(c) = CURRENT.lock().as_ref() {
         c.store(true, Ordering::SeqCst);
     }
 }
@@ -70,7 +72,7 @@ pub fn chat_cancel() {
 struct Clear;
 impl Drop for Clear {
     fn drop(&mut self) {
-        *CURRENT.lock().unwrap() = None;
+        *CURRENT.lock() = None;
     }
 }
 
@@ -96,14 +98,14 @@ pub fn send_question(app: AppHandle, state: &AppState, question: String, format:
     }
     let cancel = Arc::new(AtomicBool::new(false));
     {
-        let mut cur = CURRENT.lock().unwrap();
+        let mut cur = CURRENT.lock();
         if cur.is_some() {
             return Err(Error::Other("An answer is already being written. Stop it or wait for it.".into()));
         }
         *cur = Some(cancel.clone());
     }
     let (asked, history) = {
-        let db = state.db.lock().unwrap();
+        let db = state.db.lock();
         // The earlier turns, taken before this question is saved, so it is not shown twice.
         let history: Vec<(String, String)> = db.chat_history(12)?.into_iter().map(|m| (m.role, m.text)).collect();
         let id = db.add_chat_message("user", &question, &[])?;
@@ -116,7 +118,8 @@ pub fn send_question(app: AppHandle, state: &AppState, question: String, format:
         let _interactive = interactive;
         let _clear = Clear;
         let st = app.state::<AppState>();
-        let done = run(&app, &st, &question, &history, &cancel, format);
+        let done = no_panic(|| Ok(run(&app, &st, &question, &history, &cancel, format)))
+            .unwrap_or_else(|e| ChatDone { entry: None, sources: Vec::new(), cancelled: false, error: Some(e.to_string()) });
         if let Some(f) = on_done {
             f(&done);
         }
@@ -135,19 +138,19 @@ fn run(app: &AppHandle, st: &AppState, question: &str, history: &[(String, Strin
     };
 
     // What is being recorded now, if anything.
-    let live = st.active.lock().unwrap().as_ref().map(|a| a.meeting_id);
+    let live = st.active.lock().as_ref().map(|a| a.meeting_id);
     let live_tail = live.and_then(|id| {
-        let db = st.db.lock().unwrap();
+        let db = st.db.lock();
         let segs = db.get_transcript(id).ok()?;
         let title = db.get_meeting(id).ok()?.title;
         Some((id, title, transcript_lines(&recent_window(&segs, LIVE_WINDOW_MS)).join("\n")))
     });
     let ctx = live_tail.as_ref().map(|(id, title, tail)| LiveContext { meeting_id: *id, title, tail });
-    let mut sources = match gather_sources(&st.db.lock().unwrap(), question, ctx.as_ref()) {
+    let mut sources = match gather_sources(&st.db.lock(), question, ctx.as_ref()) {
         Ok(s) => s,
         Err(e) => return fail(e, vec![]),
     };
-    let who = st.db.lock().unwrap().profile().map(|p| p.about_line()).unwrap_or_default();
+    let who = st.db.lock().profile().map(|p| p.about_line()).unwrap_or_default();
     let messages = chat_messages_for(question, history, &sources, format, &who);
 
     // Online notes provider if the person turned it on (their text then goes there, as for notes);
@@ -193,7 +196,7 @@ fn run(app: &AppHandle, st: &AppState, question: &str, history: &[(String, Strin
             mark_cited(&text, &mut sources);
             // One lock for both steps: taking it twice in one statement waits on itself and freezes the app.
             let saved = {
-                let db = st.db.lock().unwrap();
+                let db = st.db.lock();
                 db.add_chat_message("assistant", &text, &sources).and_then(|_| db.chat_history(1).map(|mut v| v.pop()))
             };
             match saved {
@@ -210,7 +213,7 @@ fn run(app: &AppHandle, st: &AppState, question: &str, history: &[(String, Strin
 #[tauri::command]
 pub fn chat_save_note(state: State<AppState>, question: String, text: String) -> Result<meetesh_core::Meeting> {
     let title: String = question.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
-    let db = state.db.lock().unwrap();
+    let db = state.db.lock();
     let m = db.create_meeting(Some(if title.is_empty() { "Note from Chat" } else { &title }))?;
     db.set_summary(m.id, text.trim(), "chat")
 }
@@ -223,14 +226,14 @@ pub fn chat_propose(state: State<AppState>, request: String) -> Result<Parsed> {
         return Err(Error::Other("Chat is turned off in Settings > Features.".into()));
     }
     // "this meeting" is the one being recorded, if any. Read it first: never lock two mutexes in one statement.
-    let live = state.active.lock().unwrap().as_ref().map(|a| a.meeting_id);
-    let db = state.db.lock().unwrap();
+    let live = state.active.lock().as_ref().map(|a| a.meeting_id);
+    let db = state.db.lock();
     chat_actions::propose(&db, &request, live)
 }
 
 /// Make a change the person confirmed. Returns the change that undoes it (apply that to undo), if there is one.
 #[tauri::command]
 pub fn chat_apply(state: State<AppState>, action: ChatAction) -> Result<Option<ChatAction>> {
-    let db = state.db.lock().unwrap();
+    let db = state.db.lock();
     chat_actions::apply(&db, &action)
 }

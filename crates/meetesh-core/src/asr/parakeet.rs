@@ -7,7 +7,8 @@
 //! language is passed in.
 
 use std::path::Path;
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
+use parking_lot::Mutex;
 
 use parakeet_rs::ort::environment::Environment;
 use parakeet_rs::{ExecutionConfig, ParakeetTDT, TimestampMode, Transcriber as _};
@@ -59,7 +60,6 @@ impl Transcriber for ParakeetTranscriber {
         let result = self
             .model
             .lock()
-            .unwrap()
             .transcribe_samples(audio, 16_000, 1, Some(TimestampMode::Sentences))
             .map_err(|e| perr("inference failed", e))?;
         let max_ms = (samples.len() as i64 * 1000) / 16_000;

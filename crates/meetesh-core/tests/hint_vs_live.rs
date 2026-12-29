@@ -9,7 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use meetesh_core::asr::live::{live_chunker_config, LiveTranscriber};
@@ -74,7 +75,7 @@ fn run(label: &'static str, whisper: &Arc<WhisperTranscriber>, assistant: &Arc<L
         Box::new(move || Ok(w as Arc<dyn Transcriber>)),
         move |segs| {
             let t = start.elapsed().as_secs_f64();
-            a.lock().unwrap().extend(segs.into_iter().map(|s| (t, s)));
+            a.lock().extend(segs.into_iter().map(|s| (t, s)));
         },
         move |r| {
             let _ = done_tx.send(r);
@@ -121,7 +122,7 @@ fn run(label: &'static str, whisper: &Arc<WhisperTranscriber>, assistant: &Arc<L
     session.stop();
     let report = done_rx.recv_timeout(Duration::from_secs(120)).expect("live worker finished");
 
-    let arrivals = arrivals.lock().unwrap();
+    let arrivals = arrivals.lock();
     let lags: Vec<f64> = arrivals.iter().map(|(arrived, s)| arrived - s.end_ms as f64 / 1000.0).collect();
     let n = lags.len().max(1) as f64;
     let hn = hint_runs.len().max(1) as f64;

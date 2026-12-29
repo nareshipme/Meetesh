@@ -211,7 +211,7 @@ mod tests {
     use super::*;
     use crate::audio::pipeline::RecordingSession;
     use std::sync::mpsc::channel;
-    use std::sync::Mutex;
+    use parking_lot::Mutex;
     use std::time::Duration;
 
     struct Fake {
@@ -244,7 +244,7 @@ mod tests {
             live_chunker_config(),
             queue,
             Box::new(move || Ok(Arc::new(Fake { delay: Duration::from_millis(delay_ms) }) as Arc<dyn Transcriber>)),
-            move |s| g.lock().unwrap().extend(s),
+            move |s| g.lock().extend(s),
             move |r| {
                 let _ = done_tx.send(r);
             },
@@ -265,11 +265,11 @@ mod tests {
         }
         // Recording is still running; the first segment must already arrive.
         let deadline = std::time::Instant::now() + Duration::from_secs(2);
-        while got.lock().unwrap().is_empty() && std::time::Instant::now() < deadline {
+        while got.lock().is_empty() && std::time::Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(10));
         }
-        assert_eq!(got.lock().unwrap().len(), 1, "segment should arrive before stop()");
-        let seg = got.lock().unwrap()[0].clone();
+        assert_eq!(got.lock().len(), 1, "segment should arrive before stop()");
+        let seg = got.lock()[0].clone();
         assert!((seg.start_ms - 100).abs() <= 40, "timestamp offset {}", seg.start_ms); // 300 ms lead-in minus preroll
         session.stop();
         let report = done_rx.recv_timeout(Duration::from_secs(2)).unwrap();
@@ -294,7 +294,7 @@ mod tests {
         }
         assert_eq!(session.stop().dropped_frames, 0, "test input must not overflow the queue");
         let report = done_rx.recv_timeout(Duration::from_secs(3)).unwrap();
-        let segs = got.lock().unwrap().clone();
+        let segs = got.lock().clone();
         assert_eq!(segs.len(), 3);
         assert!(segs.windows(2).all(|w| w[0].start_ms + 1_000 < w[1].start_ms + 200));
         assert!(segs[2].start_ms > 3_000, "{}", segs[2].start_ms);
@@ -322,7 +322,7 @@ mod tests {
         let live_report = done_rx.recv_timeout(Duration::from_secs(10)).unwrap();
         assert!(live_report.dropped_chunks > 0, "expected the live view to fall behind");
         assert!(live_report.needs_full_pass());
-        assert!(!got.lock().unwrap().is_empty());
+        assert!(!got.lock().is_empty());
         assert_eq!(live_report.chunks + live_report.dropped_chunks, 30);
     }
 
@@ -411,7 +411,7 @@ mod tests {
             live_chunker_config(),
             8,
             Box::new(|| Ok(Arc::new(Fake { delay: Duration::ZERO }) as Arc<dyn Transcriber>)),
-            move |s| g.lock().unwrap().extend(s),
+            move |s| g.lock().extend(s),
             move |r| {
                 let _ = done_tx.send(r);
             },
@@ -427,7 +427,7 @@ mod tests {
         }
         session.stop();
         done_rx.recv_timeout(Duration::from_secs(3)).unwrap();
-        let segs = got.lock().unwrap().clone();
+        let segs = got.lock().clone();
         assert_eq!(segs.len(), 1);
         assert_eq!(segs[0].source, crate::Source::System);
     }

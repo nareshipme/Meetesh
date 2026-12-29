@@ -6,6 +6,7 @@ use std::sync::atomic::AtomicBool;
 
 use meetesh_core::audio::import::decode_to_dir;
 use meetesh_core::{Error, Meeting, Result};
+use meetesh_core::error::no_panic;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -39,7 +40,7 @@ pub fn import_audio(app: AppHandle, path: String) -> Result<Meeting> {
 /// The work of [`import_audio`] for a file the app made itself: `delete_source` removes it once it has been decoded.
 pub fn import_file(app: AppHandle, path: PathBuf, title: String, delete_source: bool) -> Result<Meeting> {
     let st = app.state::<AppState>();
-    let meeting = st.db.lock().unwrap().start_import(&title, &st.recordings_root)?;
+    let meeting = st.db.lock().start_import(&title, &st.recordings_root)?;
     let id = meeting.id;
     let dir = PathBuf::from(&meeting.audio_dir);
     std::thread::spawn(move || {
@@ -47,14 +48,14 @@ pub fn import_file(app: AppHandle, path: PathBuf, title: String, delete_source: 
             let _ = app.emit(IMPORT_PROGRESS, ImportEvent { meeting_id: id, progress, done, error });
         };
         let cancel = AtomicBool::new(false);
-        let result = decode_to_dir(&path, &dir, &cancel, |p| emit(p, false, None));
+        let result = no_panic(|| decode_to_dir(&path, &dir, &cancel, |p| emit(p, false, None))); // a damaged file must not end the job silently
         if delete_source {
             let _ = std::fs::remove_file(&path);
         }
         let st = app.state::<AppState>();
         match result {
             Ok(imported) => {
-                let finished = st.db.lock().unwrap().finish_recording(id, imported.duration_ms as i64);
+                let finished = st.db.lock().finish_recording(id, imported.duration_ms as i64);
                 match finished {
                     Ok(_) => {
                         emit(1.0, true, None);
@@ -67,7 +68,7 @@ pub fn import_file(app: AppHandle, path: PathBuf, title: String, delete_source: 
             }
             Err(e) => {
                 // Nothing usable was made: remove the empty meeting and what was written.
-                let _ = st.db.lock().unwrap().abort_recording(id);
+                let _ = st.db.lock().abort_recording(id);
                 let _ = std::fs::remove_dir_all(&dir);
                 emit(1.0, true, Some(e.to_string()));
             }

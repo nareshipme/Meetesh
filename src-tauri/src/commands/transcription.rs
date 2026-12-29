@@ -5,6 +5,7 @@ use meetesh_core::asr::chunker::ChunkerConfig;
 use meetesh_core::asr::run::transcribe_track;
 use meetesh_core::audio::{system_dir, wav};
 use meetesh_core::{Error, Result, Source, TranscriptSegment};
+use meetesh_core::error::no_panic;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::events::{TranscribeEvent, TRANSCRIBE_PROGRESS};
@@ -12,7 +13,7 @@ use crate::state::{get_transcriber, load_transcriber, AppState, TranscriptionJob
 
 #[tauri::command]
 pub fn get_transcript(state: State<AppState>, id: i64) -> Result<Vec<TranscriptSegment>> {
-    state.db.lock().unwrap().get_transcript(id)
+    state.db.lock().get_transcript(id)
 }
 
 /// Transcribe a finished recording again. `model_id` and `language` are for this run only ("another speech model or
@@ -25,12 +26,12 @@ pub fn transcribe_meeting(app: AppHandle, id: i64, model_id: Option<String>, lan
 /// Id of the meeting being transcribed, if any (lets the UI resync after a reload).
 #[tauri::command]
 pub fn active_transcription(state: State<AppState>) -> Option<i64> {
-    state.job.lock().unwrap().as_ref().map(|j| j.meeting_id)
+    state.job.lock().as_ref().map(|j| j.meeting_id)
 }
 
 #[tauri::command]
 pub fn cancel_transcription(state: State<AppState>) {
-    if let Some(job) = state.job.lock().unwrap().as_ref() {
+    if let Some(job) = state.job.lock().as_ref() {
         job.cancel.store(true, Ordering::Relaxed);
     }
 }
@@ -42,7 +43,7 @@ pub fn start_transcription(app: &AppHandle, meeting_id: i64) -> Result<()> {
 
 fn start_transcription_with(app: &AppHandle, meeting_id: i64, model_id: Option<String>, language: Option<String>) -> Result<()> {
     let st = app.state::<AppState>();
-    let meeting = st.db.lock().unwrap().get_meeting(meeting_id)?;
+    let meeting = st.db.lock().get_meeting(meeting_id)?;
     if meeting.audio_dir.is_empty() || meeting.duration_ms == 0 {
         return Err(Error::Other("This meeting has no audio to transcribe: it is not kept after the transcript is ready (see Settings > Audio)".into()));
     }
@@ -66,7 +67,7 @@ fn start_transcription_with(app: &AppHandle, meeting_id: i64, model_id: Option<S
     }
     let cancel = Arc::new(AtomicBool::new(false));
     {
-        let mut job = st.job.lock().unwrap();
+        let mut job = st.job.lock();
         if job.is_some() {
             return Err(Error::Other("A transcription is already running".into()));
         }
@@ -79,12 +80,12 @@ fn start_transcription_with(app: &AppHandle, meeting_id: i64, model_id: Option<S
         let emit = |progress, done, cancelled, error| {
             let _ = app.emit(TRANSCRIBE_PROGRESS, TranscribeEvent { meeting_id, progress, done, cancelled, error });
         };
-        let outcome = (|| -> Result<()> {
+        let outcome = no_panic(|| {
             // A run with its own model or language loads it for this run and lets it go afterwards.
             let transcriber = if once {
                 let chosen = match &language {
                     Some(l) => meetesh_core::asr::languages::normalize(l).to_string(),
-                    None => st.db.lock().unwrap().get_setting(meetesh_core::asr::languages::SETTING).ok().flatten().unwrap_or_default(),
+                    None => st.db.lock().get_setting(meetesh_core::asr::languages::SETTING).ok().flatten().unwrap_or_default(),
                 };
                 load_transcriber(&st, &entry, &chosen)?
             } else {
@@ -119,11 +120,11 @@ fn start_transcription_with(app: &AppHandle, meeting_id: i64, model_id: Option<S
                 )?);
                 segments.sort_by_key(|s| s.start_ms);
             }
-            st.db.lock().unwrap().replace_transcript(meeting_id, &entry.id, &segments)?;
+            st.db.lock().replace_transcript(meeting_id, &entry.id, &segments)?;
             log::info!("transcribed meeting {meeting_id}: {} segments", segments.len()); // never log text
             Ok(())
-        })();
-        *st.job.lock().unwrap() = None;
+        });
+        *st.job.lock() = None;
         match outcome {
             Ok(()) => {
                 emit(1.0, true, false, None);

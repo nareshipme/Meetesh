@@ -11,7 +11,7 @@ use crate::events::{LoadState, ModelLoadEvent, MODEL_LOAD};
 use crate::state::{get_transcriber, load_assistant, AppState};
 
 fn publish(app: &AppHandle, ev: ModelLoadEvent) {
-    app.state::<AppState>().runtime.lock().unwrap().insert(ev.id.clone(), ev.clone());
+    app.state::<AppState>().runtime.lock().insert(ev.id.clone(), ev.clone());
     let _ = app.emit(MODEL_LOAD, ev);
 }
 
@@ -21,7 +21,7 @@ fn event(entry: &ModelEntry, state: LoadState) -> ModelLoadEvent {
 
 /// Forget a model's load state (after it is deleted).
 pub fn forget(app: &AppHandle, entry: &ModelEntry) {
-    app.state::<AppState>().runtime.lock().unwrap().remove(&entry.id);
+    app.state::<AppState>().runtime.lock().remove(&entry.id);
     let _ = app.emit(MODEL_LOAD, event(entry, LoadState::Idle));
 }
 

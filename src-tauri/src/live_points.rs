@@ -6,7 +6,8 @@
 //! rests longer between updates, so the processor stays free for live transcription.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use meetesh_core::assist::points::{update_points, Points, Scheduler};
@@ -48,7 +49,7 @@ impl LivePoints {
     }
 
     pub fn view(&self) -> LivePointsEvent {
-        let mut v = self.view.lock().unwrap().clone();
+        let mut v = self.view.lock().clone();
         v.enabled = self.enabled();
         v
     }
@@ -57,7 +58,7 @@ impl LivePoints {
     pub fn set_enabled(&self, app: &AppHandle, on: bool) {
         self.enabled.store(on, Ordering::Relaxed);
         let ev = {
-            let mut v = self.view.lock().unwrap();
+            let mut v = self.view.lock();
             v.enabled = on;
             v.updating = false;
             v.clone()
@@ -74,8 +75,8 @@ impl LivePoints {
         self.end();
         let pending: Arc<Mutex<Vec<TranscriptSegment>>> = Arc::default();
         let stop = Arc::new(AtomicBool::new(false));
-        *self.active.lock().unwrap() = Some(Active { pending: pending.clone(), stop: stop.clone() });
-        *self.view.lock().unwrap() = LivePointsEvent { meeting_id, enabled: self.enabled(), ..Default::default() };
+        *self.active.lock() = Some(Active { pending: pending.clone(), stop: stop.clone() });
+        *self.view.lock() = LivePointsEvent { meeting_id, enabled: self.enabled(), ..Default::default() };
 
         let (this, app) = (self.clone(), app.clone());
         std::thread::Builder::new()
@@ -86,13 +87,13 @@ impl LivePoints {
 
     /// New live transcript segments for the recording in progress.
     pub fn on_segments(&self, segments: &[TranscriptSegment]) {
-        if let Some(a) = self.active.lock().unwrap().as_ref() {
-            a.pending.lock().unwrap().extend_from_slice(segments);
+        if let Some(a) = self.active.lock().as_ref() {
+            a.pending.lock().extend_from_slice(segments);
         }
     }
 
     pub fn end(&self) {
-        if let Some(a) = self.active.lock().unwrap().take() {
+        if let Some(a) = self.active.lock().take() {
             a.stop.store(true, Ordering::Relaxed);
         }
     }
@@ -105,12 +106,12 @@ impl LivePoints {
             std::thread::sleep(TICK);
             let st = app.state::<AppState>();
             let installed = st.assist_model().map(|m| st.models.is_installed(m)).unwrap_or(false);
-            let words: usize = pending.lock().unwrap().iter().map(|s| s.text.split_whitespace().count()).sum();
+            let words: usize = pending.lock().iter().map(|s| s.text.split_whitespace().count()).sum();
             if !self.enabled() || !installed || !sched.should_start(self.now_ms(), words) {
                 continue;
             }
             sched.started();
-            let batch: Vec<TranscriptSegment> = std::mem::take(&mut *pending.lock().unwrap());
+            let batch: Vec<TranscriptSegment> = std::mem::take(&mut *pending.lock());
             self.publish(app, meeting_id, &current, true);
             let began = Instant::now();
             let outcome = (|| {
@@ -127,7 +128,7 @@ impl LivePoints {
             match outcome {
                 Ok(p) => {
                     log::info!("live points for meeting {meeting_id}: {} points in {} ms", p.points.len(), began.elapsed().as_millis());
-                    if let Err(e) = st.db.lock().unwrap().add_points_entry(meeting_id, &p.now, &p.points) {
+                    if let Err(e) = st.db.lock().add_points_entry(meeting_id, &p.now, &p.points) {
                         log::warn!("could not keep the live points with the meeting: {e}");
                     }
                     current = p;
@@ -139,7 +140,7 @@ impl LivePoints {
                         log::warn!("live points update failed: {e}");
                         warned = true;
                     }
-                    let mut p = pending.lock().unwrap();
+                    let mut p = pending.lock();
                     let mut again = batch;
                     again.append(&mut p);
                     *p = again;
@@ -152,7 +153,7 @@ impl LivePoints {
 
     fn publish(&self, app: &AppHandle, meeting_id: i64, p: &Points, updating: bool) {
         let ev = LivePointsEvent { meeting_id, enabled: self.enabled(), now: p.now.clone(), points: p.points.clone(), updating };
-        *self.view.lock().unwrap() = ev.clone();
+        *self.view.lock() = ev.clone();
         // Paired phones that are connected see the same short list (what is being discussed), never the transcript.
         if !updating && !ev.now.is_empty() {
             let mut items = vec![ev.now.clone()];

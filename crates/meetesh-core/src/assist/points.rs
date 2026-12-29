@@ -188,7 +188,8 @@ mod tests {
     use crate::assist::{Completion, GenOptions, GenStats};
     use crate::Source;
     use std::sync::atomic::AtomicBool;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
+    use parking_lot::Mutex;
 
     struct Say(&'static str, Mutex<Vec<Vec<ChatMessage>>>);
     impl Say {
@@ -201,7 +202,7 @@ mod tests {
             "fake"
         }
         fn complete(&self, m: &[ChatMessage], _o: &GenOptions, _p: &mut dyn FnMut(&str) -> bool) -> Result<Completion> {
-            self.1.lock().unwrap().push(m.to_vec());
+            self.1.lock().push(m.to_vec());
             Ok(Completion { text: self.0.to_string(), stats: GenStats::default() })
         }
     }
@@ -262,7 +263,7 @@ mod tests {
         let before = Points { now: "Old".into(), points: vec![] };
         let same = update_points(&model, &before, &[seg(0, "   ")], &run()).unwrap();
         assert_eq!(same, before);
-        assert_eq!(model.1.lock().unwrap().len(), 1, "no model request for blank lines");
+        assert_eq!(model.1.lock().len(), 1, "no model request for blank lines");
         assert!(update_points(&Say::new("   "), &Points::default(), &[seg(0, "Hi there")], &run()).is_err());
     }
 

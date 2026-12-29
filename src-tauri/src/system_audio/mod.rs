@@ -33,18 +33,18 @@ pub struct SystemAudioSupport {
 /// Why the other participants could not be heard, once the system has refused (a permission). Kept for the rest of
 /// the session so that a new recording, a pause or a resume does not make macOS ask again and again. Cleared when
 /// the person asks for it again.
-static REFUSED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+static REFUSED: parking_lot::Mutex<Option<String>> = parking_lot::Mutex::new(None);
 
 pub fn refused() -> Option<String> {
-    REFUSED.lock().unwrap().clone()
+    REFUSED.lock().clone()
 }
 
 pub fn set_refused(why: String) {
-    *REFUSED.lock().unwrap() = Some(why);
+    *REFUSED.lock() = Some(why);
 }
 
 pub fn clear_refused() {
-    *REFUSED.lock().unwrap() = None;
+    *REFUSED.lock() = None;
 }
 
 pub fn support() -> SystemAudioSupport {
@@ -107,7 +107,8 @@ pub fn start<F>(make_pusher: F) -> Result<CaptureHandle, String>
 where
     F: FnOnce(u32, u16) -> Pusher + Send + 'static,
 {
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
+    use parking_lot::Mutex;
     // The audio format is only known once the first buffer arrives, so the pusher is made then. Either route
     // may be the one that ends up delivering, so both callbacks share the one maker.
     let maker = Arc::new(Mutex::new(Some(make_pusher)));
@@ -116,7 +117,7 @@ where
         let mut pusher: Option<Pusher> = None;
         Box::new(move |samples: &[f32], rate: u32, channels: u16| {
             if pusher.is_none() {
-                if let Some(make) = maker.lock().ok().and_then(|mut m| m.take()) {
+                if let Some(make) = maker.lock().take() {
                     pusher = Some(make(rate, channels));
                 }
             }

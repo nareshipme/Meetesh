@@ -3,7 +3,8 @@
 use meetesh_core::{Error, Result};
 use meetesh_sync::{OfferInfo, Status};
 use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
+use parking_lot::Mutex;
 
 use meetesh_core::assist::chat_actions::{self, ChatAction, Parsed};
 
@@ -33,7 +34,7 @@ pub async fn set_phone_enabled(state: State<'_, AppState>, on: bool) -> Result<S
     } else {
         state.phone.stop();
     }
-    state.db.lock().unwrap().set_setting(FEATURE_KEY, if on { "on" } else { "off" })?;
+    state.db.lock().set_setting(FEATURE_KEY, if on { "on" } else { "off" })?;
     log::info!("phone connections turned {}", if on { "on" } else { "off" });
     status(&state)
 }
@@ -77,13 +78,13 @@ pub fn on_event(e: meetesh_sync::Event) {
             // confirmed on the phone; anything else is a question for the model.
             {
                 let st = app.state::<AppState>();
-                PENDING.lock().unwrap().get_or_insert_with(HashMap::new).remove(&(device_id, id));
-                let live = st.active.lock().unwrap().as_ref().map(|a| a.meeting_id);
-                let parsed = if crate::commands::features::active(&st, "chat") { Some(chat_actions::propose(&st.db.lock().unwrap(), &text, live)) } else { None };
+                PENDING.lock().get_or_insert_with(HashMap::new).remove(&(device_id, id));
+                let live = st.active.lock().as_ref().map(|a| a.meeting_id);
+                let parsed = if crate::commands::features::active(&st, "chat") { Some(chat_actions::propose(&st.db.lock(), &text, live)) } else { None };
                 match parsed {
                     Some(Ok(Parsed::Proposal { proposal })) => {
                         let shown = format!("{}\n{}", proposal.summary, proposal.detail).trim().to_string();
-                        let mut p = PENDING.lock().unwrap();
+                        let mut p = PENDING.lock();
                         let map = p.get_or_insert_with(HashMap::new);
                         if map.len() >= 50 {
                             map.clear(); // never grows without bound
@@ -123,11 +124,11 @@ pub fn on_event(e: meetesh_sync::Event) {
         Event::Confirm { device_id, id, yes } => {
             let Some(app) = APP.get().cloned() else { return };
             let st = app.state::<AppState>();
-            let pending = PENDING.lock().unwrap().get_or_insert_with(HashMap::new).remove(&(device_id, id));
+            let pending = PENDING.lock().get_or_insert_with(HashMap::new).remove(&(device_id, id));
             let text = match pending {
                 None => "Nothing was waiting for an answer.".to_string(),
                 Some(_) if !yes => "Okay, left it as it was.".to_string(),
-                Some((action, summary)) => match chat_actions::apply(&st.db.lock().unwrap(), &action) {
+                Some((action, summary)) => match chat_actions::apply(&st.db.lock(), &action) {
                     Ok(_) => format!("Done: {summary}"),
                     Err(e) => format!("Could not do it: {e}"),
                 },
@@ -144,7 +145,7 @@ pub fn on_event(e: meetesh_sync::Event) {
 /// Called once at start: phone connections come back by themselves if they were on when the app was last closed.
 pub fn resume_at_startup(app: &tauri::AppHandle) {
     use tauri::Manager;
-    let on = app.state::<AppState>().db.lock().unwrap().get_setting(FEATURE_KEY).ok().flatten().as_deref() == Some("on");
+    let on = app.state::<AppState>().db.lock().get_setting(FEATURE_KEY).ok().flatten().as_deref() == Some("on");
     if !on {
         return;
     }

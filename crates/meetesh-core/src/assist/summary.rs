@@ -380,7 +380,7 @@ mod tests {
     use crate::assist::{Completion, GenStats};
     use crate::Source;
     use std::sync::atomic::Ordering;
-    use std::sync::Mutex;
+    use parking_lot::Mutex;
 
     /// Answers by looking at the prompt, and remembers every prompt it was given.
     struct Fake {
@@ -394,7 +394,7 @@ mod tests {
             Fake { calls: Mutex::new(vec![]), reply: Box::new(reply), cancel_after: None }
         }
         fn calls(&self) -> Vec<Vec<ChatMessage>> {
-            self.calls.lock().unwrap().clone()
+            self.calls.lock().clone()
         }
     }
 
@@ -404,7 +404,7 @@ mod tests {
         }
         fn complete(&self, messages: &[ChatMessage], opts: &GenOptions, _on_piece: &mut dyn FnMut(&str) -> bool) -> Result<Completion> {
             let n = {
-                let mut c = self.calls.lock().unwrap();
+                let mut c = self.calls.lock();
                 c.push(messages.to_vec());
                 c.len()
             };
@@ -574,7 +574,7 @@ mod tests {
         }
         fn complete(&self, m: &[ChatMessage], o: &GenOptions, p: &mut dyn FnMut(&str) -> bool) -> Result<Completion> {
             if o.should_stop() {
-                *self.preempted_calls.lock().unwrap() += 1;
+                *self.preempted_calls.lock() += 1;
                 return Ok(Completion { text: String::new(), stats: GenStats { cancelled: true, preempted: !o.cancel.load(Ordering::Relaxed), ..Default::default() } });
             }
             self.inner.complete(m, o, p)
@@ -587,7 +587,7 @@ mod tests {
             yield_to: None,
             gate: Some(gate.clone()),
             cpu_bound,
-            on_pause: Some(Arc::new(move |r| events.lock().unwrap().push(r))),
+            on_pause: Some(Arc::new(move |r| events.lock().push(r))),
         }
     }
 
@@ -606,7 +606,7 @@ mod tests {
         drop(hint);
         let s = t.join().unwrap().unwrap();
         assert_eq!(s.decisions, ["Ship on Friday"], "the notes complete once the hint is done");
-        assert_eq!(*events.lock().unwrap(), vec![Some(PauseReason::Hint), None], "the UI hears about the pause and the resume");
+        assert_eq!(*events.lock(), vec![Some(PauseReason::Hint), None], "the UI hears about the pause and the resume");
     }
 
     /// Stops its first request as if a hint had just taken the processor, then behaves.
@@ -619,7 +619,7 @@ mod tests {
             "stops-once"
         }
         fn complete(&self, m: &[ChatMessage], o: &GenOptions, p: &mut dyn FnMut(&str) -> bool) -> Result<Completion> {
-            let mut done = self.stopped.lock().unwrap();
+            let mut done = self.stopped.lock();
             if !*done {
                 *done = true;
                 return Ok(Completion { text: "half a sent".into(), stats: GenStats { cancelled: true, preempted: true, ..Default::default() } });
@@ -651,7 +651,7 @@ mod tests {
         let model = Polite { inner: Fake::new(|_| GOOD.to_string()), preempted_calls: Mutex::new(0) };
         let r = summarize(&model, &[seg(0, "Hello there everyone")], "", &gated(&gate, false, events.clone()), |_, _| {});
         assert!(r.is_ok());
-        assert!(events.lock().unwrap().is_empty(), "a GPU model never waits for a recording");
+        assert!(events.lock().is_empty(), "a GPU model never waits for a recording");
         // CPU notes model: waits until the recording stops.
         let events = Arc::new(Mutex::new(vec![]));
         let run = gated(&gate, true, events.clone());
@@ -661,7 +661,7 @@ mod tests {
         assert!(!t.is_finished(), "paused while recording");
         g2.set_recording(false);
         assert!(t.join().unwrap().is_ok(), "resumes by itself after the recording");
-        assert_eq!(*events.lock().unwrap(), vec![Some(PauseReason::Recording), None]);
+        assert_eq!(*events.lock(), vec![Some(PauseReason::Recording), None]);
     }
 
     #[test]
