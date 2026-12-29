@@ -26,7 +26,7 @@ pub(crate) fn hash_key(key: &str) -> String {
 }
 
 /// Equal strings, compared without stopping at the first difference.
-fn same(a: &str, b: &str) -> bool {
+pub(crate) fn same(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     let mut diff = (a.len() != b.len()) as u8;
     for i in 0..a.len().max(b.len()) {

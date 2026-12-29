@@ -69,7 +69,7 @@ All on your own machine, with no account and no cloud.</p>
 
 **Let your AI app read your meetings.** Optional and read-only: a connector (MCP) lets Claude Desktop or Cursor ask Meetesh for your meetings, live captions, notes and search. It cannot start, stop or change anything.
 
-No MCP allowed at work? The [`meetesh-read` skill](skills/meetesh-read/SKILL.md) gives an AI assistant the same read-only answers straight from the local database, with the same switch.
+No MCP allowed at work? An AI agent can get the same read-only answers by running the `meetesh` command (`meetesh search acme pricing`) or from a web address on your computer, protected by a key. Both are under the same switch; [how to use them](docs/MCP.md#without-mcp-the-meetesh-command). The [`meetesh-read` skill](skills/meetesh-read/SKILL.md) teaches an assistant the command.
 **Find a setting fast.** Settings are grouped in five tabs, and the search box looks across all of them.
 
 <p align="center"><img src="docs/gifs/settings-search.gif" alt="Typing audio and then key in the Settings search box: only the matching settings stay" width="760"></p>

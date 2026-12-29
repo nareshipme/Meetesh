@@ -31,3 +31,7 @@ People (Settings > People) is on by default but inert until you install the voic
 ## Letting other apps read meetings (MCP)
 
 Off by default. When you turn it on (Settings > Other apps), `Meetesh --mcp` answers read-only requests from any program on this computer that runs it, for your meeting list, notes, transcripts, search and the meeting being recorded. It opens the database read-only, checks the switch on every request, and has no tools that record, stop, change or delete. Meetesh itself sends nothing anywhere; the AI app you connect decides what happens to what it reads. Other users of the same computer cannot read it unless they can read your files.
+
+The `meetesh` command (`meetesh meetings`, ...) gives the same answers under the same switch.
+
+The local web API has a second switch, off by default. While on, and while Meetesh is open, it listens on `127.0.0.1:47891` (not on the network) and answers only GET requests that carry the access key. Requests whose `Host` is not this computer are refused, so a web page cannot reach it through a DNS trick, and no CORS headers are sent. The connection is plain HTTP, which does not leave the computer. The key is kept in Meetesh's database, next to the meetings it protects; "Make a new key" replaces it.
