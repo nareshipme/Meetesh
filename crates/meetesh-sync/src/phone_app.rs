@@ -1,6 +1,6 @@
 //! What the phone app keeps and shows, without any window or microphone code, so it can be tested here.
 
-use std::sync::Mutex;
+use parking_lot::Mutex;
 
 use meetesh_core::sync::pairing::PairPayload;
 use meetesh_core::sync::protocol::ServerMsg;
@@ -112,11 +112,11 @@ impl PhoneModel {
 
     /// Say how much audio the phone still keeps (shown on its screen).
     pub fn set_kept_secs(&self, secs: u64) {
-        self.state.lock().unwrap().kept_secs = secs;
+        self.state.lock().kept_secs = secs;
     }
 
     pub fn state(&self) -> PhoneAppState {
-        self.state.lock().unwrap().clone()
+        self.state.lock().clone()
     }
 
     /// Note a question about to be sent to the laptop and return its number. Refused while the laptop is not connected
@@ -126,7 +126,7 @@ impl PhoneModel {
         if text.is_empty() {
             return Err("Type a question first.".into());
         }
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         if s.status != "connected" {
             return Err("The laptop is not connected right now.".into());
         }
@@ -139,7 +139,7 @@ impl PhoneModel {
     /// Note the yes or no for question `id`: the buttons go away at once, and the laptop's reply (what was done) replaces
     /// the answer. Refused while the laptop is not connected, or when no proposal waits on that question.
     pub fn confirm(&self, id: u32) -> Result<(), String> {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         if s.status != "connected" {
             return Err("The laptop is not connected right now.".into());
         }
@@ -153,7 +153,7 @@ impl PhoneModel {
     }
 
     pub fn set_paused(&self, paused: bool) {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         s.paused = paused;
         if paused {
             s.mic_error.clear();
@@ -162,7 +162,7 @@ impl PhoneModel {
 
     /// The microphone was opened (Ok) or could not be (Err with the reason), or was closed on purpose (Ok(false)).
     pub fn set_mic(&self, r: Result<bool, String>) {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         match r {
             Ok(open) => {
                 s.mic_open = open;
@@ -177,7 +177,7 @@ impl PhoneModel {
 
     /// Fold what the session reports into what is shown.
     pub fn apply(&self, e: &SessionEvent) {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock();
         match e {
             SessionEvent::Paired { .. } => s.pairing = false,
             SessionEvent::Connected { .. } => {

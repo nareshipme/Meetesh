@@ -7,6 +7,8 @@ repository = "https://github.com/nareshipme/Meetesh"
 description = "Local-network receiver for the Meetesh phone companion: TLS with a pinned certificate, WebSocket, pairing."
 
 [dependencies]
+# Locks that stay usable after a panic in another thread (a std Mutex would fail for every later user).
+parking_lot = "0.12"
 meetesh-core = { path = "../meetesh-core" }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "macros", "time", "io-util"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }

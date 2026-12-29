@@ -23,6 +23,8 @@ vulkan = ["meetesh-core/vulkan"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# Locks that stay usable after a panic in another thread (a std Mutex would fail for every later user).
+parking_lot = "0.12"
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-log = "2"
 log = "0.4"

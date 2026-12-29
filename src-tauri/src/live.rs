@@ -1,7 +1,8 @@
 //! Glue between the core's live transcriber and the app: saves segments, notifies the UI, and
 //! decides what happens when the recording and the live worker have both finished.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 
 use meetesh_core::asr::live::{live_chunker_config, LiveReport, LiveSettle, LiveTranscriber};
 use meetesh_core::{Source, Transcriber};
@@ -29,7 +30,7 @@ pub fn live_sink(app: &AppHandle, meeting_id: i64, model_id: String, source: Sou
             }
             let st = seg_app.state::<AppState>();
             {
-                let db = st.db.lock().unwrap();
+                let db = st.db.lock();
                 for s in &segments {
                     if let Err(e) = db.append_transcript_segment(meeting_id, &model_id, s) {
                         log::warn!("could not save live segment: {e}");
@@ -51,7 +52,7 @@ pub fn live_sink(app: &AppHandle, meeting_id: i64, model_id: String, source: Sou
             for e in &report.errors {
                 log::warn!("live transcription error: {e}");
             }
-            let settled = outcome.lock().unwrap().worker_finished(report);
+            let settled = outcome.lock().worker_finished(report);
             if let Some(report) = settled {
                 finish_live(&done_app, meeting_id, report);
             }

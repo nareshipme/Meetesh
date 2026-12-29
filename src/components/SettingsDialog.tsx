@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useDialog } from "../hooks/useDialog";
 import Tabs from "./Tabs";
 import type { useAutoHints } from "../hooks/useAutoHints";
 import type { ModelsState } from "../hooks/useModels";
@@ -24,20 +25,7 @@ interface Props {
 /** Everything you set up once: which models to use, automatic hints, and where things are. */
 export default function SettingsDialog({ ms, auto, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-
-  // Focus the dialog, close on Escape, and give focus back to whatever opened it.
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      before?.focus?.();
-    };
-  }, [onClose]);
+  useDialog(ref, onClose);
 
   const [tab, setTab] = useState("models");
   const [query, setQuery] = useState("");

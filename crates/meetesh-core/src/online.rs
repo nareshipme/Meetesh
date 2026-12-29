@@ -435,7 +435,8 @@ mod tests {
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
     use std::sync::atomic::AtomicBool;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
+    use parking_lot::Mutex;
 
     /// What the mock server saw.
     #[derive(Debug, Clone, Default)]
@@ -501,7 +502,7 @@ mod tests {
                 let mut body = vec![0u8; len];
                 reader.read_exact(&mut body).ok();
                 s.body = String::from_utf8_lossy(&body).into_owned();
-                log.lock().unwrap().push(s);
+                log.lock().push(s);
                 let r = &replies[n.min(replies.len() - 1)];
                 n += 1;
                 std::thread::sleep(Duration::from_millis(r.delay_ms));
@@ -548,7 +549,7 @@ mod tests {
         assert_eq!((c.stats.prompt_tokens, c.stats.generated_tokens), (12, 3));
         assert!(!c.stats.on_gpu);
         assert_eq!(a.model_id(), "online:some/model:free");
-        let s = seen.lock().unwrap()[0].clone();
+        let s = seen.lock()[0].clone();
         assert_eq!((s.method.as_str(), s.path.as_str()), ("POST", "/v1/chat/completions"));
         assert_eq!(s.header("authorization"), Some("Bearer SECRET-KEY-123"));
         let b: serde_json::Value = serde_json::from_str(&s.body).unwrap();
@@ -564,7 +565,7 @@ mod tests {
     fn a_named_header_is_used_for_providers_like_sarvam() {
         let (base, seen) = serve(vec![ok_text("ok")]);
         assistant(&base, Auth::Header("api-subscription-key".into())).complete(&user("x"), &opts(), &mut |_| true).unwrap();
-        let s = seen.lock().unwrap()[0].clone();
+        let s = seen.lock()[0].clone();
         assert_eq!(s.header("api-subscription-key"), Some("SECRET-KEY-123"));
         assert!(s.header("authorization").is_none());
     }
@@ -577,7 +578,7 @@ mod tests {
         let t = Instant::now();
         let c = assistant(&base, Auth::Bearer).complete(&user("x"), &opts(), &mut |_| true).unwrap();
         assert_eq!(c.text, "done");
-        assert_eq!(seen.lock().unwrap().len(), 3, "two failures, then success");
+        assert_eq!(seen.lock().len(), 3, "two failures, then success");
         assert!(t.elapsed() < Duration::from_secs(5));
     }
 
@@ -585,7 +586,7 @@ mod tests {
     fn it_gives_up_after_the_retries_with_a_plain_message() {
         let (base, seen) = serve(vec![reply(429, r#"{"error":{"message":"rate limited: Alice said hello"}}"#)]);
         let e = assistant(&base, Auth::Bearer).complete(&user("x"), &opts(), &mut |_| true).unwrap_err().to_string();
-        assert_eq!(seen.lock().unwrap().len(), 4, "the first try plus three retries");
+        assert_eq!(seen.lock().len(), 4, "the first try plus three retries");
         assert!(e.contains("busy"), "{e}");
         assert!(!e.contains("Alice"), "a 429 explanation from the provider is not repeated: {e}");
     }
@@ -598,7 +599,7 @@ mod tests {
             assert!(e.contains(needle), "{code}: {e}");
             assert!(!e.contains("SECRET-KEY-123") && !e.contains("secret meeting text") && !e.contains(&base), "{code}: {e}");
             // client errors are not retried; server errors are
-            assert_eq!(seen.lock().unwrap().len(), if code == 500 { 4 } else { 1 }, "{code}");
+            assert_eq!(seen.lock().len(), if code == 500 { 4 } else { 1 }, "{code}");
         }
         // a short provider explanation is kept for client errors, trimmed hard
         let (base, _) = serve(vec![reply(400, &serde_json::json!({"error": {"message": "x".repeat(1000)}}).to_string())]);
@@ -653,7 +654,7 @@ mod tests {
         let o = opts();
         o.cancel.store(true, Ordering::Relaxed);
         assert!(matches!(assistant(&base, Auth::Bearer).complete(&user("x"), &o, &mut |_| true), Err(Error::Cancelled)));
-        assert!(seen.lock().unwrap().is_empty());
+        assert!(seen.lock().is_empty());
     }
 
     #[test]
@@ -669,7 +670,7 @@ mod tests {
         let a = assistant(&base, Auth::Bearer);
         assert_eq!(a.list_models(false).unwrap(), ["a/tagged:free", "b/paid", "c/zero-priced", "d/no-pricing"]);
         assert_eq!(a.list_models(true).unwrap(), ["a/tagged:free", "c/zero-priced"]);
-        let s = seen.lock().unwrap()[0].clone();
+        let s = seen.lock()[0].clone();
         assert_eq!((s.method.as_str(), s.path.as_str()), ("GET", "/v1/models"));
         assert_eq!(s.header("authorization"), Some("Bearer SECRET-KEY-123"));
     }
@@ -678,7 +679,7 @@ mod tests {
     fn the_connection_check_sends_no_meeting_text() {
         let (base, seen) = serve(vec![ok_text("ok")]);
         assistant(&base, Auth::Bearer).check().unwrap();
-        let body = seen.lock().unwrap()[0].body.clone();
+        let body = seen.lock()[0].body.clone();
         assert!(body.contains("single word") && body.len() < 400, "{body}");
     }
 

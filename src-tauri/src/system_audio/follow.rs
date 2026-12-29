@@ -5,10 +5,12 @@
 //! Platform-free, so it is tested with a made-up source.
 
 use std::sync::mpsc::RecvTimeoutError;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use meetesh_core::audio::follow::{Follower, Step};
 use meetesh_core::audio::{Pusher, TARGET_RATE};
+
+use parking_lot::Mutex;
 
 use crate::capture::{run_on_thread, CaptureHandle, CHECK_EVERY};
 
@@ -37,7 +39,7 @@ impl Track {
     }
 
     pub fn push(&self, samples: &[f32], rate: u32, channels: u16) {
-        let mut t = self.0.lock().unwrap();
+        let mut t = self.0.lock();
         if t.format != (rate, channels) {
             t.format = (rate, channels);
             t.pusher.switch_source(rate, channels);
@@ -70,7 +72,7 @@ where
         let mut told_gone = false;
 
         while let Err(RecvTimeoutError::Timeout) = stop.recv_timeout(CHECK_EVERY) {
-            track.0.lock().unwrap().pusher.keep_real_time();
+            track.0.lock().pusher.keep_real_time();
             // No audio is no sign of trouble here: some systems deliver nothing while nothing plays.
             let failed = source.as_ref().is_some_and(|s| s.failed());
             let step = follower.tick(device().as_deref(), true, failed);
@@ -107,7 +109,7 @@ mod tests {
     impl Source for Fake {}
     impl Drop for Fake {
         fn drop(&mut self) {
-            self.0.lock().unwrap().push(format!("stop {}", self.1));
+            self.0.lock().push(format!("stop {}", self.1));
         }
     }
 
@@ -123,23 +125,23 @@ mod tests {
         let (d, d2, ev) = (device.clone(), device.clone(), events.clone());
         let capture = start(
             track,
-            move || Some(d.lock().unwrap().clone()),
+            move || Some(d.lock().clone()),
             move |track| {
-                let name = d2.lock().unwrap().clone();
-                ev.lock().unwrap().push(format!("start {name}"));
+                let name = d2.lock().clone();
+                ev.lock().push(format!("start {name}"));
                 // each device has its own format
                 if name == "Headphones" { track.push(&[0.1; 480], 48_000, 1) } else { track.push(&[0.1; 882], 44_100, 2) }
                 Ok(Fake(ev.clone(), name))
             },
         )
         .unwrap();
-        *device.lock().unwrap() = "Speakers".into();
+        *device.lock() = "Speakers".into();
         let deadline = Instant::now() + Duration::from_secs(10);
-        while events.lock().unwrap().len() < 3 && Instant::now() < deadline {
+        while events.lock().len() < 3 && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(20));
         }
         capture.stop();
-        assert_eq!(*events.lock().unwrap(), ["start Headphones", "stop Headphones", "start Speakers", "stop Speakers"]);
+        assert_eq!(*events.lock(), ["start Headphones", "stop Headphones", "start Speakers", "stop Speakers"]);
         // The track kept real time over the change.
         let (got, real) = (session.stop().samples as i64, origin.elapsed().as_millis() as i64 * 16);
         assert!(got <= real + 1_600 && got > real - 24_000, "{got} samples in a time of {real}");

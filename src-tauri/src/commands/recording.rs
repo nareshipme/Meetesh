@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::time::Instant;
 
 use meetesh_core::asr::live::LiveSettle;
@@ -29,14 +30,14 @@ pub fn list_input_devices(state: State<AppState>) -> Result<Vec<capture::InputDe
 /// Id of the meeting being recorded, if any (lets the UI resync after a reload).
 #[tauri::command]
 pub fn active_recording(state: State<AppState>) -> Option<i64> {
-    state.active.lock().unwrap().as_ref().map(|a| a.meeting_id)
+    state.active.lock().as_ref().map(|a| a.meeting_id)
 }
 
 /// How long the meeting being recorded has been going, in ms. The window asks because it may be opened, or show
 /// the meeting, long after the recording began.
 #[tauri::command]
 pub fn recording_elapsed(state: State<AppState>) -> Option<i64> {
-    state.active.lock().unwrap().as_ref().map(|a| a.elapsed_ms())
+    state.active.lock().as_ref().map(|a| a.elapsed_ms())
 }
 
 /// Result of starting a recording. The microphone is the recording; the other participants'
@@ -113,7 +114,7 @@ fn start_inner(
 ) -> Result<StartedRecording> {
     let app = app.clone();
     let state = app.state::<AppState>();
-    let mut active = state.active.lock().unwrap();
+    let mut active = state.active.lock();
     if active.is_some() {
         return Err(Error::Other("A recording is already in progress".into()));
     }
@@ -125,9 +126,9 @@ fn start_inner(
         }
     }
     let meeting = if resume {
-        state.db.lock().unwrap().resume_recording(meeting_id, &state.recordings_root)?
+        state.db.lock().resume_recording(meeting_id, &state.recordings_root)?
     } else {
-        state.db.lock().unwrap().begin_recording(meeting_id, &state.recordings_root)?
+        state.db.lock().begin_recording(meeting_id, &state.recordings_root)?
     };
     // Where the new part starts on the meeting's clock (nothing for a new meeting).
     let base_ms = if resume { meeting.duration_ms } else { 0 };
@@ -182,9 +183,9 @@ fn start_inner(
             let _ = session.stop();
             if resume {
                 // Put the meeting back as it was; it must not be deleted.
-                let _ = state.db.lock().unwrap().finish_recording(meeting.id, base_ms);
+                let _ = state.db.lock().finish_recording(meeting.id, base_ms);
             } else {
-                let _ = state.db.lock().unwrap().abort_recording(meeting.id);
+                let _ = state.db.lock().abort_recording(meeting.id);
             }
             state.gate.set_recording(false);
             // The usual cause is a blocked microphone; the permissions screen shows and fixes that.
@@ -213,7 +214,7 @@ fn start_inner(
         }
     }
     let meeting = if system.is_some() {
-        state.db.lock().unwrap().set_system_audio(meeting.id)?
+        state.db.lock().set_system_audio(meeting.id)?
     } else {
         meeting
     };
@@ -258,7 +259,7 @@ fn start_system_track(
     let wav = if resume { WavSink::continuing(&dir) } else { WavSink::new(&dir) };
     let mut sinks: Vec<Box<dyn FrameSink>> = vec![Box::new(wav.map_err(|e| e.to_string())?)];
     if let (Some(outcome), Some(model)) = (live, live_model) {
-        outcome.lock().unwrap().expect_another_worker();
+        outcome.lock().expect_another_worker();
         sinks.push(Box::new(live_sink(app, meeting.id, model, Source::System, outcome.clone(), base_ms)));
     }
     let session = RecordingSession::start(sinks, 256);
@@ -289,7 +290,6 @@ pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
     let rec = state
         .active
         .lock()
-        .unwrap()
         .take()
         .ok_or_else(|| Error::Other("No recording in progress".into()))?;
     state.auto_hints.end();
@@ -319,7 +319,7 @@ pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
     }
     let duration_ms = rec.base_ms + (report.samples * 1000 / TARGET_RATE as u64) as i64;
     log::info!("recording stopped for meeting {} ({} ms)", rec.meeting_id, duration_ms);
-    let meeting = state.db.lock().unwrap().finish_recording(rec.meeting_id, duration_ms)?;
+    let meeting = state.db.lock().finish_recording(rec.meeting_id, duration_ms)?;
     crate::tray::set_last_stopped(meeting.id);
     if rec.base_ms > 0 {
         crate::commands::summary::mark_notes_stale(meeting.id); // what was said now belongs in the notes
@@ -327,7 +327,7 @@ pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
     match rec.live {
         // Live transcription is finishing in the background; it decides whether a full pass is needed.
         Some(outcome) => {
-            let settled = outcome.lock().unwrap().recording_stopped();
+            let settled = outcome.lock().recording_stopped();
             if let Some(report) = settled {
                 finish_live(app, meeting.id, report);
             }
@@ -346,7 +346,7 @@ pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
 /// Merge the recording's segments into one WAV file and return its path.
 #[tauri::command]
 pub fn export_audio(state: State<AppState>, id: i64) -> Result<String> {
-    let m = state.db.lock().unwrap().get_meeting(id)?;
+    let m = state.db.lock().get_meeting(id)?;
     if m.audio_dir.is_empty() {
         return Err(Error::Other("This meeting's audio is not kept (see Settings > Audio)".into()));
     }

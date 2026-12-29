@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ListenState } from "../api";
+import { useDialog } from "../hooks/useDialog";
 
 interface Props {
   state: ListenState;
@@ -27,13 +28,16 @@ function until(ts: number | null): string {
 export default function ListeningBar({ state, onTurnOn, onTurnOff, onPause, onResume, onOpenMeeting, viewingId }: Props) {
   const [confirm, setConfirm] = useState(false);
   const [menu, setMenu] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const okRef = useRef<HTMLButtonElement>(null);
+  // The button that opens the confirmation is not on the page while it shows, so the focus is given back to the new one.
+  const openRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   // What the confirmation says about audio must be what Settings says.
   const [retention, setRetention] = useState("none");
 
   useEffect(() => {
     if (!confirm) return;
-    okRef.current?.focus();
     api.getAudioRetention().then(setRetention).catch(() => {});
   }, [confirm]);
   const keep =
@@ -42,17 +46,16 @@ export default function ListeningBar({ state, onTurnOn, onTurnOff, onPause, onRe
       : retention === "forever"
         ? "Your recordings are kept until you delete the meeting (you can change that in Settings)."
         : `Your recordings are kept for ${retention === "7d" ? "7" : "30"} days, then deleted (you can change that in Settings).`;
+  useDialog(dialogRef, () => setConfirm(false), okRef, confirm);
   useEffect(() => {
-    if (!confirm) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setConfirm(false);
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    if (wasOpen.current && !confirm) openRef.current?.focus();
+    wasOpen.current = confirm;
   }, [confirm]);
 
   if (confirm) {
     return (
       <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setConfirm(false)}>
-        <div className="modal listen-confirm" role="dialog" aria-modal="true" aria-label="Listen for meetings by itself">
+        <div ref={dialogRef} className="modal listen-confirm" role="dialog" aria-modal="true" aria-label="Listen for meetings by itself">
           <div className="modal-head">
             <h2>Listen for meetings by itself?</h2>
           </div>
@@ -89,7 +92,7 @@ export default function ListeningBar({ state, onTurnOn, onTurnOff, onPause, onRe
         <span className="muted">
           {state.error ? state.error : "Listening is off: you press Record for each meeting."}
         </span>
-        <button className="btn btn-small" onClick={() => setConfirm(true)}>
+        <button ref={openRef} className="btn btn-small" onClick={() => setConfirm(true)}>
           Listen for meetings
         </button>
       </div>

@@ -238,7 +238,7 @@ pub use engine::IndicTranscriber;
 
 #[cfg(has_parakeet)]
 mod engine {
-    use std::sync::Mutex;
+    use parking_lot::Mutex;
 
     use parakeet_rs::ort::session::Session;
     use parakeet_rs::ort::value::Tensor;
@@ -278,7 +278,7 @@ mod engine {
             let (mel, frames) = self.features.compute(samples);
             let audio = Tensor::from_array(([1usize, MELS, frames], mel)).map_err(|e| ierr("input", e))?;
             let length = Tensor::from_array(([1usize], vec![frames as i64])).map_err(|e| ierr("input", e))?;
-            let mut session = self.session.lock().unwrap();
+            let mut session = self.session.lock();
             let outputs = session
                 .run(parakeet_rs::ort::inputs!("audio_signal" => audio, "length" => length))
                 .map_err(|e| ierr("inference failed", e))?;

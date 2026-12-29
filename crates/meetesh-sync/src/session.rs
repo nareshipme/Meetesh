@@ -64,7 +64,7 @@ impl FrameStore for MemoryStore {
 /// How many live frames pass between two `Have` messages (one minute).
 const HAVE_EVERY_FRAMES: u32 = 120;
 
-pub type Store = Arc<std::sync::Mutex<dyn FrameStore>>;
+pub type Store = Arc<parking_lot::Mutex<dyn FrameStore>>;
 
 /// How to reach the laptop and who to be.
 #[derive(Debug, Clone)]
@@ -110,13 +110,13 @@ enum Cmd {
 pub struct PhoneSession {
     tx: mpsc::UnboundedSender<Cmd>,
     store: Store,
-    leftover: std::sync::Mutex<Vec<f32>>,
+    leftover: parking_lot::Mutex<Vec<f32>>,
     paused: std::sync::atomic::AtomicBool,
 }
 
 impl PhoneSession {
     pub fn start(cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send + Sync>) -> PhoneSession {
-        let store: Store = Arc::new(std::sync::Mutex::new(MemoryStore::new(MAX_PENDING_FRAMES)));
+        let store: Store = Arc::new(parking_lot::Mutex::new(MemoryStore::new(MAX_PENDING_FRAMES)));
         Self::start_with(cfg, on_event, store, new_session_id())
     }
 
@@ -125,7 +125,7 @@ impl PhoneSession {
         let (tx, rx) = mpsc::unbounded_channel();
         let kept = store.clone();
         tokio::spawn(run(cfg, on_event, rx, store, session_id));
-        PhoneSession { tx, store: kept, leftover: std::sync::Mutex::new(Vec::new()), paused: std::sync::atomic::AtomicBool::new(false) }
+        PhoneSession { tx, store: kept, leftover: parking_lot::Mutex::new(Vec::new()), paused: std::sync::atomic::AtomicBool::new(false) }
     }
 
     /// Hand over what the microphone just heard (16 kHz mono). Ignored while paused.
@@ -133,7 +133,7 @@ impl PhoneSession {
         if self.paused.load(std::sync::atomic::Ordering::Relaxed) {
             return;
         }
-        let mut left = self.leftover.lock().unwrap();
+        let mut left = self.leftover.lock();
         left.extend_from_slice(samples);
         while left.len() >= FRAME_SAMPLES {
             let rest = left.split_off(FRAME_SAMPLES);
@@ -146,14 +146,14 @@ impl PhoneSession {
     pub fn set_paused(&self, paused: bool) {
         self.paused.store(paused, std::sync::atomic::Ordering::Relaxed);
         if paused {
-            self.leftover.lock().unwrap().clear();
+            self.leftover.lock().clear();
         }
         let _ = self.tx.send(Cmd::Paused(paused));
     }
 
     /// Seconds of audio the phone still keeps (not yet confirmed by the laptop).
     pub fn kept_seconds(&self) -> u64 {
-        self.store.lock().unwrap().have().len() / 2
+        self.store.lock().have().len() / 2
     }
 
     pub fn paused(&self) -> bool {
@@ -190,7 +190,7 @@ pub fn new_session_id() -> String {
 async fn run(mut cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send + Sync>, mut rx: mpsc::UnboundedReceiver<Cmd>, store: Store, session_id: String) {
     let mut pending: VecDeque<(u32, Vec<f32>)> = VecDeque::new();
     // Numbering goes on after what the store already holds (a restarted phone app does not reuse numbers).
-    let mut seq: u32 = store.lock().unwrap().have().pairs().last().map(|p| p.1 - 1).unwrap_or(0);
+    let mut seq: u32 = store.lock().have().pairs().last().map(|p| p.1 - 1).unwrap_or(0);
     let mut paused = false;
     let mut wait = Duration::from_millis(500);
     let mut fails: u32 = 0;
@@ -295,7 +295,7 @@ async fn run(mut cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send +
                         let need = Ranges::from_pairs(ranges);
                         'upload: for (a, b) in need.chunks(40) {
                             for n in a..b {
-                                let frame = store.lock().unwrap().get(n);
+                                let frame = store.lock().get(n);
                                 if let Some(f) = frame {
                                     if client.send_late_audio(n, &f).await.is_err() {
                                         break 'upload;
@@ -309,7 +309,7 @@ async fn run(mut cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send +
                         }
                     }
                     Some(ServerMsg::Stored { session, below_seq }) if session == session_id => {
-                        store.lock().unwrap().release_below(below_seq);
+                        store.lock().release_below(below_seq);
                         on_event(SessionEvent::Stored { below_seq });
                     }
                     Some(ServerMsg::Error { message }) => {
@@ -330,13 +330,13 @@ async fn run(mut cfg: SessionConfig, on_event: Arc<dyn Fn(SessionEvent) + Send +
 /// Tell the laptop which frames the phone has stored, leaving out those still waiting to be sent live.
 async fn offer_frames(client: &mut Client, store: &Store, session: &str, pending: &VecDeque<(u32, Vec<f32>)>) -> bool {
     let waiting = Ranges::from_pairs(pending.iter().map(|(s, _)| (*s, *s + 1)));
-    let have = waiting.lacking_from(&store.lock().unwrap().have());
+    let have = waiting.lacking_from(&store.lock().have());
     client.send(&ClientMsg::Have { session: session.to_string(), ranges: have.pairs().to_vec() }).await.is_ok()
 }
 
 fn queue(pending: &mut VecDeque<(u32, Vec<f32>)>, seq: &mut u32, frame: Vec<f32>, store: &Store) {
     *seq = seq.wrapping_add(1);
-    store.lock().unwrap().put(*seq, &frame);
+    store.lock().put(*seq, &frame);
     pending.push_back((*seq, frame));
     while pending.len() > MAX_PENDING_FRAMES {
         pending.pop_front(); // the oldest is given up first; the laptop counts the gap as lost

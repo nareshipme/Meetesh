@@ -112,6 +112,7 @@ Models are described in [`crates/meetesh-core/manifest.json`](../crates/meetesh-
 
 ```bash
 cargo test --workspace      # unit and end-to-end tests, no hardware or models needed
+npm test                    # interface logic (src/**/*.test.ts), Node's own test runner
 ```
 
 Tests that run a real speech model are opt-in:

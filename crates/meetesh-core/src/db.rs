@@ -1111,6 +1111,24 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
+    #[test]
+    fn a_panic_in_a_thread_that_holds_the_database_leaves_it_usable_and_unchanged() {
+        let db = std::sync::Arc::new(parking_lot::Mutex::new(Db::open_in_memory().unwrap()));
+        let worker = db.clone();
+        let result = std::thread::spawn(move || {
+            let db = worker.lock();
+            let tx = db.conn.unchecked_transaction().unwrap();
+            tx.execute("INSERT INTO meetings (title, created_at) VALUES ('half done', 1)", []).unwrap();
+            panic!("on purpose");
+        })
+        .join();
+        assert!(result.is_err());
+
+        assert!(db.lock().list_meetings().unwrap().is_empty(), "the unfinished change must be undone");
+        db.lock().create_meeting(Some("After")).unwrap();
+        assert_eq!(db.lock().list_meetings().unwrap().len(), 1);
+    }
+
     fn tmp_root(name: &str) -> std::path::PathBuf {
         let d = std::env::temp_dir().join(format!("meetesh-db-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);

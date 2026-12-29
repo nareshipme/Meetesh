@@ -3,7 +3,8 @@
 //! the core (`assist::trigger`); this is the clock and the wiring.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::time::{Duration, Instant};
 
 use meetesh_core::assist::trigger::{AutoHintMode, TriggerConfig, TriggerDetector};
@@ -27,14 +28,14 @@ impl AutoHints {
     }
 
     pub fn mode(&self) -> AutoHintMode {
-        *self.mode.lock().unwrap()
+        *self.mode.lock()
     }
 
     /// Change the mode, also for the recording in progress.
     pub fn set_mode(&self, mode: AutoHintMode) {
-        *self.mode.lock().unwrap() = mode;
-        if let Some((det, _)) = self.current.lock().unwrap().as_ref() {
-            det.lock().unwrap().set_mode(mode);
+        *self.mode.lock() = mode;
+        if let Some((det, _)) = self.current.lock().as_ref() {
+            det.lock().set_mode(mode);
         }
     }
 
@@ -48,7 +49,7 @@ impl AutoHints {
         self.end();
         let det = Arc::new(Mutex::new(TriggerDetector::new(TriggerConfig::default(), self.mode(), has_others)));
         let stop = Arc::new(AtomicBool::new(false));
-        *self.current.lock().unwrap() = Some((det.clone(), stop.clone()));
+        *self.current.lock() = Some((det.clone(), stop.clone()));
 
         let (this, app) = (self.clone(), app.clone());
         std::thread::Builder::new()
@@ -60,12 +61,12 @@ impl AutoHints {
                     if !crate::commands::features::active(&tauri::Manager::state::<crate::state::AppState>(&app), "live_hints") {
                         continue;
                     }
-                    let trigger = det.lock().unwrap().poll(this.now_ms());
+                    let trigger = det.lock().poll(this.now_ms());
                     if let Some(t) = trigger {
                         match start_hint(&app, meeting_id, Some(t)) {
                             Ok(_) => log::info!("automatic hint for meeting {meeting_id}: {}", t.as_str()),
                             // Busy or the model is not ready: try again at the next opportunity.
-                            Err(_) => det.lock().unwrap().not_fired(),
+                            Err(_) => det.lock().not_fired(),
                         }
                     }
                 }
@@ -75,13 +76,13 @@ impl AutoHints {
 
     /// New live transcript segments for the recording in progress.
     pub fn on_segments(&self, segments: &[TranscriptSegment]) {
-        if let Some((det, _)) = self.current.lock().unwrap().as_ref() {
-            det.lock().unwrap().on_segments(segments, self.now_ms());
+        if let Some((det, _)) = self.current.lock().as_ref() {
+            det.lock().on_segments(segments, self.now_ms());
         }
     }
 
     pub fn end(&self) {
-        if let Some((_, stop)) = self.current.lock().unwrap().take() {
+        if let Some((_, stop)) = self.current.lock().take() {
             stop.store(true, Ordering::Relaxed);
         }
     }

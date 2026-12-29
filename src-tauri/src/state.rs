@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::time::Instant;
 
 use meetesh_core::asr::live::LiveSettle;
@@ -201,7 +202,7 @@ impl AppState {
 
     /// The model a slot uses (see `models::selection`): the user's choice, else the default.
     pub fn model_for(&self, slot: Role) -> Result<&ModelEntry> {
-        let chosen = self.selection.lock().unwrap().clone();
+        let chosen = self.selection.lock().clone();
         selection::resolve(&self.manifest, PROFILE, slot, |r| chosen.get(&r).cloned()).ok_or_else(|| {
             Error::Other(match slot {
                 Role::Asr => "No speech model configured".to_string(),
@@ -225,8 +226,8 @@ impl AppState {
     /// Let go of every loaded model. Called as the app quits: ggml's Metal backend aborts the process when it shuts
     /// down while a model is still alive, which showed as "Meetesh quit unexpectedly" on every quit.
     pub fn release_models(&self) {
-        self.assistants.lock().unwrap().clear();
-        self.transcriber.lock().unwrap().take();
+        self.assistants.lock().clear();
+        self.transcriber.lock().take();
     }
 
     /// The model that tells speakers apart in a finished meeting, if this device can run it.
@@ -248,8 +249,8 @@ impl AppState {
     pub fn select_model(&self, slot: Role, id: &str) -> Result<()> {
         if id.is_empty() {
             if slot == Role::Summary {
-                self.db.lock().unwrap().set_setting(&selection_key(slot), "")?;
-                self.selection.lock().unwrap().remove(&slot);
+                self.db.lock().set_setting(&selection_key(slot), "")?;
+                self.selection.lock().remove(&slot);
                 return Ok(());
             }
             return Err(Error::Other("Choose a model".into()));
@@ -258,8 +259,8 @@ impl AppState {
         if entry.role != selection::kind_of(slot) {
             return Err(Error::Other(format!("{} cannot be used for this job", entry.name)));
         }
-        self.db.lock().unwrap().set_setting(&selection_key(slot), id)?;
-        self.selection.lock().unwrap().insert(slot, id.to_string());
+        self.db.lock().set_setting(&selection_key(slot), id)?;
+        self.selection.lock().insert(slot, id.to_string());
         Ok(())
     }
 }
@@ -296,8 +297,8 @@ pub fn get_notes_assistant(app: &AppHandle) -> Result<Arc<LlamaAssistant>> {
 /// Models load independently: loading the notes model never blocks a hint on the hints model.
 pub fn load_assistant(app: &AppHandle, entry: &ModelEntry, on_progress: impl FnMut(f32) + 'static) -> Result<Arc<LlamaAssistant>> {
     let st = app.state::<AppState>();
-    let slot = st.assistants.lock().unwrap().entry(entry.id.clone()).or_default().clone();
-    let mut loaded = slot.lock().unwrap();
+    let slot = st.assistants.lock().entry(entry.id.clone()).or_default().clone();
+    let mut loaded = slot.lock();
     if let Some(a) = loaded.as_ref() {
         return Ok(a.clone());
     }
@@ -311,7 +312,7 @@ pub fn load_assistant(app: &AppHandle, entry: &ModelEntry, on_progress: impl FnM
 pub fn release_unused_assistants(app: &AppHandle) {
     let st = app.state::<AppState>();
     let keep: Vec<String> = [st.assist_model().ok(), st.summary_model().ok()].into_iter().flatten().map(|m| m.id.clone()).collect();
-    st.assistants.lock().unwrap().retain(|id, _| keep.contains(id));
+    st.assistants.lock().retain(|id, _| keep.contains(id));
 }
 
 /// Load (or reuse) the speech model. Shared by live and full-recording transcription.
@@ -319,8 +320,8 @@ pub fn get_transcriber(app: &AppHandle) -> Result<Arc<dyn Transcriber>> {
     let st = app.state::<AppState>();
     let entry = st.asr_model()?.clone();
     // The language to expect (Whisper multilingual models only). Read before taking the cache lock, in its own statement.
-    let chosen = st.db.lock().unwrap().get_setting(meetesh_core::asr::languages::SETTING).ok().flatten().unwrap_or_default();
-    let mut cached = st.transcriber.lock().unwrap();
+    let chosen = st.db.lock().get_setting(meetesh_core::asr::languages::SETTING).ok().flatten().unwrap_or_default();
+    let mut cached = st.transcriber.lock();
     if let Some(t) = cached.as_ref() {
         if t.model_id() == entry.id {
             return Ok(t.clone());

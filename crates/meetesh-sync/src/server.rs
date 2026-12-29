@@ -1,5 +1,6 @@
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use parking_lot::Mutex;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
@@ -57,7 +58,7 @@ impl ServerHandle {
     /// Where late frames (a phone catching up) are saved. With no sink (the default) they are neither asked for nor
     /// taken. A frame counts as held, and so lets the phone delete its copy, only when the sink returned true.
     pub fn set_late_sink(&self, sink: Option<LateSink>) {
-        *self.late_sink.lock().unwrap() = sink;
+        *self.late_sink.lock() = sink;
     }
     pub fn stop(&self) {
         let _ = self.stop.send(true);
@@ -135,7 +136,7 @@ async fn serve(
     let say = |m: ServerMsg| Message::text(m.to_json());
     let (device_id, name) = match ClientMsg::parse(text.as_str()) {
         Ok(ClientMsg::Hello { key, version }) if version == VERSION => {
-            let found = db.lock().unwrap().authenticate_device(&key, now());
+            let found = db.lock().authenticate_device(&key, now());
             match found {
                 Ok(Some(d)) => (d.id, d.name),
                 _ => {
@@ -147,15 +148,15 @@ async fn serve(
         Ok(ClientMsg::Pair { secret, name, version }) if version == VERSION => {
             // Lock the offer, then the database, in that order, and never across an await.
             let redeemed = {
-                let mut o = offer.lock().unwrap();
+                let mut o = offer.lock();
                 match o.as_mut() {
-                    Some(off) => off.redeem(&db.lock().unwrap(), &secret, &name, now()),
+                    Some(off) => off.redeem(&db.lock(), &secret, &name, now()),
                     None => Err(meetesh_core::Error::Other("Nothing is waiting to pair.".into())),
                 }
             };
             match redeemed {
                 Ok(key) => {
-                    let d = db.lock().unwrap().authenticate_device(&key, now()).ok().flatten();
+                    let d = db.lock().authenticate_device(&key, now()).ok().flatten();
                     let Some(d) = d else { return Err("paired but unknown".into()) };
                     ws.send(say(ServerMsg::Paired { key })).await.map_err(|e| e.to_string())?;
                     let _ = events.send(Event::Paired { device_id: d.id, name: d.name.clone() });
@@ -183,7 +184,7 @@ async fn serve(
     let mut unsaved = 0u32;
     let save = |session: &Option<String>, known: &Ranges| {
         if let Some(s) = session {
-            let _ = db.lock().unwrap().phone_frames_set(device_id, s, known);
+            let _ = db.lock().phone_frames_set(device_id, s, known);
         }
     };
     let result: Result<(), String> = async {
@@ -203,14 +204,14 @@ async fn serve(
                     None | Some(Ok(Message::Close(_))) | Some(Err(_)) => return Ok(()),
                     Some(Ok(Message::Binary(b))) => {
                         // A phone that was revoked while connected is dropped at its next frame.
-                        if !db.lock().unwrap().devices().map(|v| v.iter().any(|d| d.id == device_id && !d.revoked)).unwrap_or(false) {
+                        if !db.lock().devices().map(|v| v.iter().any(|d| d.id == device_id && !d.revoked)).unwrap_or(false) {
                             let _ = ws.send(say(ServerMsg::Error { message: "This phone was removed from the laptop.".into() })).await;
                             return Ok(());
                         }
                         let Ok((seq, late, samples)) = decode_frame(&b) else { continue };
                         if late {
                             // Catching up: only for a session the phone named, and only what is not held yet.
-                            let sink = late_sink.lock().unwrap().clone();
+                            let sink = late_sink.lock().clone();
                             if let (Some(sess), Some(sink)) = (&session, sink) {
                                 if !known.contains(seq) && sink(device_id, sess, seq, &samples) {
                                     known.insert(seq, seq + 1);
@@ -246,9 +247,9 @@ async fn serve(
                             // A new connection (or an upload that finished) says what the phone holds: remember what we
                             // hold, ask for the difference, and say how far everything is safe.
                             save(&session, &known);
-                            known = db.lock().unwrap().phone_frames(device_id, &name).unwrap_or_default();
+                            known = db.lock().phone_frames(device_id, &name).unwrap_or_default();
                             unsaved = 0;
-                            let need = if late_sink.lock().unwrap().is_some() { known.lacking_from(&Ranges::from_pairs(ranges)) } else { Ranges::new() };
+                            let need = if late_sink.lock().is_some() { known.lacking_from(&Ranges::from_pairs(ranges)) } else { Ranges::new() };
                             let below_seq = known.contiguous_from(1);
                             session = Some(name.clone());
                             ws.send(say(ServerMsg::Need { session: name.clone(), ranges: need.pairs().to_vec() })).await.map_err(|e| e.to_string())?;

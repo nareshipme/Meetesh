@@ -201,12 +201,15 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 
 **Layout**
 - [ ] Shrink the window to about 360 px wide: only the list or the meeting shows at a time, with a "← Meetings" button.
+- [ ] Keyboard in dialogs: open Settings, then press Tab about 40 times, and Shift+Tab: focus never leaves the dialog. Escape closes it and focus is back on the gear. The same for **Import an audio file** and **Listen for meetings**.
+- [ ] The box you type in on the Chat page has an outline, in light and dark mode.
 - [ ] Keyboard: Tab reaches every button and field with a visible focus ring. Try dark mode too.
 
 **Going back to an older version**
 - [ ] Quit Meetesh and copy the app data folder somewhere safe. Run `sqlite3 meetesh.db "PRAGMA user_version"` in the data folder and note the number, then `sqlite3 meetesh.db "PRAGMA user_version = 999"`. Open Meetesh: a "Meetesh cannot start" message says a newer version was used and nothing was changed, and OK closes the app. Set the noted number back: the app opens with all your meetings.
 
 **Longer run**
+- [ ] Afterwards search the log for `internal error`: there should be none. Please report any you find (the line has no meeting text).
 - [ ] Record 30+ minutes with live transcription. Watch memory in the OS monitor: it should stay flat. Afterwards search the log for `dropped` (see below): there should be no "dropped frames" warning.
 
 ## 4. Where things are
@@ -473,6 +476,8 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 1. Sidebar > **Filter**: **Group** by track, label, speaker, starred, category, date. Expected: sections named after them, "No ..." last; a meeting with two labels appears under both; the choice survives a restart.
 2. Pick **Then** a second choice. Expected: each section has sub-headings; both fold by clicking.
 3. With old meetings that have no category: **Filter** > **Suggest categories**. Expected: a list of guesses with a reason (only titles/openings that point to one); untick one, **Apply**. Expected: only the ticked ones get a category; nothing changes before Apply.
+
+The date sections around a clock change are covered by `npm test`; to see it by hand, set the computer's zone to New York and its date to Monday 2 November 2026, with a meeting recorded the day before: it is under Yesterday.
 
 ## 7f. Threads (was Tracks): name, meeting tab, priority
 

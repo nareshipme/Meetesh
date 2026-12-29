@@ -8,6 +8,7 @@ use meetesh_core::assist::track_memory::{pick_track, TrackNote};
 use meetesh_core::assist::trigger::{AutoHintMode, Trigger};
 use meetesh_core::assist::{Assistant, GenOptions};
 use meetesh_core::{Error, Result};
+use meetesh_core::error::no_panic;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::events::{HintDoneEvent, HintPieceEvent, HintSource, HINT_DONE, HINT_PIECE};
@@ -26,7 +27,7 @@ fn earlier_meetings(st: &AppState, meeting_id: i64, recent: &[meetesh_core::Tran
         return vec![];
     }
     let words = keywords(recent, 4);
-    let db = st.db.lock().unwrap();
+    let db = st.db.lock();
     let Ok(found) = db.related(meeting_id, &words, 3) else { return vec![] };
     found
         .into_iter()
@@ -55,7 +56,7 @@ fn track_note(st: &AppState, recent: &[meetesh_core::TranscriptSegment]) -> Opti
         return None;
     }
     let words = keywords(recent, 4);
-    let db = st.db.lock().unwrap();
+    let db = st.db.lock();
     pick_track(&db, &words).ok().flatten()
 }
 
@@ -78,10 +79,10 @@ pub fn start_hint(app: &AppHandle, meeting_id: i64, trigger: Option<Trigger>) ->
     if !st.models.is_installed(&entry) {
         return Err(Error::Other("Download the live assist model first".into()));
     }
-    let meeting = st.db.lock().unwrap().get_meeting(meeting_id)?;
+    let meeting = st.db.lock().get_meeting(meeting_id)?;
     let cancel = Arc::new(AtomicBool::new(false));
     {
-        let mut job = st.hint_job.lock().unwrap();
+        let mut job = st.hint_job.lock();
         if job.is_some() {
             return Err(Error::Other("A hint is already being generated".into()));
         }
@@ -95,9 +96,9 @@ pub fn start_hint(app: &AppHandle, meeting_id: i64, trigger: Option<Trigger>) ->
         let _interactive = interactive;
         let st = app.state::<AppState>();
         let mut sources: Vec<HintSource> = Vec::new();
-        let outcome = (|| -> Result<meetesh_core::assist::Completion> {
+        let outcome = no_panic(|| {
             let assistant = get_assistant(&app)?; // first use loads the model (a few seconds)
-            let segments = st.db.lock().unwrap().get_transcript(meeting_id)?;
+            let segments = st.db.lock().get_transcript(meeting_id)?;
             let recent = recent_window(&segments, CONTEXT_WINDOW_MS);
             if recent.is_empty() {
                 return Err(Error::Other("Nothing has been said yet".into()));
@@ -129,8 +130,8 @@ pub fn start_hint(app: &AppHandle, meeting_id: i64, trigger: Option<Trigger>) ->
                 let _ = app.emit(HINT_PIECE, HintPieceEvent { trigger, meeting_id, hint_id, text: so_far.clone() });
                 true
             })
-        })();
-        *st.hint_job.lock().unwrap() = None;
+        });
+        *st.hint_job.lock() = None;
 
         let done = match outcome {
             Ok(c) => {
@@ -171,7 +172,7 @@ pub fn start_hint(app: &AppHandle, meeting_id: i64, trigger: Option<Trigger>) ->
         // Keep what was said, so it can be read again after the meeting (best effort: a write problem must not lose the hint on screen).
         if let (Some(text), None, false) = (&done.text, &done.error, done.cancelled) {
             let sources: Vec<String> = done.sources.iter().map(|s| format!("{} · {}", s.title, s.day)).collect();
-            if let Err(e) = st.db.lock().unwrap().add_hint_entry(meeting_id, done.trigger, text, &sources) {
+            if let Err(e) = st.db.lock().add_hint_entry(meeting_id, done.trigger, text, &sources) {
                 log::warn!("could not keep the hint with the meeting: {e}");
             }
         }
@@ -187,12 +188,12 @@ pub fn start_hint(app: &AppHandle, meeting_id: i64, trigger: Option<Trigger>) ->
 /// What live assist said during a meeting (hints and the "now discussing" list), oldest first.
 #[tauri::command]
 pub fn meeting_assist_log(state: State<AppState>, meeting_id: i64) -> Result<Vec<meetesh_core::db::AssistEntry>> {
-    state.db.lock().unwrap().assist_log(meeting_id)
+    state.db.lock().assist_log(meeting_id)
 }
 
 #[tauri::command]
 pub fn cancel_hint(state: State<AppState>) {
-    if let Some(job) = state.hint_job.lock().unwrap().as_ref() {
+    if let Some(job) = state.hint_job.lock().as_ref() {
         job.cancel.store(true, Ordering::Relaxed);
     }
 }
@@ -206,7 +207,7 @@ pub fn assist_ready(state: State<AppState>) -> bool {
 /// Id of the meeting a hint is being generated for, if any (lets the UI resync after a reload).
 #[tauri::command]
 pub fn active_hint(state: State<AppState>) -> Option<i64> {
-    state.hint_job.lock().unwrap().as_ref().map(|j| j.meeting_id)
+    state.hint_job.lock().as_ref().map(|j| j.meeting_id)
 }
 
 /// The live list of what is being discussed (and whether it is switched on).
@@ -217,7 +218,7 @@ pub fn get_live_points(state: State<AppState>) -> crate::events::LivePointsEvent
 
 #[tauri::command]
 pub fn set_live_points(app: AppHandle, state: State<AppState>, enabled: bool) -> Result<()> {
-    state.db.lock().unwrap().set_setting(crate::live_points::SETTING_KEY, if enabled { "on" } else { "off" })?;
+    state.db.lock().set_setting(crate::live_points::SETTING_KEY, if enabled { "on" } else { "off" })?;
     state.live_points.set_enabled(&app, enabled);
     Ok(())
 }
@@ -231,7 +232,7 @@ pub fn get_auto_hints(state: State<AppState>) -> String {
 #[tauri::command]
 pub fn set_auto_hints(state: State<AppState>, mode: String) -> Result<()> {
     let mode = AutoHintMode::parse(&mode);
-    state.db.lock().unwrap().set_setting(AUTO_HINTS_KEY, mode.as_str())?;
+    state.db.lock().set_setting(AUTO_HINTS_KEY, mode.as_str())?;
     state.auto_hints.set_mode(mode);
     Ok(())
 }

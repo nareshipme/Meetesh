@@ -29,4 +29,6 @@ Other switches: `MEETESH_GPU=off` forces the CPU, and `MEETESH_LLAMA_LOGS=1` als
 
 **"Meetesh cannot start": your meetings were last opened by a newer version.** You went back to an older version of Meetesh, and it does not know how the newer one stores meetings. Nothing was changed or deleted. Install the newer version again and your meetings are there.
 
+**"Something went wrong inside Meetesh."** One job (a transcription, a hint, notes, an import) hit a bug and stopped; your meetings and the rest of the app are fine. Try it again. If it comes back, please report it with the log line that starts with "internal error": it names the place in the code and contains no meeting text.
+
 **Where is my data?** The database, recordings and models live in the app data folder (see [TESTING.md](../TESTING.md)). Deleting a meeting deletes its audio.

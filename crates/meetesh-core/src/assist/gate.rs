@@ -102,7 +102,7 @@ impl ModelGate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
+    use parking_lot::Mutex;
 
     #[test]
     fn an_interactive_job_pauses_background_work_until_it_ends() {
@@ -153,12 +153,12 @@ mod tests {
         let guard = g.begin_interactive();
         let events = Arc::new(Mutex::new(Vec::new()));
         let (g2, e2) = (g.clone(), events.clone());
-        let t = std::thread::spawn(move || g2.wait_for_turn(false, &AtomicBool::new(false), |r| e2.lock().unwrap().push(r)));
+        let t = std::thread::spawn(move || g2.wait_for_turn(false, &AtomicBool::new(false), |r| e2.lock().push(r)));
         std::thread::sleep(Duration::from_millis(120));
         assert!(!t.is_finished(), "still waiting while the hint runs");
         drop(guard);
         assert!(t.join().unwrap(), "continues once the hint is done");
-        assert_eq!(*events.lock().unwrap(), vec![Some(PauseReason::Hint), None]);
+        assert_eq!(*events.lock(), vec![Some(PauseReason::Hint), None]);
         assert!(g.wait_for_turn(false, &cancel, |_| panic!("nothing to announce when the way is clear")));
     }
 

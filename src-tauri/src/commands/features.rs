@@ -14,7 +14,7 @@ use crate::commands::assist::AUTO_HINTS_KEY;
 use crate::state::AppState;
 
 fn setting(st: &AppState, key: &str) -> Option<String> {
-    st.db.lock().unwrap().get_setting(key).ok().flatten()
+    st.db.lock().get_setting(key).ok().flatten()
 }
 
 /// The switch as stored, or the default when nothing is stored.
@@ -67,7 +67,7 @@ pub fn set_feature(app: AppHandle, state: State<AppState>, id: String, on: bool)
     }
     match f.id {
         "live_points" => {
-            state.db.lock().unwrap().set_setting(crate::live_points::SETTING_KEY, if on { "on" } else { "off" })?;
+            state.db.lock().set_setting(crate::live_points::SETTING_KEY, if on { "on" } else { "off" })?;
             state.live_points.set_enabled(&app, on);
         }
         "auto_hints" => {
@@ -80,11 +80,11 @@ pub fn set_feature(app: AppHandle, state: State<AppState>, id: String, on: bool)
             } else {
                 AutoHintMode::Off
             };
-            state.db.lock().unwrap().set_setting(AUTO_HINTS_KEY, mode.as_str())?;
+            state.db.lock().set_setting(AUTO_HINTS_KEY, mode.as_str())?;
             state.auto_hints.set_mode(mode);
         }
         "system_audio" => {
-            state.db.lock().unwrap().set_setting("perm.system_audio", if on { "on" } else { "off" })?;
+            state.db.lock().set_setting("perm.system_audio", if on { "on" } else { "off" })?;
         }
         "listen_mode" => {
             // Only "off" gets here (turning on needs the confirmation in the listening bar).
@@ -94,14 +94,14 @@ pub fn set_feature(app: AppHandle, state: State<AppState>, id: String, on: bool)
             // Only "off" gets here (turning on is refused above): keep the provider and key, stop using them.
             let mut s = crate::commands::online::load_settings(&state);
             s.enabled = false;
-            state.db.lock().unwrap().set_setting("online.notes", &s.to_json())?;
+            state.db.lock().set_setting("online.notes", &s.to_json())?;
         }
         "mcp" => {
             // Only "off" gets here (turning on is refused above); the local web API stops with it.
-            state.db.lock().unwrap().set_setting("feature.mcp", if on { "on" } else { "off" })?;
+            state.db.lock().set_setting("feature.mcp", if on { "on" } else { "off" })?;
             crate::commands::mcp::sync_api(&state)?;
         }
-        id => state.db.lock().unwrap().set_setting(&format!("feature.{id}"), if on { "on" } else { "off" })?,
+        id => state.db.lock().set_setting(&format!("feature.{id}"), if on { "on" } else { "off" })?,
     }
     log::info!("feature {id} turned {}", if on { "on" } else { "off" });
     Ok(list(&state))

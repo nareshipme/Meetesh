@@ -30,7 +30,7 @@ pub fn file_in_background(app: &AppHandle, meeting_id: i64) {
             return;
         }
         let filed = {
-            let db = st.db.lock().unwrap();
+            let db = st.db.lock();
             file_meeting(&db, &HeuristicModel, meeting_id, &Config::default())
         };
         match filed {
@@ -78,7 +78,7 @@ pub fn tracks_find(app: AppHandle, state: State<AppState>, meeting_id: Option<i6
         return Err(meetesh_core::Error::Other("Tracks of work is switched off in Settings > Features".into()));
     }
     let ids: Vec<i64> = {
-        let db = state.db.lock().unwrap();
+        let db = state.db.lock();
         match (meeting_id, redo) {
             (Some(id), _) => vec![id],
             (None, true) => db.meetings_with_transcript()?,
@@ -94,9 +94,9 @@ pub fn tracks_find(app: AppHandle, state: State<AppState>, meeting_id: Option<i6
         let _guard = FindingGuard;
         let st = app2.state::<AppState>();
         for (i, id) in ids.iter().enumerate() {
-            let before = st.db.lock().unwrap().tracks_snapshot().ok();
+            let before = st.db.lock().tracks_snapshot().ok();
             let r = {
-                let db = st.db.lock().unwrap();
+                let db = st.db.lock();
                 file_meeting(&db, &HeuristicModel, *id, &Config::default())
             };
             match r {
@@ -105,7 +105,7 @@ pub fn tracks_find(app: AppHandle, state: State<AppState>, meeting_id: Option<i6
             }
             if i == 0 {
                 // one Undo takes back the whole search
-                *st.tracks_undo.lock().unwrap() = before;
+                *st.tracks_undo.lock() = before;
             }
             let _ = app2.emit(TRACKS_FIND_PROGRESS, FindProgress { done: i + 1, total, running: i + 1 < total });
             let _ = app2.emit(TRACKS_CHANGED, ());
@@ -118,7 +118,7 @@ pub fn tracks_find(app: AppHandle, state: State<AppState>, meeting_id: Option<i6
 /// by this call. Runs off the main thread because it reads every transcript.
 #[tauri::command(async)]
 pub fn track_gather(state: State<AppState>, id: i64) -> Result<Vec<Suggestion>> {
-    let db = state.db.lock().unwrap();
+    let db = state.db.lock();
     gather::gather(&db, id, &Config::default(), 12)
 }
 
@@ -164,7 +164,7 @@ struct TitleProgress {
 pub fn tracks_write_titles(app: AppHandle, state: State<AppState>, ids: Option<Vec<i64>>) -> Result<usize> {
     let ids: Vec<i64> = match ids {
         Some(v) => v,
-        None => state.db.lock().unwrap().tracks()?.into_iter().filter(|t| t.name_source == "auto").map(|t| t.id).collect(),
+        None => state.db.lock().tracks()?.into_iter().filter(|t| t.name_source == "auto").map(|t| t.id).collect(),
     };
     if ids.is_empty() || TITLING.swap(true, Ordering::SeqCst) {
         return Ok(0);
@@ -200,16 +200,16 @@ fn write_titles(app: &AppHandle, ids: Vec<i64>) {
             Err(e) => return report(0, false, Some(e.to_string())),
         },
     };
-    let before = st.db.lock().unwrap().tracks_snapshot().ok();
+    let before = st.db.lock().tracks_snapshot().ok();
     let mut changed = false;
     let mut done = 0;
     for id in ids {
-        let input = st.db.lock().unwrap().track_title_input(id);
+        let input = st.db.lock().track_title_input(id);
         if let Ok((name, description, summary, excerpts, actions)) = input {
             let t = TrackInput { current_name: &name, description: &description, summary: &summary, excerpts: &excerpts, actions: &actions };
             match generate_track_title(assistant, &t, &run) {
                 Ok(Some(title)) => {
-                    if st.db.lock().unwrap().set_model_track_name(id, &title).unwrap_or(false) {
+                    if st.db.lock().set_model_track_name(id, &title).unwrap_or(false) {
                         changed = true;
                     }
                 }
@@ -226,7 +226,7 @@ fn write_titles(app: &AppHandle, ids: Vec<i64>) {
         let _ = app.emit(TRACKS_CHANGED, ());
     }
     if changed {
-        *st.tracks_undo.lock().unwrap() = before; // one Undo takes back every new title
+        *st.tracks_undo.lock() = before; // one Undo takes back every new title
     }
     release_unused_assistants(app);
 }
@@ -245,10 +245,10 @@ pub fn track_set_description(app: AppHandle, state: State<AppState>, id: i64, de
 /// Apply a correction: keep a copy of the tracks first (for Undo), then tell the window.
 fn correct<T>(app: &AppHandle, st: &AppState, f: impl FnOnce(&meetesh_core::Db) -> Result<T>) -> Result<T> {
     let out = {
-        let db = st.db.lock().unwrap();
+        let db = st.db.lock();
         let before = db.tracks_snapshot()?;
         let out = f(&db)?;
-        *st.tracks_undo.lock().unwrap() = Some(before);
+        *st.tracks_undo.lock() = Some(before);
         out
     };
     let _ = app.emit(TRACKS_CHANGED, ());
@@ -257,24 +257,24 @@ fn correct<T>(app: &AppHandle, st: &AppState, f: impl FnOnce(&meetesh_core::Db) 
 
 #[tauri::command]
 pub fn tracks_list(state: State<AppState>) -> Result<Vec<Track>> {
-    state.db.lock().unwrap().tracks()
+    state.db.lock().tracks()
 }
 
 #[tauri::command]
 pub fn track_detail(state: State<AppState>, id: i64) -> Result<TrackDetail> {
-    state.db.lock().unwrap().track_detail(id)
+    state.db.lock().track_detail(id)
 }
 
 /// The topic stretches of one meeting and where each was filed.
 #[tauri::command]
 pub fn meeting_tracks(state: State<AppState>, meeting_id: i64) -> Result<Vec<TrackSegment>> {
-    state.db.lock().unwrap().track_segments_of_meeting(meeting_id)
+    state.db.lock().track_segments_of_meeting(meeting_id)
 }
 
 /// Every action that came out of one meeting.
 #[tauri::command]
 pub fn meeting_actions(state: State<AppState>, meeting_id: i64) -> Result<Vec<meetesh_core::db::TrackAction>> {
-    state.db.lock().unwrap().meeting_actions(meeting_id)
+    state.db.lock().meeting_actions(meeting_id)
 }
 
 #[tauri::command]
@@ -368,28 +368,28 @@ pub fn track_set_action_done(app: AppHandle, state: State<AppState>, id: i64, do
 /// Put the tracks back as they were before the last correction. Returns whether there was anything to undo.
 #[tauri::command]
 pub fn tracks_undo(app: AppHandle, state: State<AppState>) -> Result<bool> {
-    let Some(before) = state.tracks_undo.lock().unwrap().take() else { return Ok(false) };
-    state.db.lock().unwrap().tracks_restore(&before)?;
+    let Some(before) = state.tracks_undo.lock().take() else { return Ok(false) };
+    state.db.lock().tracks_restore(&before)?;
     let _ = app.emit(TRACKS_CHANGED, ());
     Ok(true)
 }
 
 #[tauri::command]
 pub fn tracks_can_undo(state: State<AppState>) -> bool {
-    state.tracks_undo.lock().unwrap().is_some()
+    state.tracks_undo.lock().is_some()
 }
 
 /// Threads that look relevant to the person (from the profile and what is open for them) and that they have not
 /// prioritised: offered as "Suggested Now" with the reason. Nothing is changed.
 #[tauri::command]
 pub fn thread_suggestions(state: State<AppState>) -> Result<Vec<meetesh_core::tracks::relevance::ThreadSuggestion>> {
-    meetesh_core::tracks::relevance::suggest_now(&state.db.lock().unwrap())
+    meetesh_core::tracks::relevance::suggest_now(&state.db.lock())
 }
 
 /// "Not this one": stop offering a thread as Suggested Now.
 #[tauri::command]
 pub fn hide_thread_suggestion(state: State<AppState>, id: i64) -> Result<()> {
-    meetesh_core::tracks::relevance::hide_suggestion(&state.db.lock().unwrap(), id)
+    meetesh_core::tracks::relevance::hide_suggestion(&state.db.lock(), id)
 }
 
 /// Things worth a look on Home: a thread marked Now or Next that went quiet with open actions, an action of yours due
@@ -397,11 +397,11 @@ pub fn hide_thread_suggestion(state: State<AppState>, id: i64) -> Result<()> {
 #[tauri::command]
 pub fn home_nudges(state: State<AppState>) -> Result<Vec<meetesh_core::tracks::nudges::Nudge>> {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-    meetesh_core::tracks::nudges::nudges(&state.db.lock().unwrap(), now)
+    meetesh_core::tracks::nudges::nudges(&state.db.lock(), now)
 }
 
 /// Stop offering one nudge.
 #[tauri::command]
 pub fn dismiss_nudge(state: State<AppState>, key: String) -> Result<()> {
-    meetesh_core::tracks::nudges::dismiss(&state.db.lock().unwrap(), &key)
+    meetesh_core::tracks::nudges::dismiss(&state.db.lock(), &key)
 }

@@ -37,18 +37,18 @@ pub struct SystemAudioSupport {
 /// Why the other participants could not be heard, once the system has refused (a permission). Kept for the rest of
 /// the session so that a new recording, a pause or a resume does not make macOS ask again and again. Cleared when
 /// the person asks for it again.
-static REFUSED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+static REFUSED: parking_lot::Mutex<Option<String>> = parking_lot::Mutex::new(None);
 
 pub fn refused() -> Option<String> {
-    REFUSED.lock().unwrap().clone()
+    REFUSED.lock().clone()
 }
 
 pub fn set_refused(why: String) {
-    *REFUSED.lock().unwrap() = Some(why);
+    *REFUSED.lock() = Some(why);
 }
 
 pub fn clear_refused() {
-    *REFUSED.lock().unwrap() = None;
+    *REFUSED.lock() = None;
 }
 
 pub fn support() -> SystemAudioSupport {
