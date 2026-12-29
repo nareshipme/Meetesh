@@ -5,6 +5,7 @@
   --fg: #16181d;
   --muted: #667085;
   --line: #e4e7ec;
+  --border: var(--line);
   --accent: #2563eb;
   --accent-fg: #ffffff;
   --accent-soft: #e8efff;
@@ -238,6 +239,9 @@ progress { flex: 1; min-width: 100px; max-width: 320px; height: 8px; accent-colo
 .listen-points { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.5; }
 .link-btn { font: inherit; font-size: 12px; background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; text-align: center; text-decoration: underline; }
 .link-btn:hover { color: var(--fg); }
+/* A button that reads as a link: a thread's name on Home, the example questions in Chat. */
+.link { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-align: left; }
+.link:hover { text-decoration: underline; }
 
 /* Meeting notes */
 .notes { margin: 0 0 14px; max-width: 760px; }
