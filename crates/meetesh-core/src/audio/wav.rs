@@ -157,6 +157,60 @@ pub fn merge_segments(dir: &Path, out: &Path) -> Result<u64> {
     Ok(n)
 }
 
+/// Sound quieter than this counts as silence when a stretch is patched in (a frame that never arrived is exact zeros).
+pub const PATCH_SILENCE_PEAK: f32 = 0.002;
+
+fn write_segment_atomically(path: &Path, samples: &[f32]) -> Result<()> {
+    let tmp = path.with_extension("wav.tmp");
+    let mut w = WavWriter::create(&tmp, spec()).map_err(hound_err)?;
+    for s in samples {
+        w.write_sample((s.clamp(-1.0, 1.0) * i16::MAX as f32) as i16).map_err(hound_err)?;
+    }
+    w.finalize().map_err(hound_err)?;
+    fs::rename(&tmp, path)?;
+    Ok(())
+}
+
+/// Put `samples` into a finished recording at `start_ms` (phase 3b of the phone design: sound that reached the laptop
+/// late). Refuses, changing nothing, when the stretch is not entirely inside the recording or when there is real sound
+/// where it would go: it only fills silence. Each segment is rewritten as a new file and renamed over the old one, so
+/// a crash leaves every segment either old or new, never half written.
+pub fn patch_range(dir: &Path, start_ms: u64, samples: &[f32]) -> Result<()> {
+    let start = start_ms * TARGET_RATE as u64 / 1000;
+    let end = start + samples.len() as u64;
+    // (path, first sample of this segment on the recording's clock, its samples)
+    let mut touched: Vec<(PathBuf, u64, Vec<f32>)> = vec![];
+    let mut at = 0u64;
+    for p in list_segments(dir)? {
+        let len = fs::metadata(&p)?.len().saturating_sub(WAV_HEADER_BYTES) / 2;
+        if at < end && at + len > start {
+            let data = read_segment(&p)?;
+            touched.push((p, at, data));
+        }
+        at += len;
+    }
+    if end > at || samples.is_empty() {
+        return Err(Error::Other("The stretch does not lie inside the recording.".into()));
+    }
+    let overlap = |seg_start: u64, seg_len: usize| {
+        let from = start.max(seg_start) - seg_start;
+        let to = end.min(seg_start + seg_len as u64) - seg_start;
+        (from as usize, to as usize, (seg_start + from - start) as usize)
+    };
+    for (_, seg_start, data) in &touched {
+        let (from, to, _) = overlap(*seg_start, data.len());
+        if data[from..to].iter().any(|v| v.abs() > PATCH_SILENCE_PEAK) {
+            return Err(Error::Other("There is sound where the stretch would go, so it was not put there.".into()));
+        }
+    }
+    for (path, seg_start, mut data) in touched {
+        let (from, to, src) = overlap(seg_start, data.len());
+        data[from..to].copy_from_slice(&samples[src..src + (to - from)]);
+        write_segment_atomically(&path, &data)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -211,6 +265,59 @@ mod tests {
         let r = hound::WavReader::open(&out).unwrap();
         assert_eq!(r.spec().sample_rate, TARGET_RATE);
         assert_eq!(r.len(), 16_800);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_stretch_is_patched_into_silence_across_segments() {
+        let dir = tmp("patch");
+        let mut w = SegmentWriter::with_segment_seconds(&dir, 1).unwrap();
+        let mut input = tone(16_000);
+        input.extend(vec![0.0; 16_000 * 2]); // a gap of 2 s
+        input.extend(tone(16_000));
+        w.push(&input).unwrap();
+        w.finish().unwrap();
+        let patch = tone(16_000 + 8_000); // 1.5 s starting at 1.25 s: spans two segments
+        patch_range(&dir, 1250, &patch).unwrap();
+        let all: Vec<f32> = list_segments(&dir).unwrap().iter().flat_map(|p| read_segment(p).unwrap()).collect();
+        assert_eq!(all.len(), input.len(), "length unchanged");
+        let at = 20_000;
+        assert!(all[at..at + patch.len()].iter().zip(&patch).all(|(a, b)| (a - b).abs() < 1e-3));
+        assert!(all[16_000..at].iter().all(|v| *v == 0.0) && all[at + patch.len()..48_000].iter().all(|v| *v == 0.0));
+        assert!(all[..16_000].iter().zip(&input).all(|(a, b)| (a - b).abs() < 1e-3), "what was there before is untouched");
+        assert!(fs::read_dir(&dir).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().ends_with(".tmp")));
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_stretch_is_refused_over_real_sound_or_outside_the_recording() {
+        let dir = tmp("patch-refuse");
+        let mut w = SegmentWriter::with_segment_seconds(&dir, 1).unwrap();
+        let mut input = tone(16_000);
+        input.extend(vec![0.0; 16_000]);
+        w.push(&input).unwrap();
+        w.finish().unwrap();
+        let before: Vec<Vec<f32>> = list_segments(&dir).unwrap().iter().map(|p| read_segment(p).unwrap()).collect();
+        assert!(patch_range(&dir, 500, &tone(16_000)).is_err(), "half of it would land on sound");
+        assert!(patch_range(&dir, 1500, &tone(16_000)).is_err(), "runs past the end");
+        assert!(patch_range(&dir, 1000, &[]).is_err());
+        let after: Vec<Vec<f32>> = list_segments(&dir).unwrap().iter().map(|p| read_segment(p).unwrap()).collect();
+        assert_eq!(before, after, "a refusal changes nothing");
+        patch_range(&dir, 1000, &tone(16_000)).unwrap();
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_leftover_temporary_file_from_a_crash_is_ignored() {
+        let dir = tmp("patch-crash");
+        let mut w = SegmentWriter::with_segment_seconds(&dir, 1).unwrap();
+        w.push(&vec![0.0; 16_000 * 2]).unwrap();
+        w.finish().unwrap();
+        fs::write(dir.join("seg-000001.wav.tmp"), b"half written").unwrap(); // died before the rename
+        assert_eq!(list_segments(&dir).unwrap().len(), 2);
+        assert_eq!(duration_ms(&dir).unwrap(), 2000);
+        patch_range(&dir, 0, &tone(8_000)).unwrap();
+        assert_eq!(duration_ms(&dir).unwrap(), 2000);
         fs::remove_dir_all(dir).ok();
     }
 }
