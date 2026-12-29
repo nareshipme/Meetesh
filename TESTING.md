@@ -38,7 +38,7 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 - [ ] Narrow the window to about 360 px: the live screen stacks the assist area under the transcript and nothing scrolls sideways.
 
 **Meetings**
-- [ ] App opens with "No meetings yet." Click **or a meeting for notes only**: an empty meeting appears in the list and is selected, with no consent notice.
+- [ ] App opens with "No meetings yet." Click **Notes only** (under New recording): an empty meeting appears in the list and is selected, with no consent notice.
 - [ ] Edit the title and click elsewhere: the list updates. Restart the app: the title persisted.
 - [ ] **Delete** asks for confirmation and removes the meeting.
 
@@ -356,7 +356,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 - [ ] **Home lanes** (real app): mark two tracks Now and Later on the Tracks page: Home shows them in their lanes with Blocked on / Next step / Changed lines (no line for an empty one); un-mark them: the section disappears. Open actions are ordered Now, Next, Later, unmarked.
 - [ ] **Import vs live timing** (PC-1): follow the plan in `docs/bench/phone/README.md` with a real speech model and a real m4a/mp3.
-- [ ] **Audio import** (sidebar > or import an audio file, and drag-and-drop of a file onto the window; the path box is used because the app has no file picker yet). Import a short voice memo from a phone (m4a), an mp3, a flac and an ogg file: each becomes a meeting with a sensible duration and a transcript. A text file renamed to .mp3 says it is not audio.
+- [ ] **Audio import** (sidebar > Import an audio file, and drag-and-drop of a file onto the window; the path box is used because the app has no file picker yet). Import a short voice memo from a phone (m4a), an mp3, a flac and an ogg file: each becomes a meeting with a sensible duration and a transcript. A text file renamed to .mp3 says it is not audio.
 - [ ] **Hints use tracks** (needs a downloaded hint model and a few meetings with tracks). In a new recording, talk about a topic that has a track: the hint should use the track's status and open actions and the chip should name an earlier meeting. Talk about something unrelated: no track details. Note any wrong-track hint.
 - [ ] **Audio import decoder** (only when the import menu item exists). Import a short voice memo from a phone (m4a), an mp3, a flac and an ogg file: each becomes a meeting with a sensible duration and a transcript. A text file renamed to .mp3 says it is not audio.
 
@@ -428,7 +428,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 1. The meeting list shows Today / Yesterday / This week / Last week / month headings; click one to fold it, restart the app: it stays folded.
 2. Open a meeting: **Star**, pick a category (or **New category...**), type a label and press Enter; **x** on a label removes it.
-3. Sidebar: **Group: category** regroups; **Starred**, **Any category** and **Any label** filter the list; **Show all** clears them.
+3. Sidebar > **Filter**: **Group: category** regroups; **Starred**, **Any category** and **Any label** filter the list. Close **Filter** again: the button shows the number of filters and a line says "Only Starred, ..."; **Show all** clears them. Make the window short: the sidebar scrolls and meetings stay visible.
 4. **Select**, tick several: **Star**, **Category...**, **Add label + Enter** change them together; **Delete...** still asks first.
 5. Export a starred meeting to Markdown: the line under the title says starred, the category and the labels.
 
@@ -456,9 +456,9 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 ## 7e. Grouping any way, and suggested categories
 
-1. Sidebar > meeting list: **Group** by track, label, speaker, starred, category, date. Expected: sections named after them, "No ..." last; a meeting with two labels appears under both; the choice survives a restart.
+1. Sidebar > **Filter**: **Group** by track, label, speaker, starred, category, date. Expected: sections named after them, "No ..." last; a meeting with two labels appears under both; the choice survives a restart.
 2. Pick **Then** a second choice. Expected: each section has sub-headings; both fold by clicking.
-3. With old meetings that have no category: **Suggest categories**. Expected: a list of guesses with a reason (only titles/openings that point to one); untick one, **Apply**. Expected: only the ticked ones get a category; nothing changes before Apply.
+3. With old meetings that have no category: **Filter** > **Suggest categories**. Expected: a list of guesses with a reason (only titles/openings that point to one); untick one, **Apply**. Expected: only the ticked ones get a category; nothing changes before Apply.
 
 ## 7f. Threads (was Tracks): name, meeting tab, priority
 
