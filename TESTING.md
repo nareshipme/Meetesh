@@ -38,7 +38,7 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 - [ ] Narrow the window to about 360 px: the live screen stacks the assist area under the transcript and nothing scrolls sideways.
 
 **Meetings**
-- [ ] App opens with "No meetings yet." Click **or a meeting for notes only**: an empty meeting appears in the list and is selected, with no consent notice.
+- [ ] App opens with "No meetings yet." Click **Notes only** (under New recording): an empty meeting appears in the list and is selected, with no consent notice.
 - [ ] Edit the title and click elsewhere: the list updates. Restart the app: the title persisted.
 - [ ] **Delete** asks for confirmation and removes the meeting.
 
@@ -56,7 +56,12 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 - [ ] On a notes-only meeting, **● Record** still works and shows the consent notice.
 - [ ] The OS may ask for microphone permission. Allow it.
 - [ ] The timer counts up and the level meter moves when you talk and falls when you are quiet.
+- [ ] While recording, open another meeting and come back, and close the window and reopen it from the menu bar icon: the timer goes on from when the recording began, not from 0:00. The same for a recording that listening started by itself. **Continue recording** counts on from the earlier length.
 - [ ] The microphone dropdown lists your devices. Choosing a non-default one records from it.
+- [ ] **Microphone changes, "Default microphone":** start recording, then connect Bluetooth headphones and make them the system's input: within a few seconds a message names them, and what you say appears in the transcript. Disconnect them: a message names the built-in microphone and the transcript carries on, with times that match the timer.
+- [ ] **Microphone changes, picked by name:** pick the headphones in the list, record, and disconnect them: the same, on the default microphone. Changing only the system's input does not move a recording from a microphone you picked.
+- [ ] Stop the recording: the OS microphone indicator goes off (also with a microphone picked by name).
+- [ ] No microphone at all (a desktop with one USB microphone, unplugged while recording): a message says nothing is recorded; plug it in again and the recording carries on.
 - [ ] The sidebar shows a red dot next to the recording meeting. **Delete** is disabled while recording.
 
 **Live transcription** (model installed, while recording)
@@ -238,6 +243,7 @@ Needs the speech model installed. Use a real microphone; a second person (or a v
 - [ ] During an automatic meeting press Stop yourself: it stops. Keep talking: no new meeting starts for 30 minutes.
 - [ ] **Pause > 30 minutes**: the bar says "paused until ...", the OS microphone indicator goes off. **Resume** brings it back. Quit and reopen the app while paused or on: it comes back listening (not paused) if it was on.
 - [ ] Press **Record** yourself while listening: your recording is used (nothing is started twice), and listening carries on afterwards.
+- [ ] With listening on, connect or disconnect headphones (so that the system's input changes), then talk for a minute: a meeting still starts by itself.
 - [ ] Settings > Features > **Listen for meetings by itself** off: the bar goes to "Listening is off" and the microphone indicator goes off.
 - [ ] Block the microphone (system settings) and turn listening on: the bar says why it is off; no crash.
 - [ ] **macOS, the other participants refused:** turn listening on and refuse the permission prompt: listening stays on with the microphone alone, the bar says only the microphone is heard, and macOS does not ask again when you pause and resume or a meeting ends. Switch listening off and on: it asks once more.
@@ -345,6 +351,13 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 - [ ] **New sidebar.** Ctrl/Cmd+K focuses search; "Recording now" appears while recording and opens that meeting; Meetings and Tracks switch the main area; tracks you mark Now or Next on the Tracks page appear under "Now and next" and open that track; the narrow-window layout still shows one pane at a time.
 - [ ] **MCP tracks.** Turn on Settings > Other apps, add Meetesh to Claude Desktop with the line shown there, and ask "list my Meetesh tracks", "what is the status of <a track>?" and "what is still open?". The answers match the Tracks page. Turn the switch off: the next question says Meetesh is not sharing.
 
+## 6k. The `meetesh` command and the local web address (no MCP)
+- [ ] **Command.** Turn on Settings > Other apps, copy the Command text, and run its first line in a terminal: your meetings are listed and no window opens. `show <id>`, `search <word>`, `live` during a recording, and `help` work. Turn the switch off: it says Meetesh is not sharing meetings.
+- [ ] **Command, Windows.** The same in PowerShell (with `| Out-String`) and typed directly in a terminal: the answer appears.
+- [ ] **Opening the app still works** from the Dock, Start menu or launcher (no arguments: the window opens).
+- [ ] **Web address.** Turn on web address, copy the text, run its curl example: your meetings are listed. Without the header, or after **Make a new key** with the old one: 401. Restart Meetesh: it works again with the same key. Turn it off: the connection is refused.
+- [ ] **From an agent.** Paste each text into an AI agent and ask "what did we decide in my last meeting?".
+
 ## 6j. Meetesh read skill (no MCP)
 - [ ] Settings > Other apps is off. Run `cargo run -q -p meetesh-core --example meetesh_read -- "<meetesh.db>" list_meetings` on a copy of the database: it prints "Meetesh is not sharing meetings". Turn the switch on and run it again: the list appears.
 - [ ] With the switch on, ask an assistant that has `skills/meetesh-read` "what is the status of <a track>?" on a copy of the database: the answer matches the Tracks page.
@@ -355,7 +368,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 - [ ] **Home lanes** (real app): mark two tracks Now and Later on the Tracks page: Home shows them in their lanes with Blocked on / Next step / Changed lines (no line for an empty one); un-mark them: the section disappears. Open actions are ordered Now, Next, Later, unmarked.
 - [ ] **Import vs live timing** (PC-1): follow the plan in `docs/bench/phone/README.md` with a real speech model and a real m4a/mp3.
-- [ ] **Audio import** (sidebar > or import an audio file, and drag-and-drop of a file onto the window; the path box is used because the app has no file picker yet). Import a short voice memo from a phone (m4a), an mp3, a flac and an ogg file: each becomes a meeting with a sensible duration and a transcript. A text file renamed to .mp3 says it is not audio.
+- [ ] **Audio import** (sidebar > Import an audio file, and drag-and-drop of a file onto the window; the path box is used because the app has no file picker yet). Import a short voice memo from a phone (m4a), an mp3, a flac and an ogg file: each becomes a meeting with a sensible duration and a transcript. A text file renamed to .mp3 says it is not audio.
 - [ ] **Hints use tracks** (needs a downloaded hint model and a few meetings with tracks). In a new recording, talk about a topic that has a track: the hint should use the track's status and open actions and the chip should name an earlier meeting. Talk about something unrelated: no track details. Note any wrong-track hint.
 - [ ] **Audio import decoder** (only when the import menu item exists). Import a short voice memo from a phone (m4a), an mp3, a flac and an ogg file: each becomes a meeting with a sensible duration and a transcript. A text file renamed to .mp3 says it is not audio.
 
@@ -427,7 +440,7 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 1. The meeting list shows Today / Yesterday / This week / Last week / month headings; click one to fold it, restart the app: it stays folded.
 2. Open a meeting: **Star**, pick a category (or **New category...**), type a label and press Enter; **x** on a label removes it.
-3. Sidebar: **Group: category** regroups; **Starred**, **Any category** and **Any label** filter the list; **Show all** clears them.
+3. Sidebar > **Filter**: **Group: category** regroups; **Starred**, **Any category** and **Any label** filter the list. Close **Filter** again: the button shows the number of filters and a line says "Only Starred, ..."; **Show all** clears them. Make the window short: the sidebar scrolls and meetings stay visible.
 4. **Select**, tick several: **Star**, **Category...**, **Add label + Enter** change them together; **Delete...** still asks first.
 5. Export a starred meeting to Markdown: the line under the title says starred, the category and the labels.
 
@@ -455,9 +468,9 @@ Needs a key from OpenRouter (openrouter.ai/keys, free models), Sarvam (dashboard
 
 ## 7e. Grouping any way, and suggested categories
 
-1. Sidebar > meeting list: **Group** by track, label, speaker, starred, category, date. Expected: sections named after them, "No ..." last; a meeting with two labels appears under both; the choice survives a restart.
+1. Sidebar > **Filter**: **Group** by track, label, speaker, starred, category, date. Expected: sections named after them, "No ..." last; a meeting with two labels appears under both; the choice survives a restart.
 2. Pick **Then** a second choice. Expected: each section has sub-headings; both fold by clicking.
-3. With old meetings that have no category: **Suggest categories**. Expected: a list of guesses with a reason (only titles/openings that point to one); untick one, **Apply**. Expected: only the ticked ones get a category; nothing changes before Apply.
+3. With old meetings that have no category: **Filter** > **Suggest categories**. Expected: a list of guesses with a reason (only titles/openings that point to one); untick one, **Apply**. Expected: only the ticked ones get a category; nothing changes before Apply.
 
 ## 7f. Threads (was Tracks): name, meeting tab, priority
 

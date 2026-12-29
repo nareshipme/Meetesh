@@ -7,5 +7,9 @@ fn main() {
     if args.iter().any(|a| a == "--mcp") {
         std::process::exit(meetesh_lib::run_mcp(&args));
     }
+    // `meetesh meetings`, `meetesh search ...`: the same answers as text, for an AI agent without MCP.
+    if meetesh_lib::is_command(&args) {
+        std::process::exit(meetesh_lib::run_command(&args));
+    }
     meetesh_lib::run()
 }

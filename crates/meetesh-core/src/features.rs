@@ -108,7 +108,7 @@ pub const FEATURES: &[Feature] = &[
     Feature {
         id: "mcp",
         name: "Let other apps read my meetings",
-        description: "Lets an AI app you set up (Claude Desktop, Cursor, ...) ask Meetesh for your meetings, live captions, notes and search through an MCP connection. Read-only: it cannot start or stop recording or change anything.",
+        description: "Lets an AI app you set up (Claude Desktop, Cursor, ...) ask Meetesh for your meetings, live captions, notes and search, through MCP, a command or a local web address. Read-only: it cannot start or stop recording or change anything.",
         group: Group::Privacy,
         default_on: false,
         needs: &[],

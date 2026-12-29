@@ -3,9 +3,11 @@
 //! Rule (NFR-22): no windowing, no OS-specific audio, no Tauri here.
 //! Platform specifics live behind traits in the shell crates.
 
+pub mod api;
 pub mod asr;
 pub mod assist;
 pub mod audio;
+pub mod cli;
 pub mod db;
 pub mod diarize;
 pub mod error;

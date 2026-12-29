@@ -73,6 +73,10 @@ pub struct Pusher {
     resampler: Resampler,
     scratch: Vec<f32>,
     gaps: Option<(Instant, GapFiller)>,
+    /// When the last audio (or the silence standing in for it) ended.
+    last_end: Instant,
+    /// The source was replaced and has not delivered yet: silence goes in before its first audio.
+    resuming: bool,
 }
 
 /// Cloneable, 'static source of `Pusher`s, so a capture thread can create its own once it
@@ -91,6 +95,8 @@ impl PusherFactory {
             resampler: Resampler::new(sample_rate, channels),
             scratch: Vec::new(),
             gaps: None,
+            last_end: Instant::now(),
+            resuming: false,
         }
     }
 }
@@ -101,6 +107,34 @@ impl Pusher {
     pub fn fill_gaps_from(mut self, origin: Instant) -> Self {
         self.gaps = Some((origin, GapFiller::default()));
         self
+    }
+
+    /// Carry on from another source (the microphone changed), which may have another format. The time without
+    /// audio in between becomes silence, so what is said afterwards keeps its place in time.
+    pub fn switch_source(&mut self, sample_rate: u32, channels: u16) {
+        self.resampler = Resampler::new(sample_rate, channels);
+        self.resuming = true;
+    }
+
+    /// Stand in for a source that is gone: silence from the last audio up to now. Call it regularly while there
+    /// is no source, so the track keeps real time and the sinks notice that the talking has ended.
+    pub fn pad_to_now(&mut self) {
+        self.pad(Instant::now(), 0);
+    }
+
+    /// Silence from the end of the last audio up to `incoming` samples before `now`.
+    fn pad(&mut self, now: Instant, incoming: usize) {
+        let elapsed = now.saturating_duration_since(self.last_end).as_millis() as u64 * TARGET_RATE as u64 / 1000;
+        self.send_silence(elapsed.saturating_sub(incoming as u64) as usize);
+        self.last_end = now;
+    }
+
+    fn send_silence(&self, mut samples: usize) {
+        while samples > 0 {
+            let n = samples.min(TARGET_RATE as usize); // at most one second per frame
+            self.send(vec![0.0; n]);
+            samples -= n;
+        }
     }
 
     fn send(&self, frame: Vec<f32>) {
@@ -120,13 +154,14 @@ impl Pusher {
             return;
         }
         if let Some((origin, filler)) = self.gaps.as_mut() {
-            let mut gap = filler.gap_before(origin.elapsed().as_millis() as u64, self.scratch.len());
-            while gap > 0 {
-                let n = gap.min(TARGET_RATE as usize); // at most one second per frame
-                self.send(vec![0.0; n]);
-                gap -= n;
-            }
+            let gap = filler.gap_before(origin.elapsed().as_millis() as u64, self.scratch.len());
+            self.send_silence(gap);
         }
+        let now = Instant::now();
+        if std::mem::take(&mut self.resuming) {
+            self.pad(now, self.scratch.len());
+        }
+        self.last_end = now;
         let frame = std::mem::take(&mut self.scratch);
         self.send(frame);
     }
@@ -291,5 +326,27 @@ mod tests {
         let n = report.samples as i64;
         assert!((n - 24_000).abs() < 2_000, "about 1.5 s in total, got {n}");
         assert!(got.lock().unwrap()[..16_000].iter().all(|s| *s == 0.0), "the quiet start is silence");
+    }
+
+    #[test]
+    fn a_replaced_source_keeps_real_time_and_its_own_format() {
+        let got = Arc::new(Mutex::new(vec![]));
+        let session = RecordingSession::start(vec![Box::new(Collect(got.clone()))], 256);
+        let mut p = session.pusher(16_000, 1);
+        p.push_interleaved(&[0.5; 1_600]);
+        // The first microphone went away two seconds ago; half of that was filled while waiting.
+        p.last_end = Instant::now() - std::time::Duration::from_millis(1_000);
+        p.pad_to_now();
+        p.last_end = Instant::now() - std::time::Duration::from_millis(1_000);
+        p.switch_source(48_000, 2);
+        p.push_interleaved(&[0.5; 9_600]); // 100 ms of 48 kHz stereo
+        p.push_interleaved(&[0.5; 9_600]); // steady audio afterwards: nothing is added
+        let report = session.stop();
+        // 100 ms + 1 s + (1 s, of which the last 100 ms is the new audio) + 100 ms
+        let n = report.samples as i64;
+        assert!((n - 35_200).abs() < 1_000, "about 2.2 s in total, got {n}");
+        let got = got.lock().unwrap();
+        assert!(got[1_700..30_000].iter().all(|s| *s == 0.0), "the time without a microphone is silence");
+        assert!(got[got.len() - 1_000..].iter().all(|s| *s > 0.4), "the new microphone is heard");
     }
 }
