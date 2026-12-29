@@ -352,10 +352,19 @@ fn now() -> i64 {
         .unwrap_or(0)
 }
 
+fn version_of(conn: &Connection) -> Result<u32> {
+    Ok(conn.pragma_query_value(None, "user_version", |r| r.get(0))?)
+}
+
 impl Db {
-    /// Open (or create) a database file and bring it to the latest schema.
+    /// Open (or create) a database file and bring it to the latest schema. A file already used by a newer
+    /// version is refused before anything is written to it: this build does not know what its tables mean.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let conn = Connection::open(path)?;
+        let (found, known) = (version_of(&conn)? as usize, MIGRATIONS.len());
+        if found > known {
+            return Err(Error::NewerDatabase { found, known });
+        }
         // WAL: crash-safe, readers don't block the writer (NFR-09).
         conn.pragma_update(None, "journal_mode", "WAL")?;
         Self::init(conn)
@@ -387,7 +396,7 @@ impl Db {
     }
 
     pub fn schema_version(&self) -> Result<u32> {
-        Ok(self.conn.pragma_query_value(None, "user_version", |r| r.get(0))?)
+        version_of(&self.conn)
     }
 
     fn migrate(&self) -> Result<()> {
@@ -1075,6 +1084,30 @@ mod tests {
         let db = Db::open(&path).unwrap();
         assert_eq!(db.list_meetings().unwrap().len(), 1);
         assert_eq!(db.schema_version().unwrap() as usize, MIGRATIONS.len());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_database_from_a_newer_version_is_refused_and_left_untouched() {
+        let dir = tmp_root("newer");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.db");
+        let newer = MIGRATIONS.len() + 1;
+        {
+            let db = Db::open(&path).unwrap();
+            db.create_meeting(Some("Kept")).unwrap();
+            db.conn.pragma_update(None, "user_version", newer as u32).unwrap();
+        }
+        let before = std::fs::read(&path).unwrap();
+
+        let err = Db::open(&path).err().expect("a newer database must be refused");
+        assert!(matches!(err, Error::NewerDatabase { found, known } if found == newer && known == MIGRATIONS.len()), "{err}");
+        assert_eq!(std::fs::read(&path).unwrap(), before, "the file must not change");
+
+        // The version that made it can still open it, with everything in it.
+        let conn = Connection::open(&path).unwrap();
+        assert_eq!(conn.query_row("SELECT title FROM meetings", [], |r| r.get::<_, String>(0)).unwrap(), "Kept");
+        drop(conn);
         std::fs::remove_dir_all(dir).ok();
     }
 

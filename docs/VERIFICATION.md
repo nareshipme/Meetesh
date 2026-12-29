@@ -51,6 +51,7 @@ Rule: when someone reports a manual result, update this table in the same change
 | **Features list** (switches that stop each feature where it is used) | TESTING.md: Features | Rules unit-tested; mock-backend UI checks (21) | Not yet |
 | **Installers** (macOS Apple silicon and Intel, Windows, Linux) | Install each and run it: README "Install" | CI builds all four from the v0.1.0 tag (Apple silicon is cross-built on an Intel runner, ad-hoc signed; Intel Mac builds without Parakeet); sizes and file types checked | **Not yet run on any real machine.** The Apple silicon app has never been started; the Intel build was proven to compile on a real Intel Mac runner |
 | **Downloads on a blocked network** (mirror address, proxy, system certificates, connection test, download by hand) | TESTING.md: Downloads on a blocked network | Unit tests with a local server (mirror, checksum still enforced, connection check, file check, wording of failures); mock-backend UI checks | Not yet. Not tried on a real blocked or TLS-inspecting network; the maintainer reported Hugging Face unreachable |
+| **Going back to an older version** (a database from a newer version is refused, with a message) | TESTING.md: Going back to an older version | Core test (refused, file unchanged); real app on Linux with a database marked newer (message shown, OK closed it, file unchanged) | Not yet |
 | Packaged macOS build (macOS 13+, Info.plist microphone text) | Build a bundle and run it | Config only | Not yet |
 
 ## Log

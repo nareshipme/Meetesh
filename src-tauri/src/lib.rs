@@ -18,6 +18,7 @@ mod live_points;
 mod os_permissions;
 mod runtime;
 mod mcp;
+mod startup_error;
 mod state;
 mod system_audio;
 mod tray;
@@ -42,7 +43,11 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            let state = AppState::open(&app.path().app_data_dir()?)?;
+            let data_dir = app.path().app_data_dir()?;
+            let state = match AppState::open(&data_dir) {
+                Ok(state) => state,
+                Err(e) => startup_error::show_and_exit(&e, &data_dir),
+            };
             app.manage(state);
             // Delete audio kept past the number of days the person chose.
             commands::retention::sweep(app.handle());
