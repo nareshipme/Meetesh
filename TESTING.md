@@ -199,6 +199,8 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 
 **Layout**
 - [ ] Shrink the window to about 360 px wide: only the list or the meeting shows at a time, with a "← Meetings" button.
+- [ ] Keyboard in dialogs: open Settings, then press Tab about 40 times, and Shift+Tab: focus never leaves the dialog. Escape closes it and focus is back on the gear. The same for **Import an audio file** and **Listen for meetings**.
+- [ ] The box you type in on the Chat page has an outline, in light and dark mode.
 - [ ] Keyboard: Tab reaches every button and field with a visible focus ring. Try dark mode too.
 
 **Going back to an older version**

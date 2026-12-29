@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useDialog } from "../hooks/useDialog";
 
 interface Props {
   busy: boolean;
@@ -9,16 +10,13 @@ interface Props {
 /** Ask for the path of an audio file. Dropping a file on the window does the same without this dialog. */
 export default function ImportDialog({ busy, onImport, onClose }: Props) {
   const [path, setPath] = useState("");
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
+  const form = useRef<HTMLFormElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  useDialog(form, onClose, field);
   return (
     <div className="modal-backdrop">
       <form
+        ref={form}
         className="modal"
         role="dialog"
         aria-modal="true"
@@ -35,7 +33,7 @@ export default function ImportDialog({ busy, onImport, onClose }: Props) {
         </p>
         <label>
           Path to the file
-          <input ref={ref} type="text" value={path} onChange={(e) => setPath(e.target.value)} placeholder="/home/you/voice-memo.m4a" />
+          <input ref={field} type="text" value={path} onChange={(e) => setPath(e.target.value)} placeholder="/home/you/voice-memo.m4a" />
         </label>
         <div className="modal-actions">
           <button type="button" className="btn" onClick={onClose}>
