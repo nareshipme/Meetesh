@@ -8,6 +8,11 @@ on:
     paths-ignore: ["**.md", "docs/**", ".github/workflows/release.yml"]
   workflow_dispatch: # also lets you run the heavy real-model job below by hand
 
+# A new push to a pull request stops the run it replaces, which frees its machines. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
     strategy:
@@ -29,6 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "${{ matrix.os == 'macos-latest' && 'aarch64-apple-ios' || '' }}" }
       - uses: Swatinem/rust-cache@v2
         with:
           # the macOS suffix drops a cache whose CMake build was configured with OpenSSL found
@@ -49,6 +55,12 @@ jobs:
       - name: GPU probe builds (Metal)
         if: matrix.os == 'macos-latest'
         run: cargo build -p meetesh-core --example gpu_probe --features metal
+      # NFR-22: the platform-neutral core must keep compiling for iOS (needs Apple's SDK, so a Mac). It is a step
+      # here and not a job of its own because GitHub is short of Mac machines: a job that gets none within 15
+      # minutes is cancelled and turns the run red. Keep it to one Mac job per run.
+      - name: Core compiles for iOS
+        if: matrix.os == 'macos-latest'
+        run: cargo check -p meetesh-core -p meetesh-sync --target aarch64-apple-ios
       # Real transcription of the spoken fixture with the tiny model (NFR-16).
       - name: Whisper fixture test
         if: matrix.os == 'ubuntu-24.04'
@@ -137,19 +149,17 @@ jobs:
           cargo run -p meetesh-core --features vulkan --example gpu_probe
           if ($LASTEXITCODE -eq 2) { exit 0 }
 
-  # NFR-22: the platform-neutral core must keep compiling for mobile targets.
-  # Not yet verified in CI; allowed to fail until the first run shows what is needed.
-  core-mobile:
-    runs-on: macos-latest
-    continue-on-error: true
+  # NFR-22: the platform-neutral core must keep compiling for Android too (iOS is a step of the macOS job above).
+  core-android:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with: { targets: "aarch64-apple-ios,aarch64-linux-android" }
-      - run: cargo check -p meetesh-core -p meetesh-sync --target aarch64-apple-ios
+        with: { targets: "aarch64-linux-android" }
+      - uses: Swatinem/rust-cache@v2
       - name: Android (needs the NDK clang for the bundled SQLite)
         run: |
-          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin"
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android24-clang"
           export AR_aarch64_linux_android="$NDK_BIN/llvm-ar"
           cargo check -p meetesh-core -p meetesh-sync --target aarch64-linux-android
