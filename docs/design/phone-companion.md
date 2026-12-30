@@ -186,7 +186,7 @@ When a meeting is recorded with the phone as its microphone, live frames are wri
 |---|---|---|
 | **M1** | (core half done: table, `PhoneSource`, tests; the shell does not write it yet) Table `meeting_phone_source`, written from the shell when a phone-microphone recording starts and finished when it stops; pure function `time_of_frame(source, seq) -> Option<ms>` and its inverse | unit tests on the arithmetic, including a continued meeting |
 | **M2** | (done in core: `wav::patch_range`, not used yet) | Core: patch a time range of a meeting's audio from PCM with the silence guard and atomic swap | core tests on a temporary meeting folder: patch, refuse non-silent, crash between write and swap leaves the old file |
-| **M3** | Core: transcribe a time range with a scripted transcriber and merge the lines in time order | core test with a fake transcriber |
+| **M3** | (done in core: `read_range`, `transcribe_stretch`, `lines_not_yet_in`, `Db::add_late_lines`; not used yet) | Core: transcribe a time range with a scripted transcriber and merge the lines in time order | core test with a fake transcriber |
 | **M4** | Shell: decide per stretch (patch, wait, or fall back to a recovered meeting) and the "added from the phone" line with the notes button | shell compiled in CI; mock-backend check of the line |
 
 M1 to M3 are testable here; M4 and the whole flow need a real phone-microphone recording with the Wi-Fi switched off, which has not been done.

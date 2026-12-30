@@ -227,6 +227,18 @@ mod tests {
     }
 
     #[test]
+    fn late_lines_fall_into_the_transcript_by_time_without_repeats() {
+        use crate::asr::TranscriptSegment as T;
+        let db = Db::open_in_memory().unwrap();
+        let m = db.create_meeting(Some("Call")).unwrap().id;
+        db.replace_transcript(m, "fake", &[T::new(0, 2000, "first"), T::new(30_000, 32_000, "last")]).unwrap();
+        let added = db.add_late_lines(m, vec![T::new(10_000, 12_000, "in the gap"), T::new(30_500, 31_500, "LAST")]).unwrap();
+        assert_eq!(added, 1, "the repeat of 'last' is left out");
+        let texts: Vec<String> = db.get_transcript(m).unwrap().into_iter().map(|s| s.text).collect();
+        assert_eq!(texts, ["first", "in the gap", "last"]);
+    }
+
+    #[test]
     fn the_frames_the_laptop_holds_are_kept_per_phone_and_session() {
         let db = Db::open_in_memory().unwrap();
         let a = db.add_device("A", "ha", 1).unwrap();
