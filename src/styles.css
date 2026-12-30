@@ -293,7 +293,7 @@ mark { background: var(--accent-soft); color: inherit; font-weight: 600; border-
 .confirm-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--danger); border-radius: var(--radius); background: var(--danger-soft); }
 
 /* ---------- redesign: live screen ---------- */
-.live { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+.meeting > .live { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
 .live-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .live-label h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .assist { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-left: 16px; border-left: 1px solid var(--line); }
@@ -339,8 +339,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 /* ---------- redesign: narrow windows ---------- */
 @media (max-width: 900px) {
-  .live { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
-  .assist { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 10px; max-height: 40vh; }
+  /* The transcript always keeps a few readable lines: hints scroll in the space under it, and in a window too short for
+     both, the whole meeting scrolls while the recording bar with its Stop button stays at the top. */
+  .meeting:has(> .live) { overflow-y: auto; }
+  .meeting > .live { flex: 1 0 auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; }
+  .live-main .transcript-body { flex: 1 0 160px; height: 160px; }
+  .live-main .live-bar { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, #c8372d 6%, var(--bg)); }
+  .assist { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 10px; max-height: 30vh; }
+  /* "You press Record for each meeting" says nothing while one is being recorded, and the space is needed. */
+  .main:has(.live-bar) > .listen-idle { display: none; }
 }
 .tab-dot.busy { animation: pulse 1.2s ease-in-out infinite; }
 .live-main .recorder.recording { flex: none; min-width: 0; }

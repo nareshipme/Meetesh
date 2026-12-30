@@ -88,7 +88,7 @@ export default function ListeningBar({ state, onTurnOn, onTurnOff, onPause, onRe
 
   if (state.mode === "off") {
     return (
-      <div className="listen-bar listen-off" role="status">
+      <div className={`listen-bar listen-off${state.error ? "" : " listen-idle"}`} role="status">
         <span className="muted">
           {state.error ? state.error : "Listening is off: you press Record for each meeting."}
         </span>
