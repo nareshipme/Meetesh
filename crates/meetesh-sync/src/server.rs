@@ -23,7 +23,7 @@ pub enum Event {
     Connected { device_id: i64, name: String },
     Disconnected { device_id: i64 },
     /// A chunk of audio (16 kHz mono) in order; `lost` frames went missing just before it.
-    Audio { device_id: i64, seq: u32, samples: Vec<f32>, lost: u64 },
+    Audio { device_id: i64, session: Option<String>, seq: u32, samples: Vec<f32>, lost: u64 },
     /// A frame the phone sent late (catching up after the connection was down): frame number `seq` of listening
     /// session `session`. Not part of the live captions; each frame arrives once.
     LateAudio { device_id: i64, session: String, seq: u32, samples: Vec<f32> },
@@ -229,7 +229,7 @@ async fn serve(
                                     unsaved += 1;
                                 }
                                 if !repeat {
-                                    let _ = events.send(Event::Audio { device_id, seq, samples, lost: counter.lost - before });
+                                    let _ = events.send(Event::Audio { device_id, session: session.clone(), seq, samples, lost: counter.lost - before });
                                 }
                             }
                         }

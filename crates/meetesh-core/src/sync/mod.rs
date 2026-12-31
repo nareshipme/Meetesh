@@ -7,6 +7,7 @@
 //! No network code lives here: the listener is in the app shell, so this stays testable and compiles for mobile.
 
 pub mod pairing;
+pub mod live_span;
 pub mod protocol;
 pub mod ranges;
 pub mod session_audio;

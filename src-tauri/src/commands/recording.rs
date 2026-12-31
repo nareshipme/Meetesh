@@ -232,6 +232,7 @@ fn start_inner(
         base_ms,
         clock_start,
         clock_base_ms: base_ms + preroll_ms,
+        phone: use_phone,
     });
     // `active` is still locked here: tell the menu without asking for that lock again (that froze the app).
     crate::tray::refresh_with(&app, true);
@@ -284,6 +285,26 @@ pub fn stop_recording(app: AppHandle) -> Result<Meeting> {
     stop_recording_with(&app)
 }
 
+/// Remember which phone frames this meeting's microphone track is made of, so that sound the phone sends late can be
+/// put back where it belongs (design: docs/design/phone-companion.md, phase 3b). A meeting that already has such a
+/// note (it was continued) keeps it: the later part is not claimed, so its late sound becomes a recovered meeting.
+fn note_phone_frames(state: &AppState, meeting_id: i64, clock_base_ms: i64) {
+    let Some(span) = state.phone.live_span() else { return };
+    let db = state.db.lock();
+    match db.phone_source(meeting_id) {
+        Ok(None) => {
+            let saved = db
+                .phone_source_start(meeting_id, span.device_id, &span.session, span.first_seq, clock_base_ms)
+                .and_then(|_| db.phone_source_finish(meeting_id, span.last_seq));
+            if let Err(e) = saved {
+                log::warn!("could not note the phone frames of meeting {}: {e}", meeting_id);
+            }
+        }
+        Ok(Some(_)) => {}
+        Err(e) => log::warn!("could not read the phone frames of meeting {}: {e}", meeting_id),
+    }
+}
+
 /// Stop the recording in progress (the button, or the listener when a meeting is over).
 pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
     let state = app.state::<AppState>();
@@ -296,6 +317,9 @@ pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
     state.live_points.end();
     state.gate.set_recording(false); // paused notes may carry on
     rec.capture.stop(); // stop the capture first, then drain the pipeline
+    if rec.phone {
+        note_phone_frames(&state, rec.meeting_id, rec.clock_base_ms);
+    }
     let report = rec.session.stop();
     if let Some(system) = rec.system {
         system.capture.stop();
