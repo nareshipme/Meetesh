@@ -384,6 +384,15 @@ impl Db {
         Ok(db)
     }
 
+    /// Run a long read on a connection of its own, so nothing else that needs the database waits for it (the app shares
+    /// one connection behind a lock). `f` sees the database as it was when it began, whatever is changed meanwhile, and
+    /// cannot write.
+    pub fn read_apart<T>(path: impl AsRef<Path>, f: impl FnOnce(&Db) -> Result<T>) -> Result<T> {
+        let db = Self::open_read_only(path)?;
+        let _snapshot = db.conn.unchecked_transaction()?; // only reads: dropping it ends it
+        f(&db)
+    }
+
     pub fn open_in_memory() -> Result<Self> {
         Self::init(Connection::open_in_memory()?)
     }
@@ -1142,6 +1151,30 @@ mod tests {
         assert!(db.lock().list_meetings().unwrap().is_empty(), "the unfinished change must be undone");
         db.lock().create_meeting(Some("After")).unwrap();
         assert_eq!(db.lock().list_meetings().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_long_read_blocks_nobody_and_sees_one_moment() {
+        let root = tmp_root("apart");
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("meetesh.db");
+        let db = Db::open(&path).unwrap();
+        let id = db.create_meeting(Some("Kept while reading")).unwrap().id;
+        Db::read_apart(&path, |reader| {
+            assert_eq!(reader.list_meetings()?.len(), 1);
+            // The app's own connection changes things in the middle of the read, without waiting for it.
+            db.create_meeting(Some("New"))?;
+            db.delete_meeting(id)?;
+            assert_eq!(reader.get_meeting(id)?.title, "Kept while reading");
+            assert_eq!(reader.list_meetings()?.len(), 1);
+            assert!(reader.set_setting("x", "y").is_err(), "it cannot write");
+            Ok(())
+        })
+        .unwrap();
+        let titles: Vec<String> = Db::read_apart(&path, |r| r.list_meetings()).unwrap().into_iter().map(|m| m.title).collect();
+        assert_eq!(titles, ["New"]);
+        drop(db);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     fn tmp_root(name: &str) -> std::path::PathBuf {

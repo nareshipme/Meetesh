@@ -140,6 +140,12 @@ fn load_phone_identity(dir: &Path) -> Result<meetesh_sync::Identity> {
 }
 
 impl AppState {
+    /// A read that goes through every meeting: on its own connection, so recording, notes and the window never wait for
+    /// it. Call it from a `#[tauri::command(async)]`, which runs off the window's thread.
+    pub fn read_apart<T>(&self, f: impl FnOnce(&Db) -> Result<T>) -> Result<T> {
+        Db::read_apart(self.data_dir.join("meetesh.db"), f)
+    }
+
     /// Open the database in `data_dir`, recover interrupted recordings, and set up the model store.
     pub fn open(data_dir: &Path) -> Result<Self> {
         std::fs::create_dir_all(data_dir)?;

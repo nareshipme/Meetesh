@@ -94,10 +94,10 @@ pub fn set_agenda(state: State<AppState>, id: i64, agenda: String) -> Result<Mee
     state.db.lock().set_agenda(id, &agenda)
 }
 
-/// Search titles, notes and transcripts of all meetings.
-#[tauri::command]
+/// Search titles, notes and transcripts of all meetings. Off the main thread, so typing stays smooth with many meetings.
+#[tauri::command(async)]
 pub fn search_meetings(state: State<AppState>, query: String) -> Result<Vec<SearchResult>> {
-    state.db.lock().search(&query)
+    state.read_apart(|db| db.search(&query))
 }
 
 fn markdown_of(state: &AppState, id: i64) -> Result<(meetesh_core::Meeting, String)> {
@@ -138,10 +138,10 @@ pub fn answer_category_suggestion(state: State<AppState>, id: i64, accept: bool)
     state.db.lock().answer_category_suggestion(id, accept)
 }
 
-/// Categories the app would suggest for meetings that have none (nothing is saved).
-#[tauri::command]
+/// Categories the app would suggest for meetings that have none (nothing is saved). Reads every meeting.
+#[tauri::command(async)]
 pub fn suggest_categories(state: State<AppState>) -> Result<Vec<meetesh_core::db::CategorySuggestion>> {
-    state.db.lock().suggest_categories()
+    state.read_apart(|db| db.suggest_categories())
 }
 
 /// The tracks and named speakers of each meeting, for grouping the list.

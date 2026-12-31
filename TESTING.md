@@ -36,6 +36,7 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 - **After recording**: tabs **Notes | Transcript | Goals**. It opens on Notes when there are notes (and switches to Notes by itself when they start being written, unless you chose a tab).
 - [ ] Look through each of the above once: nothing is missing that you used before, and nothing needed more than two clicks.
 - [ ] Narrow the window to about 360 px: the live screen stacks the assist area under the transcript and nothing scrolls sideways.
+- [ ] While recording, make the window about 800 by 600, then as small as it goes: at least three lines of transcript can be read, and Stop is on screen wherever you scroll.
 
 **Meetings**
 - [ ] App opens with "No meetings yet." Click **Notes only** (under New recording): an empty meeting appears in the list and is selected, with no consent notice.
@@ -660,6 +661,7 @@ The date sections around a clock change are covered by `npm test`; to see it by 
 2. A list of meeting stretches appears with an excerpt; the best ones say "Likely".
 3. **Add to this track**: it appears under History. **Undo** removes it. Write the meeting's notes again: it is still in the track.
 4. **Not this track**: click **Find related meetings** again; that stretch is not offered again.
+5. With many meetings, click **Find related meetings** and straight away open another meeting or start a recording: it happens at once, while the search is still going.
 
 ## 7z. Ask Meetesh from the phone
 

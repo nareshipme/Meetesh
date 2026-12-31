@@ -115,11 +115,11 @@ pub fn tracks_find(app: AppHandle, state: State<AppState>, meeting_id: Option<i6
 }
 
 /// "Find related meetings" for a track: stretches of any meeting that read like it, best first. Nothing is attached
-/// by this call. Runs off the main thread because it reads every transcript.
+/// by this call. It reads every transcript, which can take many seconds, so it runs off the main thread and does not hold
+/// the database.
 #[tauri::command(async)]
 pub fn track_gather(state: State<AppState>, id: i64) -> Result<Vec<Suggestion>> {
-    let db = state.db.lock();
-    gather::gather(&db, id, &Config::default(), 12)
+    state.read_apart(|db| gather::gather(db, id, &Config::default(), 12))
 }
 
 /// Add a suggestion to the track (kept when the meeting is filed again; Undo takes it back).
