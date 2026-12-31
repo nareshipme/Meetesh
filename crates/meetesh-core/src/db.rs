@@ -330,7 +330,7 @@ mod tracks;
 mod assist_log;
 mod chat;
 mod devices;
-pub use devices::Device;
+pub use devices::{plan_late_stretch, Device, PhoneSource};
 mod speakers;
 pub use speakers::{MeetingSpeaker, NamedSpeaker, SpeakerMeeting, OTHERS_KEY};
 mod facets;
