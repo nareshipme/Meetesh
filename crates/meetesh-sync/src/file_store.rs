@@ -23,9 +23,22 @@ const FRAME_BYTES: u64 = FRAME_SAMPLES as u64 * 2;
 /// About 2.8 GB: a day of continuous listening (design: phone-companion.md, phase 3).
 pub const DEFAULT_BUDGET: u64 = 2_800_000_000;
 
+/// Free space the phone's own copy never uses up, so the phone stays usable (photos, updates, the app itself).
+pub const FREE_SPACE_RESERVE: u64 = 1_000_000_000;
+
+/// How much room is left where `dir` lives, or `None` when that cannot be told.
+fn free_space(dir: &Path) -> Option<u64> {
+    fs4::available_space(dir).ok()
+}
+
 pub struct FileStore {
     dir: PathBuf,
     budget: u64,
+    /// Free space as seen now; a test can stand in for the real answer.
+    free: Box<dyn Fn(&Path) -> Option<u64> + Send>,
+    /// The budget the free space allows, worked out when a new file starts (every five minutes of sound).
+    limit: u64,
+    limit_for_file: u32,
 }
 
 fn first_of(seq: u32) -> u32 {
@@ -39,7 +52,7 @@ impl FileStore {
     pub fn open(dir: impl Into<PathBuf>, budget: u64, new_session: impl FnOnce() -> String) -> std::io::Result<(FileStore, String)> {
         let dir = dir.into();
         std::fs::create_dir_all(&dir)?;
-        let mut store = FileStore { dir, budget };
+        let mut store = FileStore { dir, budget, free: Box::new(free_space), limit: budget, limit_for_file: 0 };
         store.expire(SystemTime::now());
         let saved = std::fs::read_to_string(store.dir.join("session.txt")).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
         let session = match saved {
@@ -51,6 +64,27 @@ impl FileStore {
             }
         };
         Ok((store, session))
+    }
+
+    /// Use another way to tell how much room is left (for tests).
+    pub fn with_free_space(mut self, free: impl Fn(&Path) -> Option<u64> + Send + 'static) -> Self {
+        self.free = Box::new(free);
+        self
+    }
+
+    /// The most bytes the copy may use: the budget, and never so much that less than [`FREE_SPACE_RESERVE`] stays free.
+    /// When the room cannot be told, the budget alone applies.
+    fn limit_now(&mut self, seq: u32) -> u64 {
+        let file = first_of(seq);
+        if self.limit_for_file != file {
+            self.limit_for_file = file;
+            let used = self.bytes();
+            self.limit = match (self.free)(&self.dir) {
+                Some(free) => self.budget.min(used + free.saturating_sub(FREE_SPACE_RESERVE)),
+                None => self.budget,
+            };
+        }
+        self.limit
     }
 
     /// The files by first frame number, with their sizes.
@@ -98,7 +132,8 @@ impl FrameStore for FileStore {
             return;
         }
         // Over the budget: the oldest file is given up (the laptop may not have it; the screen should say so).
-        while self.bytes() + FRAME_BYTES > self.budget {
+        let limit = self.limit_now(seq);
+        while self.bytes() + FRAME_BYTES > limit {
             let Some(oldest) = self.files().keys().next().copied() else { break };
             if oldest == first_of(seq) {
                 break;
@@ -230,6 +265,47 @@ mod tests {
         assert!(!s.have().is_empty(), "six days: kept");
         s.expire(SystemTime::now() + Duration::from_secs(8 * 24 * 3600));
         assert!(s.have().is_empty(), "eight days: deleted");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A disk of `total` bytes with room for nothing but this folder: what is free shrinks as the copy grows.
+    fn disk(total: u64) -> impl Fn(&Path) -> Option<u64> + Send + 'static {
+        move |dir| {
+            let used: u64 = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.metadata().unwrap().len()).sum();
+            Some(total.saturating_sub(used))
+        }
+    }
+
+    #[test]
+    fn little_free_space_shrinks_the_copy_and_a_failed_check_changes_nothing() {
+        let two_files = FRAME_BYTES * FRAMES_PER_FILE as u64 * 2;
+        // room for two files beyond the reserve: the copy may hold about two files
+        let d = tmp("free");
+        let (s, _) = FileStore::open(&d, DEFAULT_BUDGET, || "s".into()).unwrap();
+        let mut s = s.with_free_space(disk(FREE_SPACE_RESERVE + two_files));
+        for n in 1..=1800 {
+            s.put(n, &frame(0.1));
+        }
+        assert!(s.bytes() <= two_files + FRAME_BYTES * FRAMES_PER_FILE as u64, "kept {} bytes", s.bytes());
+        assert!(s.have().contains(1800) && !s.have().contains(1), "the oldest went, the newest stays");
+        let _ = std::fs::remove_dir_all(&d);
+        // less free space than the reserve: only the file being written is kept
+        let d = tmp("free-none");
+        let (s, _) = FileStore::open(&d, DEFAULT_BUDGET, || "s".into()).unwrap();
+        let mut s = s.with_free_space(disk(0));
+        for n in 1..=1300 {
+            s.put(n, &frame(0.1));
+        }
+        assert!(s.have().contains(1300) && s.bytes() <= 2 * FRAME_BYTES * FRAMES_PER_FILE as u64);
+        let _ = std::fs::remove_dir_all(&d);
+        // the room cannot be told: the budget alone applies, nothing is given up early
+        let d = tmp("free-unknown");
+        let (s, _) = FileStore::open(&d, DEFAULT_BUDGET, || "s".into()).unwrap();
+        let mut s = s.with_free_space(|_| None);
+        for n in 1..=1300 {
+            s.put(n, &frame(0.1));
+        }
+        assert!(s.have().contains(1), "nothing given up");
         let _ = std::fs::remove_dir_all(&d);
     }
 }
