@@ -8,6 +8,35 @@ use crate::asr::{is_noise_marker, Source, TranscriptSegment, Transcriber};
 use crate::audio::wav;
 use crate::{Error, Result};
 
+/// Transcribe just a stretch of sound that belongs at `start_ms` on a meeting's clock (late audio from the phone,
+/// phase 3b of the phone design): the lines come back with times on the meeting's clock.
+pub fn transcribe_stretch(samples: &[f32], start_ms: i64, source: Source, t: &dyn Transcriber, cancel: &AtomicBool) -> Result<Vec<TranscriptSegment>> {
+    let mut chunker = Chunker::new(ChunkerConfig::default());
+    let mut chunks = chunker.push(samples);
+    chunks.extend(chunker.flush());
+    let mut out = vec![];
+    for chunk in chunks {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Error::Cancelled);
+        }
+        out.extend(transcribe_chunk_on(t, &chunk, source)?.into_iter().map(|mut s| {
+            s.start_ms += start_ms;
+            s.end_ms += start_ms;
+            s
+        }));
+    }
+    Ok(out)
+}
+
+/// The lines in `new` that a transcript does not have yet: a line is a repeat when one with the same words already
+/// overlaps it in time (live captions sometimes caught the start of a gap).
+pub fn lines_not_yet_in(existing: &[TranscriptSegment], new: Vec<TranscriptSegment>) -> Vec<TranscriptSegment> {
+    let norm = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    new.into_iter()
+        .filter(|n| !existing.iter().any(|e| e.source == n.source && e.start_ms < n.end_ms && n.start_ms < e.end_ms && norm(&e.text) == norm(&n.text)))
+        .collect()
+}
+
 /// Transcribe one chunk of the microphone; returns segments with timestamps relative to the recording start.
 pub fn transcribe_chunk(t: &dyn Transcriber, chunk: &Chunk) -> Result<Vec<TranscriptSegment>> {
     transcribe_chunk_on(t, chunk, Source::Mic)
@@ -127,6 +156,28 @@ mod tests {
         }
         w.finish().unwrap();
         dir
+    }
+
+    #[test]
+    fn a_stretch_is_transcribed_on_the_meetings_clock() {
+        let samples: Vec<f32> = (0..16 * 1500).map(|i| (i as f32 * 0.3).sin() * 0.3).collect();
+        let out = transcribe_stretch(&samples, 60_000, Source::Mic, &Fake, &AtomicBool::new(false)).unwrap();
+        assert_eq!(out.len(), 1, "{out:?}");
+        assert!(out[0].start_ms >= 60_000 && out[0].end_ms > out[0].start_ms && out[0].text.starts_with("heard"));
+        assert!(matches!(transcribe_stretch(&samples, 0, Source::Mic, &Fake, &AtomicBool::new(true)), Err(Error::Cancelled)));
+    }
+
+    #[test]
+    fn lines_the_transcript_already_has_are_not_added_twice() {
+        let have = vec![TranscriptSegment::new(1000, 3000, "Hello  there")];
+        let new = vec![
+            TranscriptSegment::new(1500, 3500, "hello there"), // same words, overlapping: a repeat
+            TranscriptSegment::new(1500, 3500, "something else"),
+            TranscriptSegment::new(9000, 10_000, "hello there"), // same words, far away: kept
+            TranscriptSegment::new(1500, 3500, "hello there").from_source(Source::System), // other side: kept
+        ];
+        let kept = lines_not_yet_in(&have, new);
+        assert_eq!(kept.iter().map(|s| (s.start_ms, s.text.as_str())).collect::<Vec<_>>(), vec![(1500, "something else"), (9000, "hello there"), (1500, "hello there")]);
     }
 
     #[test]

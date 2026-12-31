@@ -157,6 +157,26 @@ pub fn merge_segments(dir: &Path, out: &Path) -> Result<u64> {
     Ok(n)
 }
 
+/// The samples from `start_ms` to `end_ms` of a recording (shorter if the recording ends first).
+pub fn read_range(dir: &Path, start_ms: u64, end_ms: u64) -> Result<Vec<f32>> {
+    let (start, end) = (start_ms * TARGET_RATE as u64 / 1000, end_ms * TARGET_RATE as u64 / 1000);
+    let mut out = vec![];
+    let mut at = 0u64;
+    for p in list_segments(dir)? {
+        let len = fs::metadata(&p)?.len().saturating_sub(WAV_HEADER_BYTES) / 2;
+        if at < end && at + len > start {
+            let data = read_segment(&p)?;
+            let from = start.saturating_sub(at) as usize;
+            let to = ((end - at) as usize).min(data.len());
+            if from < to {
+                out.extend_from_slice(&data[from..to]);
+            }
+        }
+        at += len;
+    }
+    Ok(out)
+}
+
 /// Sound quieter than this counts as silence when a stretch is patched in (a frame that never arrived is exact zeros).
 pub const PATCH_SILENCE_PEAK: f32 = 0.002;
 
@@ -318,6 +338,21 @@ mod tests {
         assert_eq!(duration_ms(&dir).unwrap(), 2000);
         patch_range(&dir, 0, &tone(8_000)).unwrap();
         assert_eq!(duration_ms(&dir).unwrap(), 2000);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_time_range_is_read_across_segments() {
+        let dir = tmp("range");
+        let mut w = SegmentWriter::with_segment_seconds(&dir, 1).unwrap();
+        let input = tone(16_000 * 3);
+        w.push(&input).unwrap();
+        w.finish().unwrap();
+        let got = read_range(&dir, 750, 2250).unwrap();
+        assert_eq!(got.len(), 24_000);
+        assert!(got.iter().zip(&input[12_000..36_000]).all(|(a, b)| (a - b).abs() < 1e-3));
+        assert_eq!(read_range(&dir, 2500, 9000).unwrap().len(), 8_000, "stops where the recording stops");
+        assert!(read_range(&dir, 5000, 6000).unwrap().is_empty());
         fs::remove_dir_all(dir).ok();
     }
 }

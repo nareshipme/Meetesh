@@ -514,6 +514,21 @@ impl Db {
         Ok(())
     }
 
+    /// Add lines found later (sound that reached the laptop late) to a transcript, leaving out repeats of lines it
+    /// already has. They fall into place by time when the transcript is read. Returns how many were added.
+    pub fn add_late_lines(&self, id: i64, segments: Vec<TranscriptSegment>) -> Result<usize> {
+        let fresh = crate::asr::run::lines_not_yet_in(&self.get_transcript(id)?, segments);
+        let tx = self.conn.unchecked_transaction()?;
+        for s in &fresh {
+            tx.execute(
+                "INSERT INTO transcript_segments (meeting_id, start_ms, end_ms, text, source, speaker) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![id, s.start_ms, s.end_ms, s.text, s.source.as_str(), s.speaker],
+            )?;
+        }
+        tx.commit()?;
+        Ok(fresh.len())
+    }
+
     pub fn get_transcript(&self, id: i64) -> Result<Vec<TranscriptSegment>> {
         let mut stmt = self.conn.prepare(
             "SELECT s.start_ms, s.end_ms, s.text, s.source, s.speaker, n.name, s.translation
