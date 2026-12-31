@@ -45,6 +45,8 @@ pub struct ActiveRecording {
     /// (an earlier part, and the sound from just before the listener noticed the meeting).
     pub clock_start: Instant,
     pub clock_base_ms: i64,
+    /// The phone was the microphone: its frames are noted with the meeting when the recording stops.
+    pub phone: bool,
 }
 
 impl ActiveRecording {

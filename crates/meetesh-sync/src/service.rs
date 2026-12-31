@@ -4,6 +4,7 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 
 use meetesh_core::db::{Db, Device};
+use meetesh_core::sync::live_span::LiveSpan;
 use meetesh_core::sync::pairing::{PairPayload, PairingOffer};
 use serde::Serialize;
 use tokio::sync::mpsc;
@@ -32,6 +33,9 @@ pub struct OfferInfo {
 
 type OnEvent = Arc<dyn Fn(Event) + Send + Sync>;
 /// Receives phone audio (16 kHz mono) in order, with silence where frames were lost, so it stays on the same clock.
+/// Longest stretch of silence put in for frames that never arrived (samples).
+const MAX_FILLED_GAP: u64 = 16_000 * 60;
+
 pub type AudioSink = Arc<dyn Fn(&[f32]) + Send + Sync>;
 
 /// Everything the app needs from the phone receiver in one place: switch it on and off, make pairing codes, list and
@@ -44,6 +48,8 @@ pub struct Service {
     connected: Arc<Mutex<BTreeSet<i64>>>,
     on_event: OnEvent,
     sink: Arc<Mutex<Option<AudioSink>>>,
+    /// The live frames that went into the recording using the phone as its microphone (see `live_span`).
+    span: Arc<Mutex<Option<LiveSpan>>>,
     late_dir: Mutex<Option<std::path::PathBuf>>,
 }
 
@@ -105,7 +111,7 @@ fn now() -> i64 {
 
 impl Service {
     pub fn new(identity: Identity, db: Arc<Mutex<Db>>, on_event: OnEvent) -> Service {
-        Service { identity, db, offer: Arc::new(Mutex::new(None)), handle: Mutex::new(None), connected: Arc::new(Mutex::new(BTreeSet::new())), on_event, sink: Arc::new(Mutex::new(None)), late_dir: Mutex::new(None) }
+        Service { identity, db, offer: Arc::new(Mutex::new(None)), handle: Mutex::new(None), connected: Arc::new(Mutex::new(BTreeSet::new())), on_event, sink: Arc::new(Mutex::new(None)), span: Arc::new(Mutex::new(None)), late_dir: Mutex::new(None) }
     }
 
     /// Where audio a phone sends late (catching up) is saved. Without a folder, phones are not asked for late audio and
@@ -149,7 +155,7 @@ impl Service {
             })));
         }
         let port = handle.addr.port();
-        let (connected, on_event, sink) = (self.connected.clone(), self.on_event.clone(), self.sink.clone());
+        let (connected, on_event, sink, span) = (self.connected.clone(), self.on_event.clone(), self.sink.clone(), self.span.clone());
         tokio::spawn(async move {
             while let Some(e) = rx.recv().await {
                 match &e {
@@ -159,12 +165,14 @@ impl Service {
                     Event::Disconnected { device_id } => {
                         connected.lock().remove(device_id);
                     }
-                    Event::Audio { samples, lost, .. } => {
+                    Event::Audio { device_id, session, seq, samples, lost } => {
                         let f = sink.lock().clone();
                         if let Some(f) = f {
+                            let gap = samples.len() as u64 * *lost;
+                            LiveSpan::note(&mut span.lock(), *device_id, session.as_deref(), *seq, *lost, gap > MAX_FILLED_GAP);
                             if *lost > 0 {
                                 // what was lost becomes silence, at most a minute of it
-                                let n = (samples.len() as u64 * *lost).min(16_000 * 60) as usize;
+                                let n = gap.min(MAX_FILLED_GAP) as usize;
                                 f(&vec![0.0; n]);
                             }
                             f(samples);
@@ -188,7 +196,16 @@ impl Service {
 
     /// Where phone audio goes (the recording that uses the phone as its microphone), or None to drop it.
     pub fn set_audio_sink(&self, sink: Option<AudioSink>) {
+        if sink.is_some() {
+            *self.span.lock() = None; // a new recording starts a new run of frames
+        }
         *self.sink.lock() = sink;
+    }
+
+    /// The live frames that went into the recording that used the phone as its microphone, as far as they stayed one
+    /// unbroken run. It stays readable after the sink is taken away, until the next recording starts.
+    pub fn live_span(&self) -> Option<LiveSpan> {
+        self.span.lock().clone()
     }
 
     /// Whether at least one phone is connected now.
