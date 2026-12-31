@@ -25,7 +25,7 @@ Non-goals: running transcription or models on the phone; a cloud relay; recordin
 - Failure is plain: unsupported codec, empty file, DRM, too long (warn above a configurable size, do not truncate silently).
 
 ### 2. Phone companion
-- **App:** Tauri 2 mobile (the core already compiles for mobile targets in CI, job `core-mobile`) with a minimal React UI: Record, list of recordings with sync state, Pair. Android first (background recording is simpler); iOS after, with the microphone background mode and the visible recording indicator.
+- **App:** Tauri 2 mobile (the core already compiles for mobile targets in CI: job `core-android`, and a step of the macOS job for iOS) with a minimal React UI: Record, list of recordings with sync state, Pair. Android first (background recording is simpler); iOS after, with the microphone background mode and the visible recording indicator.
 - **Recording:** phone microphone or the connected headphone microphone. Audio is saved as 16 kHz mono WAV or lossless FLAC in app storage in rolling segments (same crash-safety idea as the laptop: a killed app loses at most one segment).
 - **Pairing:** the laptop shows a QR code (laptop address on the local network, a one-time secret, the laptop's certificate fingerprint). Scanning pairs the phone once; the phone keeps a long-lived key, the laptop can revoke it in Settings.
 - **Sync:** phone to laptop over the local network, HTTPS with the pinned fingerprint, resumable uploads per segment, verified by hash. The laptop listens only while a toggle in Settings is on (off by default) and only to paired phones. Nothing goes through a server. Later options: Bluetooth or USB cable when no shared network.
