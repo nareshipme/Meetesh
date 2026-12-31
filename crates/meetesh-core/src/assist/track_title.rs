@@ -60,7 +60,7 @@ pub fn clean_track_title(raw: &str) -> Option<String> {
             t = rest.trim_matches(|c: char| matches!(c, '"' | '\'' | '`' | '*' | '\u{201C}' | '\u{201D}') || c.is_whitespace());
         }
     }
-    let t = t.trim_end_matches(|c: char| matches!(c, '.' | ',' | ';' | '!' | '-')).trim();
+    let t = t.trim_end_matches(['.', ',', ';', '!', '-']).trim();
     if t.is_empty() || t.split_whitespace().count() > MAX_WORDS || t.chars().count() > MAX_TITLE_CHARS {
         return None;
     }

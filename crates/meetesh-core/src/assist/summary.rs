@@ -160,7 +160,7 @@ fn split_heading(line: &str) -> (Option<&'static str>, &str) {
 
 fn strip_bullet(line: &str) -> String {
     let t = line.trim();
-    let t = t.trim_start_matches(|c: char| matches!(c, '-' | '*' | '•' | '–' | '—')).trim_start();
+    let t = t.trim_start_matches(['-', '*', '•', '–', '—']).trim_start();
     // "1. text" / "2) text"
     let digits = t.chars().take_while(|c| c.is_ascii_digit()).count();
     let t = if digits > 0 && matches!(t[digits..].chars().next(), Some('.') | Some(')')) { t[digits + 1..].trim_start() } else { t };

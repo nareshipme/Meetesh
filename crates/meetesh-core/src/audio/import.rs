@@ -97,10 +97,10 @@ pub fn decode_to_dir(path: &Path, dir: &Path, cancel: &AtomicBool, mut on_progre
         };
         let spec = *decoded.spec();
         let (rate, channels) = (spec.rate, spec.channels.count() as u16);
-        if resampler.as_ref().map_or(true, |(_, r, c)| *r != rate || *c != channels) {
+        if resampler.as_ref().is_none_or(|(_, r, c)| *r != rate || *c != channels) {
             resampler = Some((Resampler::new(rate, channels), rate, channels));
         }
-        if buf.as_ref().map_or(true, |b| b.capacity() < decoded.capacity() * spec.channels.count()) {
+        if buf.as_ref().is_none_or(|b| b.capacity() < decoded.capacity() * spec.channels.count()) {
             buf = Some(SampleBuffer::<f32>::new(decoded.capacity() as u64, spec));
         }
         let b = buf.as_mut().unwrap();

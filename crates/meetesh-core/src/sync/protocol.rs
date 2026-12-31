@@ -133,7 +133,7 @@ pub fn decode_frame(bytes: &[u8]) -> Result<(u32, bool, Vec<f32>)> {
 
 /// Read an audio frame. Refuses an odd length, a frame without samples, and one bigger than [`MAX_FRAME_SAMPLES`].
 pub fn decode_audio(bytes: &[u8]) -> Result<(u32, Vec<f32>)> {
-    if bytes.len() < 6 || (bytes.len() - 4) % 2 != 0 {
+    if bytes.len() < 6 || !(bytes.len() - 4).is_multiple_of(2) {
         return Err(Error::Other("bad audio frame".into()));
     }
     let n = (bytes.len() - 4) / 2;

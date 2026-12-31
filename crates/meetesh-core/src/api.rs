@@ -273,7 +273,7 @@ fn route(target: &str) -> std::result::Result<Option<(&'static str, Value)>, (u1
         let value = if *number { json!(v.parse::<i64>().map_err(|_| (400, format!("{k} needs a whole number.")))?) } else { json!(v) };
         out.insert(key.to_string(), value);
     }
-    if tool == "search_meetings" && out.get("query").and_then(Value::as_str).map_or(true, |q| q.trim().is_empty()) {
+    if tool == "search_meetings" && out.get("query").and_then(Value::as_str).is_none_or(|q| q.trim().is_empty()) {
         return Err((400, "Say what to search for: /v1/search?q=acme+pricing".into()));
     }
     Ok(Some((tool, Value::Object(out))))
