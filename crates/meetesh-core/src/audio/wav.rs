@@ -114,7 +114,7 @@ pub fn list_segments(dir: &Path) -> Result<Vec<PathBuf>> {
         .filter(|p| {
             p.file_name()
                 .and_then(|n| n.to_str())
-                .map_or(false, |n| n.starts_with("seg-") && n.ends_with(".wav"))
+                .is_some_and(|n| n.starts_with("seg-") && n.ends_with(".wav"))
         })
         .collect();
     v.sort();

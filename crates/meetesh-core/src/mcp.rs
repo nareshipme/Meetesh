@@ -156,7 +156,7 @@ fn call(db: &Db, name: &str, args: &Value) -> std::result::Result<String, String
                 None => None,
             };
             let mut out = String::new();
-            for r in db.search(q).map_err(e)?.into_iter().filter(|r| in_track.as_ref().map_or(true, |ids| ids.contains(&r.meeting_id))).take(20) {
+            for r in db.search(q).map_err(e)?.into_iter().filter(|r| in_track.as_ref().is_none_or(|ids| ids.contains(&r.meeting_id))).take(20) {
                 out += &format!("{} | {}\n", r.meeting_id, r.title);
                 for m in r.matches.iter().take(3) {
                     let snip: String = m.snippet.chars().filter(|c| *c != '\u{1}' && *c != '\u{2}').collect();

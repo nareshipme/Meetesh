@@ -60,7 +60,7 @@ pub fn suggest_category(title: &str, start_of_transcript: &str) -> Option<(&'sta
                 }
             }
         }
-        if score >= 3 && best.as_ref().map_or(true, |b| score > b.1) {
+        if score >= 3 && best.as_ref().is_none_or(|b| score > b.1) {
             best = Some((cat, score, why));
         }
     }

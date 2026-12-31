@@ -61,7 +61,7 @@ impl Fbank {
     fn fft(&self, re: &mut [f32; FFT], im: &mut [f32; FFT]) {
         let bits = FFT.trailing_zeros();
         for i in 0..FFT {
-            let j = (i.reverse_bits() >> (usize::BITS - bits)) as usize;
+            let j = (i.reverse_bits() >> (usize::BITS - bits));
             if j > i {
                 re.swap(i, j);
                 im.swap(i, j);

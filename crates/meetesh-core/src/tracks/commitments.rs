@@ -203,10 +203,10 @@ fn name_like(w: &str) -> bool {
 /// Who an action is for, when the words say so: "Priya to review the redline", "Dan will send ...",
 /// "Send the brief (Dan)", "Owner: Priya", "@dan". "I will ..." means the person who recorded ("You").
 pub fn owner_of(action: &str) -> String {
-    let a = action.trim().trim_start_matches(|c: char| c == '-' || c == '*' || c == '[' || c == ']' || c == ' ').trim();
+    let a = action.trim().trim_start_matches(['-', '*', '[', ']', ' ']).trim();
     let toks: Vec<&str> = a.split_whitespace().collect();
     if let Some(first) = toks.first() {
-        let f = first.trim_end_matches(|c: char| c == ':' || c == ',');
+        let f = first.trim_end_matches([':', ',']);
         let second = toks.get(1).map(|s| s.to_lowercase());
         let verbish = matches!(second.as_deref(), Some("to") | Some("will") | Some("should") | Some("needs") | Some("must") | Some("can") | Some("is") | Some("agreed") | Some("owns") | Some("takes") | Some("to:"));
         if (first.ends_with(':') || verbish) && name_like(f) {
@@ -291,7 +291,7 @@ fn ask_line<'a>(action: &str, transcript: &'a [TranscriptSegment]) -> Option<&'a
         let theirs = keywords(&s.text);
         let shared = kw.iter().filter(|k| theirs.contains(k)).count();
         let need = if kw.len() <= 2 { 1 } else { 2 };
-        if shared >= need && best.map_or(true, |b| shared > b.0) {
+        if shared >= need && best.is_none_or(|b| shared > b.0) {
             best = Some((shared, s));
         }
     }
@@ -366,7 +366,7 @@ const BLOCK_CUES: &[&str] = &["waiting on", "waiting for", "blocked", "blocker",
 
 /// A sentence of `text` that says something is blocked, with the cue kept so the reader sees why.
 fn blocked_sentence(text: &str) -> Option<String> {
-    for sent in text.split(|c| matches!(c, '.' | '!' | '?' | '\n')) {
+    for sent in text.split(['.', '!', '?', '\n']) {
         let l = sent.to_lowercase();
         if BLOCK_CUES.iter().any(|c| l.contains(c)) {
             let s = sent.trim();

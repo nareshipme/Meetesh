@@ -422,7 +422,7 @@ impl Db {
     /// Create a meeting. An empty title becomes "Meeting YYYY-MM-DD HH:MM" in local time.
     pub fn create_meeting(&self, title: Option<&str>) -> Result<Meeting> {
         let ts = now();
-        let given = title.map_or(false, |t| !t.trim().is_empty());
+        let given = title.is_some_and(|t| !t.trim().is_empty());
         let title = match title.map(str::trim) {
             Some(t) if !t.is_empty() => t.to_string(),
             _ => self.conn.query_row(

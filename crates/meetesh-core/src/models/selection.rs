@@ -24,7 +24,7 @@ pub fn kind_of(slot: Role) -> Role {
 
 /// The model a slot uses: the stored choice if it is valid, else the default. For the notes slot
 /// the default is whatever the hints slot uses.
-pub fn resolve<'a>(manifest: &'a Manifest, profile: Profile, slot: Role, stored: impl Fn(Role) -> Option<String>) -> Option<&'a ModelEntry> {
+pub fn resolve(manifest: &Manifest, profile: Profile, slot: Role, stored: impl Fn(Role) -> Option<String>) -> Option<&ModelEntry> {
     let valid = |id: &str| manifest.get(id).filter(|m| m.role == kind_of(slot) && m.engine.is_built_in());
     if let Some(m) = stored(slot).as_deref().and_then(valid) {
         return Some(m);
@@ -37,7 +37,7 @@ pub fn resolve<'a>(manifest: &'a Manifest, profile: Profile, slot: Role, stored:
 
 /// Models that can be chosen for a slot on this device, in manifest order. A device with no
 /// default for the kind (assist on mobile) is offered none.
-pub fn choices<'a>(manifest: &'a Manifest, profile: Profile, slot: Role) -> Vec<&'a ModelEntry> {
+pub fn choices(manifest: &Manifest, profile: Profile, slot: Role) -> Vec<&ModelEntry> {
     let kind = kind_of(slot);
     if manifest.default_for(profile, kind).is_none() {
         return vec![];

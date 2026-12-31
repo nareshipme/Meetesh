@@ -79,7 +79,7 @@ impl Default for TriggerConfig {
 /// Does this look like a question? Whisper usually punctuates questions, so a trailing "?" is the
 /// main signal; a sentence that opens with a question phrase and has no full stop also counts.
 pub fn is_question(text: &str) -> bool {
-    let t = text.trim().trim_end_matches(|c: char| matches!(c, '"' | '\'' | ')' | '\u{201D}')).trim();
+    let t = text.trim().trim_end_matches(['"', '\'', ')', '\u{201D}']).trim();
     if t.is_empty() {
         return false;
     }

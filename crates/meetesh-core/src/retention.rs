@@ -112,7 +112,7 @@ pub fn remove_audio(db: &Db, id: i64) -> Result<()> {
 /// Does the meeting have any transcribed text? A recording that produced none (a blocked microphone, a model
 /// that failed) keeps its audio: it is then the only record, and the person can transcribe it again.
 fn has_text(db: &Db, id: i64) -> bool {
-    db.get_transcript(id).map_or(false, |t| t.iter().any(|s| !s.text.trim().is_empty()))
+    db.get_transcript(id).is_ok_and(|t| t.iter().any(|s| !s.text.trim().is_empty()))
 }
 
 /// A meeting's transcript has just been completed: under the default policy its audio goes now (unless nothing
