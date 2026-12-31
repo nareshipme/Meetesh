@@ -661,6 +661,7 @@ The date sections around a clock change are covered by `npm test`; to see it by 
 2. A list of meeting stretches appears with an excerpt; the best ones say "Likely".
 3. **Add to this track**: it appears under History. **Undo** removes it. Write the meeting's notes again: it is still in the track.
 4. **Not this track**: click **Find related meetings** again; that stretch is not offered again.
+5. With many meetings, click **Find related meetings** and straight away open another meeting or start a recording: it happens at once, while the search is still going.
 
 ## 7z. Ask Meetesh from the phone
 

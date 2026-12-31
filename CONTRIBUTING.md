@@ -30,6 +30,7 @@ These keep the project private, portable and easy to change:
 6. **Measure audio changes.** Anything that changes voice detection, chunking or volume handling must come with before/after numbers from the transcription quality bench (see docs/DEVELOPING.md, "Transcription quality bench"). Keep what lowers the error rate on more than one model, drop what does not.
 7. **Keep all `invoke()` calls in `src/api.ts`** so the UI stays easy to test and port.
 8. **Contain panics.** Use `parking_lot::Mutex`, not the one in `std`, and wrap the body of a background job in `meetesh_core::error::no_panic`, so that one bug does not stop everything else.
+9. **Do not hold the database for a long read.** Anything that goes through every meeting uses `AppState::read_apart` in a `#[tauri::command(async)]`, so nobody waits for it.
 
 ## Definition of done
 A piece of work (a slice, a feature, a notable fix) is not done until all of these are true:
