@@ -125,6 +125,16 @@ impl Service {
         self.late_dir.lock().clone()
     }
 
+    /// The meetings recorded from one phone session, with where their frames sit.
+    pub fn phone_sources_of(&self, device_id: i64, session: &str) -> Result<Vec<(i64, meetesh_core::db::PhoneSource)>, String> {
+        self.db.lock().phone_sources_of(device_id, session).map_err(|e| e.to_string())
+    }
+
+    /// Put frames `[from, to)` back among the late stretches that wait for a meeting.
+    pub fn keep_late_waiting(&self, device_id: i64, session: &str, from: u32, to: u32) -> Result<(), String> {
+        self.db.lock().phone_late_add(device_id, session, from, to).map_err(|e| e.to_string())
+    }
+
     /// Take the late stretches that have grown to at least `min_frames` frames and are not yet a meeting.
     pub fn take_late_stretches(&self, min_frames: u32) -> Result<Vec<(i64, String, u32, u32)>, String> {
         self.db.lock().phone_late_take(min_frames).map_err(|e| e.to_string())

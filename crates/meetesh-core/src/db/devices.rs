@@ -59,6 +59,32 @@ impl PhoneSource {
     }
 }
 
+/// How a late stretch of frames `[from, to)` divides: the parts that lie inside a finished meeting's frames, as
+/// `(meeting_id, from, to)`, and the frames left over, which belong to no meeting.
+pub fn plan_late_stretch(sources: &[(i64, PhoneSource)], from: u32, to: u32) -> (Vec<(i64, u32, u32)>, Vec<(u32, u32)>) {
+    let mut inside: Vec<(i64, u32, u32)> = vec![];
+    for (id, s) in sources {
+        let Some(last) = s.last_seq else { continue };
+        let (lo, hi) = (from.max(s.first_seq), to.min(last.saturating_add(1)));
+        if lo < hi {
+            inside.push((*id, lo, hi));
+        }
+    }
+    inside.sort_by_key(|p| p.1);
+    let mut left = vec![];
+    let mut at = from;
+    for &(_, lo, hi) in &inside {
+        if lo > at {
+            left.push((at, lo));
+        }
+        at = at.max(hi);
+    }
+    if at < to {
+        left.push((at, to));
+    }
+    (inside, left)
+}
+
 impl Db {
     /// Note that a meeting is recording with a phone's frames, starting at `first_seq` at `clock_base_ms`. A meeting
     /// that is continued keeps its first note.
@@ -74,6 +100,17 @@ impl Db {
     pub fn phone_source_finish(&self, meeting_id: i64, last_seq: u32) -> Result<()> {
         self.conn.execute("UPDATE meeting_phone_source SET last_seq = ?2 WHERE meeting_id = ?1", params![meeting_id, last_seq])?;
         Ok(())
+    }
+
+    /// Every meeting that was recorded from this phone session, with where its frames sit.
+    pub fn phone_sources_of(&self, device_id: i64, session: &str) -> Result<Vec<(i64, PhoneSource)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT meeting_id, first_seq, clock_base_ms, last_seq FROM meeting_phone_source WHERE device_id = ?1 AND session = ?2 ORDER BY first_seq",
+        )?;
+        let rows = stmt.query_map(params![device_id, session], |r| {
+            Ok((r.get(0)?, PhoneSource { device_id, session: session.to_string(), first_seq: r.get(1)?, clock_base_ms: r.get(2)?, last_seq: r.get(3)? }))
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
     pub fn phone_source(&self, meeting_id: i64) -> Result<Option<PhoneSource>> {
@@ -236,6 +273,34 @@ mod tests {
         assert_eq!(added, 1, "the repeat of 'last' is left out");
         let texts: Vec<String> = db.get_transcript(m).unwrap().into_iter().map(|s| s.text).collect();
         assert_eq!(texts, ["first", "in the gap", "last"]);
+    }
+
+    #[test]
+    fn a_late_stretch_is_divided_between_the_meetings_it_overlaps_and_what_is_left() {
+        let src = |first, last| PhoneSource { device_id: 1, session: "s".into(), first_seq: first, clock_base_ms: 0, last_seq: last };
+        let sources = vec![(10, src(1, Some(100))), (11, src(200, Some(300))), (12, src(400, None))];
+        // wholly inside one meeting
+        assert_eq!(plan_late_stretch(&sources, 20, 60), (vec![(10, 20, 60)], vec![]));
+        // runs from a meeting into the gap after it, then into the next meeting
+        assert_eq!(plan_late_stretch(&sources, 90, 250), (vec![(10, 90, 101), (11, 200, 250)], vec![(101, 200)]));
+        // a meeting still recording claims nothing; frames before the first meeting are left
+        assert_eq!(plan_late_stretch(&sources, 410, 450), (vec![], vec![(410, 450)]));
+        assert_eq!(plan_late_stretch(&[], 5, 9), (vec![], vec![(5, 9)]));
+        // the last frame of a meeting is included, the next one is not
+        assert_eq!(plan_late_stretch(&sources, 100, 102), (vec![(10, 100, 101)], vec![(101, 102)]));
+    }
+
+    #[test]
+    fn the_meetings_of_a_phone_session_are_listed_in_order() {
+        let db = Db::open_in_memory().unwrap();
+        let a = db.add_device("A", "ha", 1).unwrap();
+        let (m1, m2, m3) = (db.create_meeting(Some("1")).unwrap().id, db.create_meeting(Some("2")).unwrap().id, db.create_meeting(Some("3")).unwrap().id);
+        db.phone_source_start(m2, a, "s1", 200, 0).unwrap();
+        db.phone_source_start(m1, a, "s1", 1, 0).unwrap();
+        db.phone_source_start(m3, a, "s2", 1, 0).unwrap();
+        db.phone_source_finish(m1, 100).unwrap();
+        let got = db.phone_sources_of(a, "s1").unwrap();
+        assert_eq!(got.iter().map(|(id, s)| (*id, s.first_seq, s.last_seq)).collect::<Vec<_>>(), vec![(m1, 1, Some(100)), (m2, 200, None)]);
     }
 
     #[test]

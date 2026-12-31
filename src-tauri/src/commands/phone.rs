@@ -180,9 +180,10 @@ fn schedule_late_import() {
     });
 }
 
-/// Make one meeting from each saved late stretch that is long enough ("Recovered from phone"), transcribed like an
-/// imported recording. The stretch is not placed into the meeting it may have belonged to: that needs the laptop to
-/// remember which frames each meeting covered (not built), so nothing is merged or lost, only kept apart.
+/// Deal with each saved late stretch that is long enough. The parts of it that lie inside a finished meeting recorded
+/// with the phone as its microphone are put back into that meeting (patched into its silence, transcribed, notes
+/// marked out of date); whatever is left, or whatever could not be put back, becomes a meeting "Recovered from phone",
+/// transcribed like an imported recording. Nothing is dropped: the saved sound stays on disk either way.
 fn import_late_stretches(app: &AppHandle) {
     let st = app.state::<AppState>();
     let Some(dir) = st.phone.late_audio_dir() else { return };
@@ -194,13 +195,88 @@ fn import_late_stretches(app: &AppHandle) {
         }
     };
     let audio = meetesh_core::sync::session_audio::SessionAudio::new(dir.clone());
-    for (device, session, from, to) in stretches {
+    for (device, session, whole_from, whole_to) in stretches {
+        for (from, to) in put_back_into_meetings(app, &audio, device, &session, whole_from, whole_to) {
+            recover_as_meeting(app, &audio, &dir, device, &session, from, to);
+        }
+    }
+}
+
+/// Put what can be put back into the meetings it belongs to; returns the frames that remain.
+fn put_back_into_meetings(app: &AppHandle, audio: &meetesh_core::sync::session_audio::SessionAudio, device: i64, session: &str, from: u32, to: u32) -> Vec<(u32, u32)> {
+    let st = app.state::<AppState>();
+    let sources = st.phone.phone_sources_of(device, session).unwrap_or_default();
+    let (inside, mut left) = meetesh_core::db::plan_late_stretch(&sources, from, to);
+    for (meeting_id, lo, hi) in inside {
+        let Some((_, source)) = sources.iter().find(|(id, _)| *id == meeting_id) else { continue };
+        match put_back_into_meeting(app, audio, device, session, meeting_id, source, lo, hi) {
+            Ok(()) => log::info!("phone: late audio (frames {lo}-{hi}) went back into meeting {meeting_id}"),
+            Err(e) => {
+                log::warn!("phone: late audio could not go back into meeting {meeting_id}: {e}");
+                left.push((lo, hi));
+            }
+        }
+    }
+    left
+}
+
+#[allow(clippy::too_many_arguments)]
+fn put_back_into_meeting(
+    app: &AppHandle,
+    audio: &meetesh_core::sync::session_audio::SessionAudio,
+    device: i64,
+    session: &str,
+    meeting_id: i64,
+    source: &meetesh_core::db::PhoneSource,
+    lo: u32,
+    hi: u32,
+) -> std::result::Result<(), String> {
+    use meetesh_core::asr::{run::transcribe_stretch, Source};
+    let st = app.state::<AppState>();
+    if st.active.lock().as_ref().is_some_and(|a| a.meeting_id == meeting_id) {
+        return Err("the meeting is being recorded again".into());
+    }
+    let dir = {
+        let meeting = st.db.lock().get_meeting(meeting_id).map_err(|e| e.to_string())?;
+        if meeting.audio_dir.is_empty() {
+            return Err("the meeting has no audio".into());
+        }
+        std::path::PathBuf::from(meeting.audio_dir)
+    };
+    let start_ms = source.time_of_frame(lo).filter(|ms| *ms >= 0).ok_or("the stretch starts before the meeting")?;
+    let samples = audio.read(device, session, lo, hi).map_err(|e| e.to_string())?;
+    // Refuses, changing nothing, when there is real sound where it would go.
+    meetesh_core::audio::wav::patch_range(&dir, start_ms as u64, &samples).map_err(|e| e.to_string())?;
+    // From here the sound is in the meeting, so a problem below must not make a second copy as another meeting.
+    crate::commands::summary::mark_notes_stale(meeting_id);
+    let lines = crate::state::get_transcriber(app).map_err(|e| e.to_string()).and_then(|t| {
+        transcribe_stretch(&samples, start_ms, Source::Mic, &*t, &std::sync::atomic::AtomicBool::new(false)).map_err(|e| e.to_string())
+    });
+    match lines {
+        Ok(lines) => {
+            let n = st.db.lock().add_late_lines(meeting_id, lines);
+            log::info!("phone: {n:?} lines added to meeting {meeting_id} from late audio");
+        }
+        Err(e) => log::warn!("phone: late audio is in meeting {meeting_id} but could not be transcribed ({e}); Re-transcribe will do it"),
+    }
+    Ok(())
+}
+
+fn recover_as_meeting(app: &AppHandle, audio: &meetesh_core::sync::session_audio::SessionAudio, dir: &std::path::Path, device: i64, session: &str, from: u32, to: u32) {
+    let st = app.state::<AppState>();
+    {
         let wav = dir.join(format!("export-{device}-{from}-{to}.wav"));
-        let secs = match audio.export_wav(device, &session, from, to, &wav) {
+        if to - from < MIN_LATE_FRAMES {
+            // Too short to be a meeting: it waits for more.
+            let _ = st.phone.keep_late_waiting(device, session, from, to);
+            return;
+        }
+        let secs = match audio.export_wav(device, session, from, to, &wav) {
             Ok(s) => s,
             Err(e) => {
                 log::warn!("phone: could not export late audio: {e}");
-                continue;
+                let _ = st.phone.keep_late_waiting(device, session, from, to);
+                return;
             }
         };
         let title = format!("Recovered from phone ({} min)", ((secs / 60.0).round() as u32).max(1));

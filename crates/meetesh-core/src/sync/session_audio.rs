@@ -54,6 +54,30 @@ impl SessionAudio {
         Ok(())
     }
 
+    /// The samples of frames `[from, to)` (silence where nothing was stored).
+    pub fn read(&self, device_id: i64, session: &str, from: u32, to: u32) -> Result<Vec<f32>> {
+        use std::io::Read;
+        if from == 0 || to <= from {
+            return Err(Error::Other("empty range".into()));
+        }
+        let mut src = std::fs::File::open(self.file(device_id, session)?)?;
+        let len = src.metadata()?.len();
+        let frame_bytes = FRAME_SAMPLES as u64 * 2;
+        let mut out = Vec::with_capacity((to - from) as usize * FRAME_SAMPLES);
+        let mut buf = vec![0u8; frame_bytes as usize];
+        for n in from..to {
+            let at = (n as u64 - 1) * frame_bytes;
+            buf.iter_mut().for_each(|b| *b = 0);
+            if at < len {
+                src.seek(SeekFrom::Start(at))?;
+                let want = frame_bytes.min(len - at) as usize;
+                src.read_exact(&mut buf[..want])?;
+            }
+            out.extend(buf.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32768.0));
+        }
+        Ok(out)
+    }
+
     /// Write frames `[from, to)` as a WAV file at `out` (silence where nothing was stored). Returns the seconds written.
     pub fn export_wav(&self, device_id: i64, session: &str, from: u32, to: u32, out: &Path) -> Result<f32> {
         use std::io::Read;
@@ -125,5 +149,17 @@ mod tests {
         assert!(sa.put(7, "ok", MAX_SEQ + 1, &[0.1]).is_err());
         assert!(sa.export_wav(7, "ok", 5, 5, &dir.join("x.wav")).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn frames_can_be_read_back_as_samples() {
+        let dir = tmp("read");
+        let sa = SessionAudio::new(&dir);
+        sa.put(1, "s1", 2, &vec![0.5; FRAME_SAMPLES]).unwrap();
+        let v = sa.read(1, "s1", 1, 4).unwrap();
+        assert_eq!(v.len(), 3 * FRAME_SAMPLES);
+        assert!(v[..FRAME_SAMPLES].iter().all(|x| *x == 0.0) && v[2 * FRAME_SAMPLES..].iter().all(|x| *x == 0.0));
+        assert!((v[FRAME_SAMPLES] - 0.5).abs() < 1e-3);
+        assert!(sa.read(1, "s1", 3, 3).is_err());
     }
 }
