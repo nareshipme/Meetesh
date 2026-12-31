@@ -21,3 +21,4 @@ serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 # The addresses of this machine's network interfaces, to pick the Wi-Fi/Ethernet one for the pairing code (not a VPN's).
 if-addrs = "0.16"
+fs4 = "1.1.1"
