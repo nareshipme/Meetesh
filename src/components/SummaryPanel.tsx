@@ -55,6 +55,18 @@ export default function SummaryPanel({ meeting, assistReady, notify, onChange, o
       live = false;
     };
   }, [meeting.id, meeting.summary, namesKey]);
+  // Sound the phone sent late that was put into this meeting after the notes were written (seconds; 0 = none or seen).
+  const [addedSecs, setAddedSecs] = useState(0);
+  useEffect(() => {
+    let live = true;
+    api
+      .phoneAddedSecs(meeting.id)
+      .then((n) => live && setAddedSecs(n))
+      .catch(() => live && setAddedSecs(0));
+    return () => {
+      live = false;
+    };
+  }, [meeting.id, meeting.summary]);
   // null: nothing is being written for this meeting. Otherwise where the notes are in the background job.
   const [progress, setProgress] = useState<(SummaryStatus & { done: number; total: number }) | null>(null);
 
@@ -81,7 +93,13 @@ export default function SummaryPanel({ meeting, assistReady, notify, onChange, o
 
   const hasTranscript = meeting.transcript_model !== "";
 
+  async function seenAdded() {
+    setAddedSecs(0);
+    await api.phoneAddedClear(meeting.id).catch(() => {});
+  }
+
   async function run() {
+    if (addedSecs > 0) void seenAdded(); // the notes are being written again from the whole transcript
     setProgress({ state: "queued", position: 0, paused_for: null, done: 0, total: 1 });
     try {
       await api.summarizeMeeting(meeting.id); // joins the line; progress comes as events
@@ -183,6 +201,20 @@ export default function SummaryPanel({ meeting, assistReady, notify, onChange, o
           </span>
           <button className="btn btn-sm btn-hint" onClick={run} disabled={!assistReady} title={assistReady ? "Write the notes again from the transcript" : "Needs a notes model (Settings)"}>
             Write again
+          </button>
+        </div>
+      )}
+      {addedSecs > 0 && (
+        <div className="row notes-stale" role="status">
+          <span>
+            {addedSecs < 90 ? `${addedSecs} seconds` : `${Math.round(addedSecs / 60)} minutes`} of sound from your phone reached the laptop late and{" "}
+            {addedSecs < 90 ? "was" : "were"} added to this meeting, so the notes may not cover {addedSecs < 90 ? "it" : "them"}. Writing them again uses the whole transcript (any edits you made to the notes are replaced).
+          </span>
+          <button className="btn btn-sm btn-hint" onClick={run} disabled={!assistReady} title={assistReady ? "Write the notes again from the transcript" : "Needs a notes model (Settings)"}>
+            Write again
+          </button>
+          <button className="btn btn-sm" onClick={seenAdded}>
+            Dismiss
           </button>
         </div>
       )}

@@ -249,6 +249,9 @@ fn put_back_into_meeting(
     meetesh_core::audio::wav::patch_range(&dir, start_ms as u64, &samples).map_err(|e| e.to_string())?;
     // From here the sound is in the meeting, so a problem below must not make a second copy as another meeting.
     crate::commands::summary::mark_notes_stale(meeting_id);
+    if let Err(e) = st.db.lock().phone_added_add(meeting_id, (samples.len() / meetesh_core::audio::TARGET_RATE as usize) as u32) {
+        log::warn!("phone: could not note the added sound of meeting {meeting_id}: {e}");
+    }
     let lines = crate::state::get_transcriber(app).map_err(|e| e.to_string()).and_then(|t| {
         transcribe_stretch(&samples, start_ms, Source::Mic, &*t, &std::sync::atomic::AtomicBool::new(false)).map_err(|e| e.to_string())
     });
@@ -285,4 +288,16 @@ fn recover_as_meeting(app: &AppHandle, audio: &meetesh_core::sync::session_audio
             Err(e) => log::warn!("phone: could not make a meeting from late audio: {e}"),
         }
     }
+}
+
+/// Seconds of sound the phone sent late that were put into this meeting after it ended, not yet seen by the person.
+#[tauri::command]
+pub fn phone_added_secs(state: State<AppState>, id: i64) -> Result<u32> {
+    state.db.lock().phone_added_secs(id)
+}
+
+/// The person has seen it, or wrote the notes again.
+#[tauri::command]
+pub fn phone_added_clear(state: State<AppState>, id: i64) -> Result<()> {
+    state.db.lock().phone_added_clear(id)
 }

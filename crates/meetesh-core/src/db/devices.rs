@@ -102,6 +102,22 @@ impl Db {
         Ok(())
     }
 
+    /// Seconds of sound that reached a meeting late from the phone and were put into it (0 = none, or told already).
+    pub fn phone_added_secs(&self, meeting_id: i64) -> Result<u32> {
+        Ok(self.get_setting(&format!("phone.added.{meeting_id}"))?.and_then(|v| v.parse().ok()).unwrap_or(0))
+    }
+
+    /// Note that `secs` more seconds of late phone sound were put into the meeting.
+    pub fn phone_added_add(&self, meeting_id: i64, secs: u32) -> Result<()> {
+        let total = self.phone_added_secs(meeting_id)?.saturating_add(secs);
+        self.set_setting(&format!("phone.added.{meeting_id}"), &total.to_string())
+    }
+
+    /// The person has seen it, or wrote the notes again.
+    pub fn phone_added_clear(&self, meeting_id: i64) -> Result<()> {
+        self.set_setting(&format!("phone.added.{meeting_id}"), "0")
+    }
+
     /// Every meeting that was recorded from this phone session, with where its frames sit.
     pub fn phone_sources_of(&self, device_id: i64, session: &str) -> Result<Vec<(i64, PhoneSource)>> {
         let mut stmt = self.conn.prepare(
@@ -301,6 +317,18 @@ mod tests {
         db.phone_source_finish(m1, 100).unwrap();
         let got = db.phone_sources_of(a, "s1").unwrap();
         assert_eq!(got.iter().map(|(id, s)| (*id, s.first_seq, s.last_seq)).collect::<Vec<_>>(), vec![(m1, 1, Some(100)), (m2, 200, None)]);
+    }
+
+    #[test]
+    fn late_phone_sound_added_to_a_meeting_is_counted_until_seen() {
+        let db = Db::open_in_memory().unwrap();
+        let m = db.create_meeting(Some("Call")).unwrap().id;
+        assert_eq!(db.phone_added_secs(m).unwrap(), 0);
+        db.phone_added_add(m, 30).unwrap();
+        db.phone_added_add(m, 45).unwrap();
+        assert_eq!(db.phone_added_secs(m).unwrap(), 75);
+        db.phone_added_clear(m).unwrap();
+        assert_eq!(db.phone_added_secs(m).unwrap(), 0);
     }
 
     #[test]

@@ -180,6 +180,8 @@ pub fn run() {
             speakers::label_speakers,
             speakers::rename_speaker,
             speakers::notes_old_names,
+            phone_commands::phone_added_secs,
+            phone_commands::phone_added_clear,
             tracks::tracks_list,
             tracks::track_detail,
             tracks::meeting_tracks,

@@ -175,6 +175,7 @@ export function installMock(variant: string) {
   const pa = { paired: false, pairing: false, laptop: "", status: "connected", message: "", paused: false, mic_open: true, mic_error: "", kept_secs: 0, points: [] as string[], hints: [] as string[], decisions: [] as string[], chat: [] as { id: number; question: string; answer: string | null; proposal: string | null }[] };
   const paState = () => ({ ...pa, points: [...pa.points], hints: [...pa.hints], decisions: [...pa.decisions], chat: pa.chat.map((c) => ({ ...c })) });
   let phoneOn = false;
+  let phoneAddedSeen = false; // the "sound from the phone was added" line of "Weekly product sync", until it is dealt with
   let phones: any[] = [];
   const phoneStatus = () => ({ running: phoneOn, port: phoneOn ? 47890 : null, address: "192.168.1.20", fingerprint: "ab".repeat(32), devices: phones.map((p) => ({ ...p })), connected: phoneOn ? phones.filter((p) => !p.revoked).map((p) => p.id).slice(0, 1) : [] });
   let retention = "none";
@@ -1190,6 +1191,8 @@ let chatSeq = 0;
           if (ex) ex.samples++; else people.push({ id: people.length + 10, name, samples: 1 });
           return peopleState();
         }
+        case "phone_added_secs": return a.id === 2 && !phoneAddedSeen ? 150 : 0;
+        case "phone_added_clear": phoneAddedSeen = true; return null;
         case "notes_old_names": {
           const m: any = find(a.id);
           const named = new Set((transcripts.get(a.id) ?? []).filter((x: any) => x.speaker_name).map((x: any) => x.speaker));
