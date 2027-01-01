@@ -31,4 +31,6 @@ Other switches: `MEETESH_GPU=off` forces the CPU, and `MEETESH_LLAMA_LOGS=1` als
 
 **"Something went wrong inside Meetesh."** One job (a transcription, a hint, notes, an import) hit a bug and stopped; your meetings and the rest of the app are fine. Try it again. If it comes back, please report it with the log line that starts with "internal error": it names the place in the code and contains no meeting text.
 
+**"The sound of this recording is not being saved."** The disk is full, or the recordings folder went away (an external or network drive). Free some space or connect it again and leave the recording running: Meetesh tries again every five seconds and says when it works. The sound in between is lost and is silent in the recording.
+
 **Where is my data?** The database, recordings and models live in the app data folder (see [TESTING.md](../TESTING.md)). Deleting a meeting deletes its audio.

@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use parking_lot::Mutex;
 use std::time::Instant;
@@ -12,7 +13,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::capture;
 use crate::commands::transcription::start_transcription;
-use crate::events::{RECORDING_LEVEL, RECORDING_MICROPHONE};
+use crate::events::{RECORDING_LEVEL, RECORDING_MICROPHONE, RECORDING_NOT_SAVED};
 use crate::live::{finish_live, live_sink};
 use crate::state::{ActiveRecording, AppState, SystemTrack};
 use crate::system_audio;
@@ -103,6 +104,36 @@ pub fn resume_recording(app: AppHandle, meeting_id: i64, device: Option<String>,
     start_inner(&app, meeting_id, device, system_audio.unwrap_or(false), None, false, true)
 }
 
+/// Tells the window when the sound cannot be saved, and when it is saved again. `failing` counts the tracks of this
+/// recording that cannot be saved, so that two tracks on one full disk are one message.
+fn tell_when_not_saved(app: &AppHandle, failing: &Arc<AtomicUsize>) -> impl Fn(Option<&Error>) + Send + 'static {
+    let (app, failing) = (app.clone(), failing.clone());
+    move |problem| match problem {
+        Some(e) => {
+            log::error!("the recording cannot be saved: {e}");
+            if failing.fetch_add(1, Ordering::SeqCst) == 0 {
+                let _ = app.emit(RECORDING_NOT_SAVED, Some(not_saved_reason(e)));
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.request_user_attention(Some(tauri::UserAttentionType::Critical));
+                }
+            }
+        }
+        None => {
+            log::info!("the recording is saved again");
+            if failing.fetch_sub(1, Ordering::SeqCst) == 1 {
+                let _ = app.emit(RECORDING_NOT_SAVED, None::<String>);
+            }
+        }
+    }
+}
+
+fn not_saved_reason(e: &Error) -> String {
+    match e {
+        Error::Io(io) if matches!(io.kind(), std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded) => "The disk is full.".into(),
+        e => format!("The recording's folder cannot be written to ({e})."),
+    }
+}
+
 fn start_inner(
     app: &AppHandle,
     meeting_id: i64,
@@ -135,10 +166,29 @@ fn start_inner(
     // Notes for an earlier meeting are not cancelled: on a processor-bound machine they pause until
     // this recording is over, then carry on (see `ModelGate`).
     state.gate.set_recording(true);
+    // If the recording cannot start: undo everything, so that no empty meeting is left behind.
+    let undo = || {
+        if resume {
+            // Put the meeting back as it was; it must not be deleted.
+            let _ = state.db.lock().finish_recording(meeting.id, base_ms);
+        } else {
+            let _ = state.db.lock().abort_recording(meeting.id);
+        }
+        state.gate.set_recording(false);
+    };
 
+    let failing = Arc::new(AtomicUsize::new(0));
+    let wav = if resume { WavSink::continuing(&meeting.audio_dir) } else { WavSink::new(&meeting.audio_dir) };
+    let wav = match wav {
+        Ok(w) => w.on_problem(tell_when_not_saved(&app, &failing)),
+        Err(e) => {
+            undo();
+            return Err(Error::Other(format!("The recording could not start. {}", not_saved_reason(&e))));
+        }
+    };
     let level_app = app.clone();
     let mut sinks: Vec<Box<dyn FrameSink>> = vec![
-        Box::new(if resume { WavSink::continuing(&meeting.audio_dir)? } else { WavSink::new(&meeting.audio_dir)? }),
+        Box::new(wav),
         Box::new(LevelSink::new(move |l| {
             let _ = level_app.emit(RECORDING_LEVEL, l);
         })),
@@ -179,15 +229,8 @@ fn start_inner(
     let capture = match started {
         Ok(capture) => capture,
         Err(e) => {
-            // Could not open the microphone: undo everything so no empty meeting is left behind.
-            let _ = session.stop();
-            if resume {
-                // Put the meeting back as it was; it must not be deleted.
-                let _ = state.db.lock().finish_recording(meeting.id, base_ms);
-            } else {
-                let _ = state.db.lock().abort_recording(meeting.id);
-            }
-            state.gate.set_recording(false);
+            let _ = session.stop(); // could not open the microphone
+            undo();
             // The usual cause is a blocked microphone; the permissions screen shows and fixes that.
             return Err(Error::Other(format!("{e} If the microphone is blocked, Settings > Permissions shows how to allow it.")));
         }
@@ -204,7 +247,7 @@ fn start_inner(
         crate::system_audio::clear_refused();
     }
     if system_audio {
-        match start_system_track(&app, &state, &meeting, live.as_ref(), live_model, clock_start, preroll.as_ref().map(|p| p.system.as_slice()), resume, base_ms) {
+        match start_system_track(&app, &state, &meeting, live.as_ref(), live_model, clock_start, preroll.as_ref().map(|p| p.system.as_slice()), resume, base_ms, &failing) {
             Ok(track) => system = Some(track),
             Err(e) => {
                 log::warn!("system audio not recorded for meeting {}: {e}", meeting.id);
@@ -251,6 +294,7 @@ fn start_system_track(
     preroll: Option<&[f32]>,
     resume: bool,
     base_ms: i64,
+    failing: &Arc<AtomicUsize>,
 ) -> std::result::Result<SystemTrack, String> {
     let support = system_audio_support_for(state);
     if !support.available {
@@ -258,7 +302,7 @@ fn start_system_track(
     }
     let dir = system_dir(Path::new(&meeting.audio_dir));
     let wav = if resume { WavSink::continuing(&dir) } else { WavSink::new(&dir) };
-    let mut sinks: Vec<Box<dyn FrameSink>> = vec![Box::new(wav.map_err(|e| e.to_string())?)];
+    let mut sinks: Vec<Box<dyn FrameSink>> = vec![Box::new(wav.map_err(|e| e.to_string())?.on_problem(tell_when_not_saved(app, failing)))];
     if let (Some(outcome), Some(model)) = (live, live_model) {
         outcome.lock().expect_another_worker();
         sinks.push(Box::new(live_sink(app, meeting.id, model, Source::System, outcome.clone(), base_ms)));
@@ -378,4 +422,17 @@ pub fn export_audio(state: State<AppState>, id: i64) -> Result<String> {
     let out = dir.join("meeting.wav");
     wav::merge_segments(&dir, &out)?;
     Ok(out.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_disk_is_named_in_plain_words() {
+        let full = Error::Io(std::io::Error::from(std::io::ErrorKind::StorageFull));
+        assert_eq!(not_saved_reason(&full), "The disk is full.");
+        let gone = Error::Io(std::io::Error::from(std::io::ErrorKind::NotFound));
+        assert!(not_saved_reason(&gone).contains("cannot be written to"));
+    }
 }

@@ -20,7 +20,10 @@ fn spec() -> WavSpec {
 }
 
 fn hound_err(e: hound::Error) -> Error {
-    Error::Other(format!("wav: {e}"))
+    match e {
+        hound::Error::IoError(io) => Error::Io(io), // keeps the kind, so a full disk can be told from the rest
+        e => Error::Other(format!("wav: {e}")),
+    }
 }
 
 pub fn segment_path(dir: &Path, index: u32) -> PathBuf {
@@ -88,6 +91,7 @@ impl SegmentWriter {
             self.total += 1;
             if self.in_segment >= self.seg_samples {
                 self.current.take().unwrap().finalize().map_err(hound_err)?;
+                self.in_segment = 0;
             } else if self.since_flush >= FLUSH_EVERY_SAMPLES {
                 self.current.as_mut().unwrap().flush().map_err(hound_err)?;
                 self.since_flush = 0;
@@ -99,8 +103,23 @@ impl SegmentWriter {
     pub fn finish(&mut self) -> Result<u64> {
         if let Some(w) = self.current.take() {
             w.finalize().map_err(hound_err)?;
+            self.in_segment = 0;
         }
         Ok(self.total)
+    }
+
+    /// After an error: close the segment that failed, keep what reached the disk of it, and take the rest off
+    /// [`total_samples`](Self::total_samples). The next `push` starts a new segment.
+    pub fn give_up_segment(&mut self) {
+        drop(self.current.take()); // writes out what it still can
+        let path = segment_path(&self.dir, self.index);
+        let on_disk = fs::metadata(&path).map_or(0, |m| m.len().saturating_sub(WAV_HEADER_BYTES) / 2);
+        if on_disk == 0 && self.index > 0 && fs::metadata(&path).is_ok() {
+            let _ = fs::remove_file(&path); // no sound in it
+        }
+        self.total -= self.in_segment.saturating_sub(on_disk);
+        self.in_segment = 0;
+        self.since_flush = 0;
     }
 }
 
