@@ -6,6 +6,8 @@ use serde::Serialize;
 pub const RECORDING_LEVEL: &str = "recording-level";
 /// The microphone of the recording changed: the name of the one heard now, or null while there is none.
 pub const RECORDING_MICROPHONE: &str = "recording-microphone";
+/// The sound of the recording cannot be saved (why, in words), or is saved again (nothing).
+pub const RECORDING_NOT_SAVED: &str = "recording-not-saved";
 pub const MODEL_DOWNLOAD: &str = "model-download";
 pub const TRANSCRIBE_PROGRESS: &str = "transcribe-progress";
 pub const LIVE_SEGMENTS: &str = "live-segments";

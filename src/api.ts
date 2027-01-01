@@ -787,5 +787,7 @@ export const api = {
   onSummary: (cb: (e: SummaryEvent) => void) => listen<SummaryEvent>("summary-progress", (e) => cb(e.payload)),
   /** The recording moved to another microphone: its name, or null while none is connected. */
   onMicrophone: (cb: (name: string | null) => void) => listen<string | null>("recording-microphone", (e) => cb(e.payload)),
+  /** The sound of the recording cannot be saved (why), or null when it is saved again. */
+  onNotSaved: (cb: (why: string | null) => void) => listen<string | null>("recording-not-saved", (e) => cb(e.payload)),
   onLevel: (cb: (level: number) => void) => listen<number>("recording-level", (e) => cb(e.payload)),
 };

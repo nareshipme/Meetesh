@@ -5,8 +5,10 @@ export interface Toast {
   id: number;
   kind: ToastKind;
   text: string;
+  /** About what: a newer message about the same thing takes the place of this one. */
+  about?: string;
 }
-export type Notify = (kind: ToastKind, text: string) => void;
+export type Notify = (kind: ToastKind, text: string, about?: string) => void;
 
 /** Small notification queue. Info toasts disappear on their own; errors stay until dismissed. */
 export function useToasts() {
@@ -16,9 +18,9 @@ export function useToasts() {
   const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
   const notify: Notify = useCallback(
-    (kind, text) => {
+    (kind, text, about) => {
       const id = nextId.current++;
-      setToasts((t) => [...t.filter((x) => x.text !== text), { id, kind, text }]);
+      setToasts((t) => [...t.filter((x) => x.text !== text && !(about && x.about === about)), { id, kind, text, about }]);
       if (kind === "info") setTimeout(() => dismiss(id), 6000);
     },
     [dismiss],

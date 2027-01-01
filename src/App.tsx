@@ -29,11 +29,22 @@ export default function App() {
   useEffect(() => {
     const un = api.onMicrophone((name) =>
       name === null
-        ? notify("error", "No microphone is connected, so nothing you say is recorded. Connect one and the recording carries on by itself.")
-        : notify("info", `The microphone changed. Now recording from ${name}.`),
+        ? notify("error", "No microphone is connected, so nothing you say is recorded. Connect one and the recording carries on by itself.", "microphone")
+        : notify("info", `The microphone changed. Now recording from ${name}.`, "microphone"),
+    );
+    // Both stay until dismissed: sound was lost either way, and the person may be away from the window.
+    const unSaved = api.onNotSaved((why) =>
+      notify(
+        "error",
+        why === null
+          ? "The recording is being saved again. The sound in between is missing from it."
+          : `The sound of this recording is not being saved. ${why} Meetesh keeps trying and carries on by itself once it can.`,
+        "saving",
+      ),
     );
     return () => {
       un.then((f) => f());
+      unSaved.then((f) => f());
     };
   }, [notify]);
 
