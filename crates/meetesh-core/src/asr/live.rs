@@ -31,6 +31,38 @@ impl LiveReport {
     }
 }
 
+/// Saves the live lines of one track. Lines that cannot be saved now (the disk is full) wait here and go with the next
+/// ones, so none is lost and none is saved twice.
+pub struct LineSaver {
+    meeting_id: i64,
+    model_id: String,
+    waiting: Vec<TranscriptSegment>,
+}
+
+impl LineSaver {
+    pub fn new(meeting_id: i64, model_id: String) -> Self {
+        LineSaver { meeting_id, model_id, waiting: vec![] }
+    }
+
+    /// Save `lines` after the ones still waiting. On an error that may pass they all keep waiting; on any other (the
+    /// meeting was deleted) they are let go.
+    pub fn save(&mut self, db: &crate::db::Db, lines: Vec<TranscriptSegment>) -> Result<()> {
+        self.waiting.extend(lines);
+        if self.waiting.is_empty() {
+            return Ok(());
+        }
+        let saved = db.append_transcript_segments(self.meeting_id, &self.model_id, &self.waiting);
+        if !matches!(&saved, Err(e) if e.may_pass()) {
+            self.waiting.clear();
+        }
+        saved
+    }
+
+    pub fn waiting(&self) -> usize {
+        self.waiting.len()
+    }
+}
+
 /// Live transcription finishes on its own thread, either before or after the recording is
 /// stopped. This hands the final report to exactly one caller: whichever event happens second.
 pub struct LiveSettle {

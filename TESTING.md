@@ -63,7 +63,8 @@ MEETESH_TEST_MODEL=/path/to/ggml-tiny.en.bin \
 - [ ] **Microphone changes, picked by name:** pick the headphones in the list, record, and disconnect them: the same, on the default microphone. Changing only the system's input does not move a recording from a microphone you picked.
 - [ ] Stop the recording: the OS microphone indicator goes off (also with a microphone picked by name).
 - [ ] No microphone at all (a desktop with one USB microphone, unplugged while recording): a message says nothing is recorded; plug it in again and the recording carries on.
-- [ ] Disk full while recording (fill a small disk or a quota; only if you can do it safely): within seconds a message says the sound is not being saved because the disk is full. Free some space: a message says it is saved again, and after Stop the recording plays with silence in between and everything after at its right time.
+- [ ] Disk full while recording (fill a small disk or a quota; only if you can do it safely): within seconds a message says the sound is not being saved because the disk is full. Free some space: a message says it is saved again, and after Stop the recording plays with silence in between and everything after at its right time. The live lines from that time are in the transcript too, also after a restart. Press Stop while the disk is full: a message says the meeting is finished when there is room, and it is.
+- [ ] Import two audio files one right after the other: both get a transcript, the second after the first.
 - [ ] The sidebar shows a red dot next to the recording meeting. **Delete** is disabled while recording.
 
 **Live transcription** (model installed, while recording)

@@ -13,8 +13,20 @@ pub enum Error {
     /// The database was last used by a newer version of the app (schema `found`; this build knows up to `known`).
     #[error("your meetings were last opened by a newer version of Meetesh (database version {found}, this version knows up to {known})")]
     NewerDatabase { found: usize, known: usize },
+    /// One recording is transcribed at a time.
+    #[error("A transcription is already running")]
+    AlreadyTranscribing,
     #[error("{0}")]
     Other(String),
+}
+
+impl Error {
+    /// The database could not be written for a reason that can pass (the disk is full or away, another program holds
+    /// the file), so the same write is worth trying again later.
+    pub fn may_pass(&self) -> bool {
+        use rusqlite::ErrorCode::*;
+        matches!(self, Error::Db(rusqlite::Error::SqliteFailure(e, _)) if matches!(e.code, DiskFull | SystemIoFailure | DatabaseBusy | DatabaseLocked | CannotOpen))
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

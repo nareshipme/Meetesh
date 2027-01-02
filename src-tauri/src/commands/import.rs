@@ -10,7 +10,7 @@ use meetesh_core::error::no_panic;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::commands::transcription::start_transcription;
+use crate::commands::transcription::transcribe_when_free;
 use crate::state::AppState;
 
 pub const IMPORT_PROGRESS: &str = "import-progress";
@@ -59,7 +59,7 @@ pub fn import_file(app: AppHandle, path: PathBuf, title: String, delete_source: 
                 match finished {
                     Ok(_) => {
                         emit(1.0, true, None);
-                        if let Err(e) = start_transcription(&app, id) {
+                        if let Err(e) = transcribe_when_free(&app, id) {
                             log::info!("imported meeting {id} not transcribed automatically: {e}");
                         }
                     }

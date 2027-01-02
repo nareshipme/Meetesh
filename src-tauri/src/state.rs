@@ -103,6 +103,8 @@ pub struct AppState {
     /// Loaded model, reused between transcriptions. Reloaded when the active model changes.
     pub transcriber: Mutex<Option<Arc<dyn Transcriber>>>,
     pub job: Mutex<Option<TranscriptionJob>>,
+    /// Meetings to transcribe after that one. Lock `job` first when both are needed.
+    pub transcribe_next: Mutex<std::collections::VecDeque<i64>>,
     /// The meeting whose speakers are being told apart (its audio must stay until that is done).
     pub labelling: Mutex<Option<i64>>,
     /// Loaded language models by manifest id (a few GB each). The hints model stays loaded; a
@@ -192,6 +194,7 @@ impl AppState {
             models: ModelStore::new(data_dir.join("models")),
             transcriber: Mutex::new(None),
             job: Mutex::new(None),
+            transcribe_next: Mutex::default(),
             labelling: Mutex::new(None),
             assistants: Mutex::new(HashMap::new()),
             selection: Mutex::new(stored_selection),

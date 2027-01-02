@@ -515,11 +515,20 @@ impl Db {
 
     /// Append one segment (live transcription).
     pub fn append_transcript_segment(&self, id: i64, model_id: &str, s: &TranscriptSegment) -> Result<()> {
-        self.conn.execute(
-            "INSERT INTO transcript_segments (meeting_id, start_ms, end_ms, text, source, speaker) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![id, s.start_ms, s.end_ms, s.text, s.source.as_str(), s.speaker],
-        )?;
-        self.conn.execute("UPDATE meetings SET transcript_model = ?1 WHERE id = ?2", params![model_id, id])?;
+        self.append_transcript_segments(id, model_id, std::slice::from_ref(s))
+    }
+
+    /// Append several segments: all of them or, on an error, none.
+    pub fn append_transcript_segments(&self, id: i64, model_id: &str, segments: &[TranscriptSegment]) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for s in segments {
+            tx.execute(
+                "INSERT INTO transcript_segments (meeting_id, start_ms, end_ms, text, source, speaker) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![id, s.start_ms, s.end_ms, s.text, s.source.as_str(), s.speaker],
+            )?;
+        }
+        tx.execute("UPDATE meetings SET transcript_model = ?1 WHERE id = ?2", params![model_id, id])?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -1151,6 +1160,79 @@ mod tests {
         assert!(db.lock().list_meetings().unwrap().is_empty(), "the unfinished change must be undone");
         db.lock().create_meeting(Some("After")).unwrap();
         assert_eq!(db.lock().list_meetings().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn live_lines_that_cannot_be_saved_are_kept_and_saved_later() {
+        use crate::asr::live::LineSaver;
+        let db = Db::open_in_memory().unwrap();
+        let id = db.create_meeting(Some("Full")).unwrap().id;
+        let line = |n: i64| vec![TranscriptSegment::new(n * 1000, n * 1000 + 900, "word ".repeat(400))];
+        let mut saver = LineSaver::new(id, "m".into());
+        saver.save(&db, line(0)).unwrap();
+        // No page more than now: what SQLite answers on a full disk.
+        let pages: i64 = db.conn.pragma_query_value(None, "page_count", |r| r.get(0)).unwrap();
+        let limit = |n: i64| db.conn.pragma_update_and_check(None, "max_page_count", n, |_| Ok(())).unwrap();
+        limit(pages);
+        let mut sent = 1;
+        while saver.waiting() == 0 {
+            if let Err(e) = saver.save(&db, line(sent)) {
+                assert!(e.may_pass(), "{e}");
+            }
+            sent += 1;
+            assert!(sent < 100, "the database never filled");
+        }
+        assert!(saver.save(&db, line(sent)).is_err());
+        assert_eq!(saver.waiting(), 2);
+        assert_eq!(db.get_transcript(id).unwrap().len() as i64, sent - 1, "nothing half saved");
+        limit(pages + 1000);
+        saver.save(&db, vec![]).unwrap();
+        let starts: Vec<i64> = db.get_transcript(id).unwrap().iter().map(|s| s.start_ms / 1000).collect();
+        assert_eq!(starts, (0..=sent).collect::<Vec<_>>(), "every line once, in order");
+
+        // A meeting that was deleted meanwhile: an error that will not pass, so nothing is kept for it.
+        db.delete_meeting(id).unwrap();
+        assert!(!saver.save(&db, line(1)).unwrap_err().may_pass());
+        assert_eq!(saver.waiting(), 0);
+    }
+
+    /// On a really full disk: see `a_full_disk_loses_only_the_time_it_was_full` (audio/sinks.rs) for how to run it.
+    #[test]
+    #[ignore = "needs a small disk to fill"]
+    fn a_full_disk_keeps_every_live_line_and_finishes_later() {
+        use crate::asr::live::LineSaver;
+        let root = PathBuf::from(std::env::var("MEETESH_TEST_SMALL_DISK").unwrap()).join("db");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let db = Db::open(root.join("meetesh.db")).unwrap();
+        let id = db.start_recording_meeting(Some("Full"), &root).unwrap().id;
+        let filler = root.join("filler");
+        let mut size = 4_000_000;
+        while size > 1000 {
+            // as much as fits, down to the last kilobyte
+            use std::io::Write;
+            let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&filler).unwrap();
+            if f.write_all(&vec![1u8; size]).is_err() {
+                size /= 2;
+            }
+        }
+        let mut saver = LineSaver::new(id, "m".into());
+        let mut failed = 0;
+        for n in 0..50 {
+            if let Err(e) = saver.save(&db, vec![TranscriptSegment::new(n * 1000, n * 1000 + 900, "word ".repeat(100))]) {
+                assert!(e.may_pass(), "{e:?}");
+                failed += 1;
+            }
+        }
+        let finish = db.finish_recording(id, 50_000);
+        println!("{failed} of 50 saves failed, {} lines waiting; finishing: {:?}", saver.waiting(), finish.as_ref().err());
+        assert!(failed > 0 && finish.is_err_and(|e| e.may_pass()));
+        std::fs::remove_file(&filler).unwrap();
+        saver.save(&db, vec![]).unwrap();
+        assert_eq!(db.finish_recording(id, 50_000).unwrap().status, status::STOPPED);
+        assert_eq!(db.get_transcript(id).unwrap().len(), 50);
+        drop(db);
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
