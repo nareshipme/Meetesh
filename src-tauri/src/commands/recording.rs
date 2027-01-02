@@ -12,9 +12,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::capture;
-use crate::commands::transcription::start_transcription;
+use crate::commands::transcription::transcribe_when_free;
 use crate::events::{RECORDING_LEVEL, RECORDING_MICROPHONE, RECORDING_NOT_SAVED};
-use crate::live::{finish_live, live_sink};
+use crate::live::{finish_live, live_sink, RETRY_EVERY};
 use crate::state::{ActiveRecording, AppState, SystemTrack};
 use crate::system_audio;
 
@@ -387,12 +387,40 @@ pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
     }
     let duration_ms = rec.base_ms + (report.samples * 1000 / TARGET_RATE as u64) as i64;
     log::info!("recording stopped for meeting {} ({} ms)", rec.meeting_id, duration_ms);
-    let meeting = state.db.lock().finish_recording(rec.meeting_id, duration_ms)?;
+    let (id, resumed, live) = (rec.meeting_id, rec.base_ms > 0, rec.live);
+    let finished = state.db.lock().finish_recording(id, duration_ms);
+    match finished {
+        Ok(meeting) => {
+            recording_finished(app, &meeting, resumed, live);
+            Ok(meeting)
+        }
+        // The disk is full, for example. The recording has ended and its sound is safe; finish it when there is room.
+        Err(e) if e.may_pass() => {
+            log::warn!("meeting {id} could not be finished yet: {e}");
+            let app2 = app.clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(RETRY_EVERY);
+                let finished = app2.state::<AppState>().db.lock().finish_recording(id, duration_ms);
+                match finished {
+                    Ok(meeting) => return recording_finished(&app2, &meeting, resumed, live),
+                    Err(e) if e.may_pass() => {}
+                    Err(e) => return log::warn!("meeting {id} could not be finished: {e}"),
+                }
+            });
+            crate::tray::refresh_with(app, false);
+            Err(Error::Other("The recording has stopped, but the meeting cannot be saved completely yet, probably because the disk is full. Free some space and keep Meetesh open: it finishes by itself.".into()))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// The meeting is marked as finished: get its transcript completed and tell the window and the menu.
+fn recording_finished(app: &AppHandle, meeting: &Meeting, resumed: bool, live: Option<Arc<Mutex<LiveSettle>>>) {
     crate::tray::set_last_stopped(meeting.id);
-    if rec.base_ms > 0 {
+    if resumed {
         crate::commands::summary::mark_notes_stale(meeting.id); // what was said now belongs in the notes
     }
-    match rec.live {
+    match live {
         // Live transcription is finishing in the background; it decides whether a full pass is needed.
         Some(outcome) => {
             let settled = outcome.lock().recording_stopped();
@@ -402,13 +430,12 @@ pub fn stop_recording_with(app: &AppHandle) -> Result<Meeting> {
         }
         // No live transcript (model not installed at start): transcribe now if possible.
         None => {
-            if let Err(e) = start_transcription(app, meeting.id) {
+            if let Err(e) = transcribe_when_free(app, meeting.id) {
                 log::info!("not transcribing meeting {} automatically: {e}", meeting.id);
             }
         }
     }
     crate::tray::refresh_with(app, false);
-    Ok(meeting)
 }
 
 /// Merge the recording's segments into one WAV file and return its path.
